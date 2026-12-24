@@ -37,3 +37,5 @@ Without a rule, each of these would be placed case by case: some in the applicat
 - The module structure gains `spiegel-tools`, which arrives when its first tool is built.
 
 *Amended on 2026-11-01:* the tenant configuration is YAML, bound with Spring in `spiegel-bootstrap` ([ADR 0028](0028-tenant-configuration-in-yaml.md)). There is no configuration vocabulary (`https://w3id.org/spiegel/config#`) and there are no shapes for it, so decision 6 no longer covers them. The configuration validator in `spiegel-tools` reuses the binding and checks of `spiegel-bootstrap` (decision 2), so that CI and the server still check the same rules.
+
+*Amended on 2026-12-24:* the loading chain signals a tenant's data version by writing it to the store, where SPieGeL reads it. The conventions of decision 6 gain a vocabulary for what SPieGeL states about its own responses, `https://w3id.org/spiegel/ns#` ([ADR 0033](0033-data-version-from-the-store-and-incomplete-mark.md)).

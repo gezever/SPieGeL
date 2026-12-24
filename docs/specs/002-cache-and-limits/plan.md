@@ -1,0 +1,147 @@
+# Implementation plan: Feature 002
+
+**Status:** Accepted
+**Date:** 2026-12-24
+**Specification:** [Cache descriptions and bound the load](spec.md)
+
+The specification says *what* to build; this plan says in which order, what has been decided on the way, and which test proves what. It does not spell out code.
+
+## Way of working
+
+As in [feature 001](../001-dereference-resource-as-rdf/plan.md#way-of-working): a branch, `002-cache-and-limits`, and at least one commit per step; failing tests first; each criterion proven end to end against the stub store, with its number in `@DisplayName`; `mvn verify` green without Docker.
+
+- The **stub store** learns to answer slowly, to send triples without end, to answer `SELECT`, and to report how many queries it ran at the same time and whether a connection was closed early.
+- **Time** is short in tests, not faked: an interval of 1 second and a lifetime of 1 second, set in the configuration. Unit tests of the rate limit get a clock.
+- A test that depends on **timing** compares with a wide margin, and counts queries rather than milliseconds where it can.
+
+## Design choices
+
+Choices 1, 2, 5, 8, 9, 11, 12 and 15 to 17 rest on a throwaway program that was run on 2026-12-24 with Spring Boot 4.1.3, Jena 6.2.0 and Caffeine 3.2.4, on Java 27. [What it showed](#what-was-tried) is below. What outlives this plan is in [ADR 0020](../../adr/0020-cache-key-and-entity-tag.md) (as amended) and [ADR 0033](../../adr/0033-data-version-from-the-store-and-incomplete-mark.md).
+
+### The cache
+
+1. **The core decides, the cache only stores.** `CachePort` finds and stores a description under a key. `GetResourceService` looks there first, and fetches once when several requests need the same description: a map of fetches in progress, which others wait for. A shared cache later is then only another adapter. A failure is passed on to everyone who waits, and is never stored.
+2. **The first adapter is Caffeine, in `spiegel-bootstrap`**, behind the port. Spring Boot manages its version. Spring's own cache abstraction is not used: `@Cacheable` would put the rules of the cache in annotations outside the core, and has no lifetime per entry.
+3. **The key** holds the endpoint, which includes the domain; the URIs of the resource and of its document; the profile; the access level; and the version. A caller with roles does not use the cache until it is decided where the access level comes from ([open question 44](../../analysis/06-open-questions.md#architecture-and-operations)). In phase 1 there is no such caller.
+4. **A stored description is a read-only wrapper** around Jena's graph in memory, made after the links and the mark have been added.
+5. **An entry weighs its triples plus 5**, and a literal counts once more for every 400 characters. A triple takes about 400 bytes in memory and an entry without triples more than 1 kB with its key, so 500,000 triples are roughly 200 to 350 MB. Without the extra weight, a million unknown resources or a few large geometries would pass the bound unnoticed.
+
+### Versions and entity tags
+
+6. **`VersionPort` gives the core the version** under which a description is valid now, and its lifetime if it has one. The implementation in `spiegel-bootstrap` combines the data version, the configuration version and the version of SPieGeL. The core treats the result as opaque.
+7. **The data version is read by a scheduled task per domain**, on the same HTTP client code as the descriptions but past the queue. The first reading happens before the web server accepts requests, for all domains at the same time and for at most the time-out of the data source, so that a restarted node knows its tags at once (AC-1.6). After that, SPieGeL starts anyway (AC-2.10).
+8. **Spring answers the `304`.** For a `ResponseEntity` with an `ETag` it compares `If-None-Match` and keeps the other headers. Two things are added: the controller itself treats `*` as a match, which Spring does not, and it compares early.
+9. **Early means: if the tag of the first acceptable format matches, the answer is `304` without asking for the description.** That is also right for RDF/XML, which may turn out to be impossible: a client can only have the tag of a format that SPieGeL has once written. In every other case the description is needed first, and Spring compares afterwards (AC-1.8).
+10. **The configuration version is a hash over a text that the code composes in a fixed order**: base, endpoints, templates, queries, ceiling and the URL of the data source. Not over `toString()` of the configuration: Java's immutable maps change their order with every start, so each node would have other tags. Settings that do not change a description, such as limits, are left out.
+
+### Limits
+
+11. **The ceiling is checked while reading.** The answer of the data source is parsed as a stream into one graph that all queries of the description share. At one distinct triple above the ceiling, the reading stops, the connections close and the other queries are cancelled. The description then has exactly as many triples as the ceiling, and `ResourceRepository` says that it is incomplete.
+12. **SPieGeL's time-out closes the stream.** That ends a parser that waits for data. It covers sending, waiting and reading, as in feature 001. The single retry of feature 001 stays, and only applies before the answer starts.
+13. **A description waits for a place, not a query.** It takes one place in the data source's pool, or waits for it in the queue. Once it has one, it takes as many further places as are free for its other queries, and never waits again. A profile with more queries than places thus always finishes (AC-4.6), and a description never fails halfway for lack of a place. The queue therefore counts descriptions.
+14. **The pool is a fair `Semaphore` with a count of who waits.** Spring's `@ConcurrencyLimit` either blocks without end or refuses at once; it has no queue with a length and a longest wait.
+15. **Requests run on virtual threads** (`spring.threads.virtual.enabled`). With Tomcat's 200 threads, 200 requests for one slow data source would hold up all others, which AC-4.4 forbids. Tomcat's `max-connections` then takes over as the bound on requests in progress; step 8 sets it.
+16. **Rate limits are checked by a Spring `HandlerInterceptor`**, which runs once the endpoint is known and only for SPieGeL's own controllers. It asks `RateLimitPort`. The adapter in `spiegel-bootstrap` keeps one number per client, domain and kind (a token bucket), in a bounded Caffeine cache that forgets clients after minutes. If it fails, the request goes through and the failure is logged.
+17. **The client's address comes from Tomcat**, which already handles the headers of a trusted proxy. An IPv6 address is cut to its `/64`; no name is ever looked up. When `X-Forwarded-For` is present and Tomcat did not handle it, the proxy is not configured, and the warning of AC-5.10 follows.
+
+### Settings
+
+18. **The names** are below. What stands under `defaults` can also stand under a tenant, value by value. SPieGeL's own defaults are the ones shown.
+
+```yaml
+spiegel:
+  nodes: 1                    # the limits per client are divided by it
+  cache-size: 500000          # triples, per node
+  defaults:
+    max-triples: 10000        # the ceiling
+    max-age: 5m               # for clients and caches outside SPieGeL
+    cache-lifetime: 10m       # only without a data version
+    data-version:
+      interval: 60s           # and a query; without one there is no data version
+    rate-limits:
+      document: { per-minute: 600, burst: 100 }
+      redirect: { per-minute: 1200, burst: 200 }
+  data-sources:
+    store:
+      pool: { size: 10, queue: 50, max-wait: 2s }
+```
+
+## Steps
+
+The bounds come before the cache: they are what protects the service, and the cache then builds on descriptions that are bounded.
+
+### 1. Configuration
+
+The new settings, their defaults and `spiegel.defaults`, their validation, and the mapping to the modules that use them.
+
+**Proves:** AC-6.1 to AC-6.3.
+
+### 2. The ceiling
+
+- `spiegel-model`: a `Description` holds the graph and whether it is complete, and replaces the bare `Graph` in both ports. The core adds the mark next to the links.
+- `spiegel-adapter-out-sparqlendpoint`: the HTTP part of `SparqlEndpointRepository` becomes a class of its own, for the data version as well; answers are read as a stream.
+- `spiegel-adapter-in-rest`: the `Link` header.
+
+**Proves:** AC-3.1 to AC-3.5, AC-3.7.
+
+### 3. Bounded queries
+
+The pool per data source, queries of one description at the same time, cancelling, `503`, and virtual threads.
+
+**Proves:** AC-4.1 to AC-4.3, AC-4.5 to AC-4.7.
+
+### 4. The cache, with a fixed lifetime
+
+`CachePort` and its adapter, one fetch for several requests, "nothing found", and the cache in the log entry.
+
+**Proves:** AC-2.1, AC-2.5 to AC-2.7, AC-2.9, AC-2.11, AC-2.12.
+
+### 5. The data version
+
+`VersionPort`, the scheduled reading, and the configuration version.
+
+**Proves:** AC-2.2, AC-2.4, AC-2.8, AC-2.10, AC-4.8, AC-6.4, AC-6.5.
+
+### 6. Entity tags
+
+`ETag`, `Cache-Control` for `200`, `303`, `304` and `404`, the early comparison, and the exposed headers. For a `404`, the error handler finds the domain of the request itself; without a domain, the shared `max-age` applies.
+
+**Proves:** AC-1.1 to AC-1.10, AC-2.3, AC-3.6, AC-4.4.
+
+### 7. Limits per client
+
+**Proves:** AC-5.1 to AC-5.11.
+
+### 8. Closing
+
+- **Measure**, with the result in this plan: the performance requirements at 16 requests per second, and a heap of 1 GB with a full cache, full queues and slow clients that hold large responses. This settles `max-connections`.
+- Run the tests on Java 21 as well, the version that SPieGeL is built for: virtual threads and `synchronized` behave differently there.
+- The test dataset gets a data version and a resource above a lowered ceiling. By hand: every story against Fuseki.
+- Documentation: a page for the term `IncompleteDescription`, the README, the API contract, the glossary and the module structure.
+- Tick the criteria, and run a code review in a fresh session.
+
+**Proves:** the non-functional requirements.
+
+## What was tried
+
+| Question | Result |
+|---|---|
+| Does Spring answer a matching `If-None-Match`? | Yes, also for several tags, for a tag without `W/` and for `HEAD`. `ETag`, `Cache-Control`, `Vary`, `Content-Location` and `Link` stay. A value that cannot be parsed is ignored. **`*` gives `200`** |
+| Does an exception from an interceptor become a problem description? | Yes, through the existing `@RestControllerAdvice` |
+| Are other requests served while 400 wait? | On virtual threads, in 6 ms |
+| Can SPieGeL tell whether Tomcat trusted the proxy? | Yes, by a request attribute. `X-Forwarded-For` alone does not tell: what the client itself sent stays in it |
+| Does the parser stop at the ceiling? | Yes, for N-Triples, Turtle and RDF/XML. The store sees the connection close after about 800 kB, whatever the ceiling |
+| Does closing the stream end a parser that waits? | Yes, at once |
+| Can several requests write the same graph? | Yes: 200 times on 16 threads, without an error |
+| What does a graph cost in memory? | About 400 bytes per triple, and 5 kB for a graph of 10 triples |
+| Can Caffeine also merge simultaneous fetches? | Yes, but it logs every failed one with a stack trace. Hence choice 1 |
+
+## Known limits
+
+- **The ceiling counts triples, not bytes.** A single literal without end is stopped by the time-out only. Very large geometries weigh in the cache, but not towards the ceiling.
+- **Cancelling closes the connection.** Whether the store then stops the query is up to the store.
+- **The loading chains have not been checked.** Each has to write its version last (ADR 0033, decision 6). A domain for which that is not certain leaves the query out.
+
+## Not in this plan
+
+What the specification lists as a non-goal. The modules `spiegel-adapter-out-virtuoso` and `spiegel-adapter-out-elastic` change only where the ports require it.

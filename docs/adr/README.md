@@ -38,3 +38,4 @@ Use [`template.md`](template.md) for new records.
 | [0030](0030-coding-conventions.md) | Build on Spring's own features, use records for data and Lombok for logging | Accepted |
 | [0031](0031-configure-endpoints-by-kind.md) | Configure endpoints by kind, and register them as Spring MVC routes | Accepted |
 | [0032](0032-configured-queries-define-a-description.md) | Let the configured queries define the description of a resource | Accepted |
+| [0033](0033-data-version-from-the-store-and-incomplete-mark.md) | Read the data version from the store, and mark incomplete descriptions with a term of our own | Accepted |
