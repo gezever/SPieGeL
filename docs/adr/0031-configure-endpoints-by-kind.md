@@ -183,7 +183,6 @@ flowchart LR
 - A tenant with ELI paths under `/eli/{*path}` cannot also have a template as wide as `/{one}/{two}`, which would take the ELI paths with two segments.
 - The start-up check for overlaps, the raw path values and the tenant condition are code of our own, and need tests.
 - The split of a resource's URI loses nothing, so an outbound adapter can always rebuild it. One that does not speak RDF can use the parts by themselves, for example `localid` as a key.
-- The code does not follow this decision yet: `ResourceController` catches every path, and `SpResource` lacks the document's URI, the choice about fragments and the endpoint's key.
 - This decision amends ADRs 0006, 0009, 0020, 0022, 0028 and 0029, and changes feature 001. The earlier plan of that feature is withdrawn; a new one is written before it is built.
 
 *Amended on 2026-12-17*, with choices made for the [plan of feature 001](../specs/001-dereference-resource-as-rdf/plan.md). Each can be revised without changing the model of this decision:
@@ -192,3 +191,10 @@ flowchart LR
 - **A template variable takes a whole path segment.** The URI of the resource is built from the segment as it was sent, which is then simple and exact. `/{name}-{version}` is refused at start-up. To be revised when a dataset needs two variables in one segment.
 - **The overlap check is cautious** (decision 9). Two templates of equal precedence are refused unless a literal segment tells them apart. Two different patterns in the same place count as overlapping, because whether two patterns can match the same value is not checked. This can refuse a configuration that is in fact sound. To be revised when that gets in the way.
 - **Without a configured tenant, SPieGeL does not start.** The packaged configuration holds no tenant and no address, so that a forgotten configuration shows at once. Local development has a configuration of its own.
+
+*Amended on 2026-12-24*, with what building [feature 001](../specs/001-dereference-resource-as-rdf/plan.md#result) settled:
+
+- **The value of a multi-segment variable has no leading slash.** The path `/eli/{*path}` goes with the resource `{base}/eli/{path}`.
+- **A data source has a `url`**, and a `timeout` of 10 seconds unless configured. Its `credential-key` refers to `spiegel.credentials.<key>.username` and `.password`, which come from the secret store. Only HTTP Basic authentication is supported.
+- **A tenant's `profiles` can hold only `default`**, because nothing else would use them. An endpoint's `status` can only be `303` and its `describes` only `resource`, until those features are built.
+- **A key that does not exist is refused.** `spiegel.defaults` does not exist yet.

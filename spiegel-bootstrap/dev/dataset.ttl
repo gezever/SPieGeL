@@ -1,0 +1,61 @@
+# Test data for local development. Everything here is invented: no real organisation, person or
+# measurement (ADR 0018, decision 7). The URIs start with http://localhost:8088, so that they lead
+# to the SPieGeL that runs locally.
+
+PREFIX dct:  <http://purl.org/dc/terms/>
+PREFIX emi:  <http://localhost:8088/id/emissie/>
+PREFIX ex:   <http://localhost:8088/ns/voorbeeld#>
+PREFIX org:  <http://localhost:8088/id/organisatie/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX stof: <http://localhost:8088/id/stof/>
+PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+
+# An organisation with a chain of four blank nodes. The default queries stop after the third.
+org:42 a ex:Organisatie ;
+  rdfs:label "Voorbeeldfabriek"@nl, "Example factory"@en ;
+  dct:created "2020-05-01"^^xsd:date ;
+  ex:partner org:7 ;
+  ex:vestiging [
+    rdfs:label "Hoofdzetel"@nl ;
+    ex:onderdeel [
+      rdfs:label "Hal A"@nl ;
+      ex:stof stof:co2 ;
+      ex:onderdeel [
+        rdfs:label "Schoorsteen 1"@nl ;
+        ex:onderdeel [ rdfs:label "Filter: too deep for the default queries"@en ]
+      ]
+    ]
+  ] .
+
+org:7 a ex:Organisatie ;
+  rdfs:label "Voorbeeldpartner"@nl ;
+  dct:description "Only the label and the type show in the description of organisatie/42."@en .
+
+# A URI with a percent-encoded character: /doc/organisatie/a%20b
+<http://localhost:8088/id/organisatie/a%20b> a ex:Organisatie ;
+  rdfs:label "Organisation with a space in its identifier"@en .
+
+# A predicate that cannot be written as RDF/XML: /doc/organisatie/43.rdf gives 406.
+org:43 a ex:Organisatie ;
+  rdfs:label "Organisation that cannot be expressed in RDF/XML"@en ;
+  <http://localhost:8088/ns/eigenschap/123> "no XML name" .
+
+# Emissions have an endpoint and queries of their own, with the incoming relations.
+emi:5 a ex:Emissie ;
+  rdfs:label "Emissie 5"@nl ;
+  ex:uitstoter org:42 ;
+  ex:stof stof:co2 ;
+  ex:hoeveelheid 12.5 .
+
+<http://localhost:8088/id/rapport/2026-1> a ex:Rapport ;
+  rdfs:label "Rapport 2026-1"@nl ;
+  ex:beschrijft emi:5 .
+
+stof:co2 a skos:Concept ;
+  skos:prefLabel "koolstofdioxide"@nl, "carbon dioxide"@en ;
+  skos:notation "CO2" .
+
+ex:Organisatie a rdfs:Class ; rdfs:label "Organisatie"@nl .
+ex:Emissie a rdfs:Class ; rdfs:label "Emissie"@nl .
+ex:Rapport a rdfs:Class ; rdfs:label "Rapport"@nl .

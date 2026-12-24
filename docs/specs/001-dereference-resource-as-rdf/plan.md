@@ -61,7 +61,7 @@ The negotiation strategy, the writers, the fallback for RDF/XML, and the respons
 
 ### 5. Local development and closing
 
-- Docker Compose with Fuseki and an invented dataset that covers every story, started by `mvn -pl spiegel-bootstrap spring-boot:run` (ADR 0030, decision 6). The image is chosen here.
+- Docker Compose with Fuseki and an invented dataset that covers every story, started by `mvn -pl spiegel-bootstrap -am spring-boot:run` (ADR 0030, decision 6). The image is chosen here.
 - Structured logging, checked against [ADR 0018](../../adr/0018-personal-data-in-requests-and-caches.md).
 - One measurement of the two performance requirements, with the result in this plan.
 - README: how to run and configure SPieGeL. Tick the criteria in the specification, and run a code review in a fresh session.
@@ -71,3 +71,27 @@ The negotiation strategy, the writers, the fallback for RDF/XML, and the respons
 ## Not in this plan
 
 AC-2.7 is deferred and AC-5.3 withdrawn. The modules `spiegel-adapter-out-virtuoso` and `spiegel-adapter-out-elastic` change only where the move to Jena's `Graph` requires it.
+
+## Result
+
+*Added on 2026-12-24.* The steps are built, in another order: Jena's `Graph` in the core first, because everything else depends on it, then the configuration, the routes, the descriptions and the formats together. Every criterion that is ticked in the specification has a test that names it.
+
+**What turned out differently:**
+
+- **Jena does not guarantee that `?resource` stays a term** (choice 6). `ParameterizedSparqlString` replaces the variable inside a string too, and only objects when the value is a literal. The SPARQL adapter therefore refuses a query that uses `?resource` inside a string or an IRI, with `500` when it is asked for (AC-4.9, NFR-SEC-04).
+- **The time-out is SPieGeL's own.** The one of Java's `HttpRequest` may end when the headers arrive, so a store that starts to answer and then stops would hold a request for ever. SPieGeL's covers the whole answer.
+- **Results in JSON-LD are not accepted from a data source**, because its contexts would make SPieGeL fetch URLs that the data chooses (NFR-SEC-06).
+- **Spring keeps `OPTIONS` for itself**, and Tomcat refuses an encoded slash (`%2F`) in a path. Both needed a setting: every method other than `GET` and `HEAD` gives `405`, and `%2F` reaches the data as it was sent.
+- **A request that is not valid HTTP**, such as a path with `%zz`, is refused by Tomcat with a `400` that is not a problem description. SPieGeL never sees it.
+- **An unknown key in the configuration is refused**, so that a misspelt one does not go unnoticed.
+
+**Performance**, measured once on 2026-12-24, on an Apple M5 Pro with Java 27, against a data source that waits 50 ms and returns 50 triples. 1,500 requests for different resources, after 200 to warm up:
+
+| | 1 client | 10 clients | Requirement |
+|---|---|---|---|
+| Time added to a description, 95th percentile | 11 ms | 11 ms | 50 ms |
+| `303` for an `id` URI, 95th percentile | 0.2 ms | 1.4 ms | 20 ms |
+
+The first 200 requests, on a cold JVM, had 13 ms added.
+
+**Checked by hand** against Fuseki 6.2.0 with the test dataset: every story, and the loss of the data source. Fuseki ran from the same server file as the image, but without Docker. The Compose file and the image themselves have not been run yet.

@@ -55,3 +55,5 @@ One earlier choice pulls the other way. The earlier plan of feature 001 (since w
 - **What stays:** the acceptable formats still come from a `ContentNegotiationStrategy`, Spring's own extension point.
 - **The price:** every description is in memory as a whole before it is sent.
 - **When to look at it again:** when descriptions have to be streamed (feature 002), or when HTML is added (feature 005). The choice is confined to `spiegel-adapter-in-rest`, and the tests per acceptance criterion do not depend on it.
+
+*Amended on 2026-12-24:* **the Fuseki image is built from the official server file** (decision 6). Apache Jena publishes no image, so `spiegel-bootstrap/dev/fuseki/Dockerfile` takes the server of the same Jena version from Maven Central and checks its checksum, instead of trusting an image of a third party. When Jena is upgraded, the version and the checksum there change too. The command is `mvn -pl spiegel-bootstrap -am spring-boot:run`; without `-am`, the enforcer plug-in refuses the build.

@@ -1,0 +1,51 @@
+# Local development, with the services of compose.yaml and the invented data of dev/dataset.ttl.
+# "mvn -pl spiegel-bootstrap -am spring-boot:run" uses this profile. Production never does.
+
+server:
+  port: 8088 # 8080 is often taken; the URIs of the test data hold this port too
+
+spiegel:
+  data-sources:
+    fuseki:
+      kind: sparql
+      url: http://localhost:3030/ds/sparql
+  tenants:
+    voorbeeld:
+      base: http://localhost:8088
+      default-data-source: fuseki
+      endpoints:
+        thing:
+          kind: redirect
+          path: /id/{concept}/{id}
+          location: /doc/{concept}/{id}
+        description: # with the default queries
+          kind: document
+          path: /doc/{concept}/{id}
+          resource: "{base}/id/{concept}/{id}"
+        emissie: # a more specific path, with its own queries
+          kind: document
+          path: "/doc/emissie/{id:[0-9]+}"
+          resource: "{base}/id/emissie/{id}"
+          default-profile: full
+          profiles:
+            full:
+              queries:
+                - |
+                  CONSTRUCT { ?resource ?p ?o }
+                  WHERE { ?resource ?p ?o }
+                - | # incoming relations
+                  CONSTRUCT { ?s ?p ?resource }
+                  WHERE { ?s ?p ?resource }
+            summary:
+              queries:
+                - |
+                  CONSTRUCT { ?resource a ?type }
+                  WHERE { ?resource a ?type }
+
+# Readable lines instead of the structured log of production.
+logging:
+  structured:
+    format:
+      console: ""
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level %logger{0} : %msg %kvp%n%ex"

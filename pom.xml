@@ -126,6 +126,14 @@
   <build>
     <pluginManagement>
       <plugins>
+        <!-- Only spiegel-bootstrap is an application; "-am spring-boot:run" passes every module -->
+        <plugin>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-maven-plugin</artifactId>
+          <configuration>
+            <skip>true</skip>
+          </configuration>
+        </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-enforcer-plugin</artifactId>

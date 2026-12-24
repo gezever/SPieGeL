@@ -1,0 +1,11 @@
+# The external services for local development (ADR 0030, decision 6). Spring Boot starts and stops
+# them together with SPieGeL. For development only: production uses the configured data sources.
+
+services:
+  fuseki:
+    build: dev/fuseki
+    image: spiegel-dev-fuseki:6.2.0
+    ports:
+      - "127.0.0.1:3030:3030"
+    volumes:
+      - ./dev/dataset.ttl:/fuseki/dataset.ttl:ro

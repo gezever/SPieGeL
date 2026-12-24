@@ -6,7 +6,7 @@
 
 ## Status
 
-Early design phase. Nothing is ready for use yet.
+Early development. The first feature works: SPieGeL redirects from a thing to its document and describes it in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). There is no HTML, cache or authentication yet, and no release.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 
@@ -27,9 +27,68 @@ Documentation, including the full analysis and the architecture decisions, is pu
 Java 21, Spring Boot 4 and Apache Jena 6, built with Maven. See [ADR 0004](docs/adr/0004-technology-baseline.md).
 
 ```shell
-mvn verify                      # build and test all modules
-mvn -pl spiegel-bootstrap spring-boot:run
+mvn verify                                        # build and test all modules, without Docker
+mvn -pl spiegel-bootstrap -am spring-boot:run     # run locally, with Docker Compose
 ```
+
+The second command also starts a local triple store (Fuseki) with invented test data. Then try:
+
+```shell
+curl -i http://localhost:8088/id/organisatie/42                                # 303 to the document
+curl http://localhost:8088/doc/organisatie/42                                  # Turtle
+curl -H 'Accept: application/ld+json' http://localhost:8088/doc/organisatie/42
+curl http://localhost:8088/doc/emissie/5.nt                                    # with its own queries
+```
+
+With a triple store of your own on `localhost:3030`, add `-Dspring-boot.run.arguments=--spring.docker.compose.enabled=false`. The dataset is in `spiegel-bootstrap/dev/dataset.ttl`.
+
+## Configuration
+
+SPieGeL is configured in YAML and does not start without a tenant. This is a complete configuration:
+
+```yaml
+spiegel:
+  data-sources:
+    store:
+      kind: sparql
+      url: https://store.example.org/sparql
+      timeout: 10s                      # the default
+      credential-key: example-public    # optional
+  tenants:
+    example:
+      base: https://data.example.org    # the public address
+      default-data-source: store
+```
+
+```shell
+java -jar spiegel-bootstrap/target/spiegel-bootstrap-*.jar \
+    --spring.config.additional-location=file:/path/to/tenants.yml
+```
+
+The tenant gets the default endpoints: a redirect from `/id/{concept}/{id}` to `/doc/{concept}/{id}`, and the description there, with SPieGeL's default queries. To use other paths or queries, configure `endpoints`:
+
+```yaml
+      endpoints:
+        thing:
+          kind: redirect
+          path: /id/{concept}/{id}
+          location: /doc/{concept}/{id}
+        emission:
+          kind: document
+          path: "/doc/emission/{id:[0-9]+}"
+          resource: "{base}/id/emission/{id}"
+          profiles:
+            full:
+              queries:                  # ?resource is the resource to describe
+                - CONSTRUCT { ?resource ?p ?o } WHERE { ?resource ?p ?o }
+                - CONSTRUCT { ?s ?p ?resource } WHERE { ?s ?p ?resource }
+```
+
+- **Several tenants** each need a `match`, with a `host`, a `path-prefix` or both.
+- **Credentials** come from the platform's secret store, as the properties `spiegel.credentials.example-public.username` and `.password`. Keep them out of this file.
+- **Behind a reverse proxy,** set `server.tomcat.remoteip.internal-proxies` to its addresses (CIDR). SPieGeL ignores `X-Forwarded-*` headers from any other address, and by default trusts none.
+
+An invalid configuration stops the start, and every violation is named. The model is described in [ADR 0031](docs/adr/0031-configure-endpoints-by-kind.md).
 
 ## Data sources
 
