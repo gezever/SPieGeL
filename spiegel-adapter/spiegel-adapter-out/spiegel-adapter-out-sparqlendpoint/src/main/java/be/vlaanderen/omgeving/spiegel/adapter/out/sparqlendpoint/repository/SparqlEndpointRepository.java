@@ -1,6 +1,5 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
-import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.mapper.JenaModelMapper;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.service.QueryCatalog;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
@@ -10,7 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.List;
 import java.util.Optional;
-import org.apache.commons.rdf.api.Graph;
+import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ParameterizedSparqlString;
 import org.apache.jena.query.Query;
 import org.apache.jena.query.QueryExecution;
@@ -35,7 +34,6 @@ public class SparqlEndpointRepository implements ResourceRepository {
   private URI sparqlQueryEndpoint;
   private HttpClient httpClient;
   private QueryCatalog sparqlQueryCatalog;
-  private JenaModelMapper mapper = new JenaModelMapper();
 
   public SparqlEndpointRepository(
       URI sparqlQueryEndpoint, HttpClient httpClient, QueryCatalog sparqlQueryCatalog) {
@@ -54,7 +52,7 @@ public class SparqlEndpointRepository implements ResourceRepository {
     bindings.add("resource", ResourceFactory.createResource(toUri(spResource)));
 
     Model model = executeConstructQueries(queries, bindings);
-    Graph graph = mapper.toRdfGraph(model);
+    Graph graph = model.getGraph();
     return graph.size() > 0 ? Optional.of(graph) : Optional.empty();
   }
 

@@ -1,7 +1,6 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.RdfGraphToJenaMapper;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
@@ -12,8 +11,9 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
-import org.apache.commons.rdf.api.Graph;
+import org.apache.jena.graph.Graph;
 import org.apache.jena.rdf.model.Model;
+import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.springframework.core.io.ByteArrayResource;
@@ -34,8 +34,8 @@ import org.springframework.web.bind.annotation.RestController;
  * docs/hexagonal-architecture.md}: it translates an incoming HTTP request into the domain objects
  * the core understands ({@link UserContext}, {@link SpResource}, {@link Profile}), invokes the
  * {@link GetResourceUseCase} input port, and maps the resulting RDF {@link Graph} to a Jena {@link
- * Model} (via {@link RdfGraphToJenaMapper}) so it can be rendered as the representation requested
- * through content negotiation (the {@code Accept} header).
+ * Model} so it can be rendered as the representation requested through content negotiation (the
+ * {@code Accept} header).
  *
  * <p>Besides plain dereferencing, this adapter is also expected to apply any configured {@code 303}
  * redirects before invoking the use case; see the package Javadoc for the full set of
@@ -48,14 +48,12 @@ import org.springframework.web.bind.annotation.RestController;
  * #get}.
  *
  * @see GetResourceUseCase
- * @see RdfGraphToJenaMapper
  */
 @RestController
 public class ResourceController {
 
   private final GetResourceUseCase getResourceUseCase;
   private final RestAdapterConfiguration restAdapterConfiguration;
-  private final RdfGraphToJenaMapper rdfGraphToJenaMapper = new RdfGraphToJenaMapper();
 
   public ResourceController(
       GetResourceUseCase getResourceUseCase, RestAdapterConfiguration restAdapterConfiguration) {
@@ -88,7 +86,8 @@ public class ResourceController {
             restAdapterConfiguration.baseUrl(),
             parentPath,
             lastSegment,
-            "dummy",
+            restAdapterConfiguration.baseUrl() + path,
+            false,
             Collections.emptyMap(),
             "dummy");
 
@@ -131,7 +130,7 @@ public class ResourceController {
   private Model getResource(UserContext userContext, SpResource spResource, Profile profile) {
     Graph resourceDescription =
         getResourceUseCase.getResourceDescription(userContext, spResource, profile);
-    return rdfGraphToJenaMapper.toJenaModel(resourceDescription);
+    return ModelFactory.createModelForGraph(resourceDescription);
   }
 
   private PathSegments splitLastSegment(String path) {

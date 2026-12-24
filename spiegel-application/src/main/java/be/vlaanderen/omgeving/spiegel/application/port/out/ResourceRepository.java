@@ -4,26 +4,24 @@ import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.util.Optional;
-import org.apache.commons.rdf.api.Graph;
+import org.apache.jena.graph.Graph;
 
 /**
- * Reads resources from a data source.
+ * Reads the description of a resource from a data source, such as a SPARQL endpoint.
  *
- * <p>Implementations are responsible for retrieving a resource's RDF description from a particular
- * backing store (e.g. a SPARQL endpoint, Virtuoso, Elasticsearch, etc.), taking into account the
- * requesting user's context and the requested profile.
+ * <p>An implementation returns the whole description or fails: it never returns a part of it.
  */
 public interface ResourceRepository {
 
   /**
-   * Finds the resource description for the given resource.
+   * Finds the description of a resource.
    *
-   * @param userContext the context of the user performing the request, may influence access control
-   *     or filtering
-   * @param spResource the structured identifier of the resource to look up
-   * @param profile the profile that determines which representation/subset of the resource is
-   *     returned
-   * @return a resource description, or empty if the data source does not know it
+   * @param userContext the caller, on whose behalf the data source is read
+   * @param spResource the resource to describe
+   * @param profile the profile that determines what the description holds
+   * @return the description, or empty if the data source holds nothing about the resource
+   * @throws DataSourceFailedException if the data source fails or gives an unusable answer
+   * @throws DataSourceTimeoutException if the data source does not answer in time
    */
   Optional<Graph> findByResource(UserContext userContext, SpResource spResource, Profile profile);
 }

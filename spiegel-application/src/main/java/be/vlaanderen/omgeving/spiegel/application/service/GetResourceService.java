@@ -7,20 +7,23 @@ import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import java.util.Objects;
-import org.apache.commons.rdf.api.Graph;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.GraphMemFactory;
+import org.apache.jena.graph.GraphUtil;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 
 /**
- * Application service that implements {@link GetResourceUseCase}.
+ * Describes a resource with what the data source returns (ADR 0032).
  *
- * <p>Delegates the actual lookup of a resource's RDF description to a {@link ResourceRepository},
- * and throws a {@link ResourceNotFoundException} when the repository does not have a description
- * for the requested resource.
- *
- * <p>Todo: Configure this service with the appropriate configuration class(es) during bootstrap.
- * Todo: For a given resource, determine the specific {@link ResourceRepository} adapter instance to
- * use based on that configuration.
+ * <p>The service leaves nothing out of that description. It only adds the links between the
+ * resource and the document that describes it (FR-URI-07).
  */
 public class GetResourceService implements GetResourceUseCase {
+
+  private static final String FOAF = "http://xmlns.com/foaf/0.1/";
+  private static final Node PRIMARY_TOPIC = NodeFactory.createURI(FOAF + "primaryTopic");
+  private static final Node PAGE = NodeFactory.createURI(FOAF + "page");
 
   private final ResourceRepository resourceRepository;
 
@@ -31,8 +34,25 @@ public class GetResourceService implements GetResourceUseCase {
   @Override
   public Graph getResourceDescription(
       UserContext userContext, SpResource resource, Profile profile) {
-    return resourceRepository
-        .findByResource(userContext, resource, profile)
-        .orElseThrow(() -> new ResourceNotFoundException(resource));
+    Graph found =
+        resourceRepository
+            .findByResource(userContext, resource, profile)
+            .filter(graph -> !graph.isEmpty())
+            .orElseThrow(() -> new ResourceNotFoundException(resource));
+
+    Graph description = GraphMemFactory.createDefaultGraph();
+    GraphUtil.addInto(description, found);
+    addDocumentLinks(description, resource);
+    return description;
+  }
+
+  private static void addDocumentLinks(Graph description, SpResource resource) {
+    if (resource.uri().equals(resource.document())) {
+      return;
+    }
+    Node thing = NodeFactory.createURI(resource.uri());
+    Node document = NodeFactory.createURI(resource.document());
+    description.add(document, PRIMARY_TOPIC, thing);
+    description.add(thing, PAGE, document);
   }
 }

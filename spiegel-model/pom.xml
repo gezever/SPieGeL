@@ -13,14 +13,10 @@
   <description>Domain model. Free of framework dependencies.</description>
 
   <dependencies>
+    <!-- Jena's graph types only, never jena-arq (ADR 0010) -->
     <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-rdf-api</artifactId>
-    </dependency>
-    <!-- and at least one of the implementations: -->
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-rdf-simple</artifactId>
+      <groupId>org.apache.jena</groupId>
+      <artifactId>jena-core</artifactId>
     </dependency>
   </dependencies>
 

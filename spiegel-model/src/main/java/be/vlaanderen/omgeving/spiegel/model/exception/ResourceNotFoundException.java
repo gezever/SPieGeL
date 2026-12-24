@@ -2,17 +2,17 @@ package be.vlaanderen.omgeving.spiegel.model.exception;
 
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 
-/** Thrown when no resource is known for a requested IRI. */
+/** Thrown when there is no description of a requested resource. */
 public class ResourceNotFoundException extends RuntimeException {
 
-  private final SpResource spResource;
+  private final transient SpResource resource;
 
-  public ResourceNotFoundException(SpResource spResource) {
-    super("No resource found for resource " + spResource);
-    this.spResource = spResource;
+  public ResourceNotFoundException(SpResource resource) {
+    super("No description found for <" + resource.uri() + ">");
+    this.resource = resource;
   }
 
   public SpResource getResource() {
-    return spResource;
+    return resource;
   }
 }
