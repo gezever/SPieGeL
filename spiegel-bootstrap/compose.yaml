@@ -3,8 +3,18 @@
 
 services:
   fuseki:
-    build: dev/fuseki
+    # Apache Jena publishes no image, but does publish the files to build one:
+    # https://jena.apache.org/documentation/fuseki2/fuseki-docker.html
+    # Keep the three versions below equal to jena.version in the parent pom.xml.
+    build:
+      context: https://github.com/apache/jena.git#jena-6.2.0:jena-fuseki2/jena-fuseki-docker
+      args:
+        JENA_VERSION: 6.2.0
     image: spiegel-dev-fuseki:6.2.0
+    # Reads the dataset into memory when it starts. It cannot be updated.
+    command: ["--file=/fuseki/dataset.ttl", "/ds"]
+    environment:
+      JAVA_OPTIONS: -Xmx512m # 4 GB unless set
     ports:
       - "127.0.0.1:3030:3030"
     volumes:

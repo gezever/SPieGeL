@@ -94,4 +94,4 @@ AC-2.7 is deferred and AC-5.3 withdrawn. The modules `spiegel-adapter-out-virtuo
 
 The first 200 requests, on a cold JVM, had 13 ms added.
 
-**Checked by hand** against Fuseki 6.2.0 with the test dataset: every story, and the loss of the data source. Fuseki ran from the same server file as the image, but without Docker. The Compose file and the image themselves have not been run yet.
+**Checked by hand** against Fuseki 6.2.0 with the test dataset: every story, and the loss of the data source. The start, the main requests and the stop were also checked with Docker Compose, as the README describes.
