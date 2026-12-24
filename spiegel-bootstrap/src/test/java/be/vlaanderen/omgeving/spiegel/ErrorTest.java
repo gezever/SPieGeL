@@ -10,7 +10,10 @@ import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.sun.net.httpserver.HttpExchange;
+import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -142,6 +145,66 @@ class ErrorTest {
     store.behave(exchange -> pause());
 
     assertProblem(spiegel.get("/doc/organisatie/42"), 504, "source-timeout");
+  }
+
+  @Test
+  @DisplayName("FR-4: a result in RDF/XML with an unknown encoding gives 502")
+  void unknownEncoding() {
+    store.behave(
+        exchange ->
+            StubStore.send(
+                exchange,
+                200,
+                "application/rdf+xml",
+                "<?xml version=\"1.0\" encoding=\"nonsense\"?><x/>"));
+
+    assertSourceError("/doc/organisatie/42");
+  }
+
+  @Test
+  @DisplayName("A connection that the data source closes before it answers is tried once more")
+  void triesClosedConnectionAgain() {
+    store.behave(
+        exchange -> {
+          if (store.queries().size() == 1) {
+            exchange.close();
+          } else {
+            StubStore.send(exchange, 200, "text/turtle", "<x:s> <x:p> <x:o> .");
+          }
+        });
+
+    assertThat(spiegel.get("/doc/organisatie/42").statusCode()).isEqualTo(200);
+    assertThat(store.queries()).hasSize(2);
+
+    store.reset();
+    store.behave(HttpExchange::close);
+
+    assertSourceError("/doc/organisatie/42");
+    assertThat(store.queries()).hasSize(2);
+  }
+
+  @Test
+  @DisplayName("AC-4.3: after the time-out, the request to the data source is broken off")
+  void breaksOffAfterTimeout() {
+    AtomicBoolean brokenOff = new AtomicBoolean();
+    store.behave(
+        exchange -> {
+          exchange.sendResponseHeaders(200, 0);
+          try {
+            while (true) {
+              exchange.getResponseBody().write(new byte[8192]);
+              exchange.getResponseBody().flush();
+              Thread.sleep(20);
+            }
+          } catch (IOException e) {
+            brokenOff.set(true);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+        });
+
+    assertProblem(spiegel.get("/doc/organisatie/42"), 504, "source-timeout");
+    await().untilTrue(brokenOff);
   }
 
   @Test

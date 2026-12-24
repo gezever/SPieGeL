@@ -217,7 +217,27 @@ public final class PathTemplate {
   }
 
   private PathPattern springPattern() {
-    return PathPatternParser.defaultInstance.parse(text);
+    return PathPatternParser.defaultInstance.parse(route());
+  }
+
+  /**
+   * The template for Spring's routes, without the patterns of its variables.
+   *
+   * <p>In a segment with a format suffix, Spring counts the text of a pattern as length, so that a
+   * path with a suffix could go to another endpoint than the same path without. {@link
+   * EndpointCondition} matches the patterns.
+   */
+  String route() {
+    String route =
+        segments.stream()
+            .map(
+                segment ->
+                    segment.literal() != null ? segment.literal() : "{" + segment.variable() + "}")
+            .collect(Collectors.joining("/", "/", ""));
+    if (multiSegmentVariable == null) {
+      return route;
+    }
+    return (segments.isEmpty() ? "" : route) + "/{*" + multiSegmentVariable + "}";
   }
 
   /** Whether the template ends in a variable that takes the rest of the path. */

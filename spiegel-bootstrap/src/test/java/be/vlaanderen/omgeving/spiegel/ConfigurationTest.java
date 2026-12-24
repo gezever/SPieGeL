@@ -127,8 +127,8 @@ class ConfigurationTest {
           if (expected.equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
             StubStore.send(exchange, 200, "text/turtle", "<x:s> <x:p> <x:o> .");
           } else {
-            exchange.getResponseHeaders().set("WWW-Authenticate", "Basic realm=\"store\"");
-            StubStore.send(exchange, 401, "text/plain", "");
+            // A store that also answers without an account does not ask for one.
+            StubStore.send(exchange, 200, "text/turtle", "");
           }
         });
     String configuration =
@@ -148,6 +148,34 @@ class ConfigurationTest {
       assertThat(spiegel.bean(SpiegelConfiguration.class).toString())
           .contains("reader")
           .doesNotContain("s3cret");
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/doc/{concept}/summary-all, '/doc/emissie/{id:[a-z-]+}', /doc/emissie/summary-all",
+    "/doc/{concept}/connections, '/doc/emissie/{id:[a-z]+}', /doc/emissie/connections",
+    "/doc/{concept}/x, '/doc/emissie/{id:[a-z]+}', /doc/emissie/x"
+  })
+  @DisplayName("FR-EP-03: a path with a format suffix has the same endpoint as without")
+  void suffixKeepsEndpoint(String one, String other, String path) {
+    String configuration =
+        """
+        spiegel:
+          tenants:
+            example:
+              base: https://data.example.org
+              endpoints:
+                one: { kind: redirect, path: "%s", location: /one }
+                other: { kind: redirect, path: "%s", location: /other }
+        """;
+    try (var spiegel = RunningSpiegel.start(configuration.formatted(one, other))) {
+      String location = spiegel.get(path).headers().firstValue("Location").orElseThrow();
+
+      for (String suffix : List.of(".ttl", ".nt", ".rdf", ".jsonld", ".rj")) {
+        assertThat(spiegel.get(path + suffix).headers().firstValue("Location"))
+            .hasValue(location + suffix);
+      }
     }
   }
 

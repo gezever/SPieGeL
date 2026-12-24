@@ -95,3 +95,9 @@ AC-2.7 is deferred and AC-5.3 withdrawn. The modules `spiegel-adapter-out-virtuo
 The first 200 requests, on a cold JVM, had 13 ms added.
 
 **Checked by hand** against Fuseki 6.2.0 with the test dataset: every story, and the loss of the data source. The start, the main requests and the stop were also checked with Docker Compose, as the README describes.
+
+**Code review**, on 2026-12-24, with six findings, all solved with a test where one was possible. Three change what someone who configures SPieGeL can expect:
+
+- The account of a data source is sent with every query, not only after a `401`. A store that also answers anonymous requests would otherwise never have used it.
+- A path with a format suffix always leads to the same endpoint as the path without. With a pattern in a template, that was not so for every configuration.
+- A query is sent a second time when the data source closes the connection before it answers.

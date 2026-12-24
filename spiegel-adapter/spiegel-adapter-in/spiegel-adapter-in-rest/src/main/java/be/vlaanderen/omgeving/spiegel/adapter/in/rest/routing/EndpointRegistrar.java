@@ -27,9 +27,10 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * Registers the configured endpoints as Spring MVC routes at start-up, with one controller per
  * endpoint (ADR 0031, decision 8).
  *
- * <p>An endpoint gets a route for its template and one for each format suffix, so that a variable's
- * pattern also holds when a suffix follows it. After a variable that takes the rest of the path,
- * Spring allows nothing; that single route covers the suffixes as well.
+ * <p>An endpoint gets a route for its template and one for each format suffix, so that a path with
+ * a suffix is ranked like the path without. {@link EndpointCondition} checks the patterns of the
+ * variables. After a variable that takes the rest of the path, Spring allows nothing; that single
+ * route covers the suffixes as well.
  */
 @Slf4j
 @Component
@@ -70,7 +71,7 @@ class EndpointRegistrar implements InitializingBean {
           case RedirectEndpoint redirect -> new RedirectController(tenants, tenant, redirect);
         };
     RequestMappingInfo.Builder route =
-        RequestMappingInfo.paths(paths(tenant.pathPrefix() + endpoint.path(), endpoint))
+        RequestMappingInfo.paths(paths(tenant.pathPrefix() + endpoint.path().route(), endpoint))
             .customCondition(new EndpointCondition(tenants, tenant, endpoint))
             .options(mapping.getBuilderConfiguration());
     mapping.registerMapping(route.build(), controller, HANDLE);

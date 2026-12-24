@@ -32,6 +32,7 @@ class QueryBindingTest {
       strings = {
         "# the resource's own triples: ?resource\nCONSTRUCT { ?resource ?p ?o } WHERE {}",
         "CONSTRUCT { ?resource <http://x/#y> 'a # b' } WHERE { FILTER (1 < 2) ?resource ?p \"'\" }",
+        "CONSTRUCT { ?resource ?p ?o ; ex:driver\\'s ?q } WHERE { ?resource ?p 'x' }",
         "CONSTRUCT { ?resource ?p \"a \\\" b\" , '''a ' b''' } WHERE { ?resource ?p ?o }"
       })
   @DisplayName("Quotes and comments elsewhere in a query do no harm")
@@ -46,7 +47,8 @@ class QueryBindingTest {
         "\"about $resource\"",
         "'''long ' ?resource'''",
         "\"\"\"long \" ?resource\"\"\"",
-        "<http://x/?resource>"
+        "<http://x/?resource>",
+        "ex:a\\#b, '?resource'"
       })
   @DisplayName("AC-4.9: a query that uses it inside a string or an IRI cannot be used")
   void refusesInsideQuotes(String term) {

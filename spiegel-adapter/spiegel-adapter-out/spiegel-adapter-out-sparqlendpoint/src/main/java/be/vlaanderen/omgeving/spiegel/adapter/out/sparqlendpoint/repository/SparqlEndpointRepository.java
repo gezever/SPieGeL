@@ -9,12 +9,15 @@ import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
-import java.net.http.HttpResponse.BodyHandlers;
+import java.net.http.HttpResponse.BodyHandler;
+import java.net.http.HttpResponse.BodySubscribers;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -24,8 +27,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+import org.apache.jena.atlas.AtlasException;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.GraphMemFactory;
 import org.apache.jena.query.ParameterizedSparqlString;
@@ -52,6 +57,7 @@ public class SparqlEndpointRepository implements ResourceRepository {
       Pattern.compile(
           String.join(
               "|",
+              "\\\\.", // an escape in a local name, such as ex:driver\\'s
               "<[^<>\"{}|^`\\\\\\x00-\\x20]*+>", // an IRI
               "#[^\\r\\n]*+", // a comment
               "\"\"\"(?:[^\"\\\\]++|\\\\.|\"(?!\"\"))*+\"\"\"", // the four kinds of string
@@ -117,38 +123,65 @@ public class SparqlEndpointRepository implements ResourceRepository {
   }
 
   private HttpResponse<byte[]> send(String query) {
-    HttpRequest request =
+    HttpRequest.Builder request =
         HttpRequest.newBuilder(configuration.url())
             .header("Accept", ACCEPT)
             .header("Content-Type", "application/x-www-form-urlencoded")
             .POST(
                 BodyPublishers.ofString(
-                    "query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)))
-            .build();
-    // The time-out of HttpRequest may end when the headers arrive. This one covers the whole
-    // answer.
-    CompletableFuture<HttpResponse<byte[]>> answer =
-        httpClient.sendAsync(request, BodyHandlers.ofByteArray());
-    HttpResponse<byte[]> response;
-    try {
-      response = answer.get(configuration.timeout().toMillis(), TimeUnit.MILLISECONDS);
-    } catch (TimeoutException e) {
-      answer.cancel(true);
-      throw tooLate();
-    } catch (InterruptedException e) {
-      answer.cancel(true);
-      Thread.currentThread().interrupt();
-      throw failed("was interrupted");
-    } catch (ExecutionException e) {
-      if (e.getCause() instanceof HttpTimeoutException) {
-        throw tooLate();
-      }
-      throw failed("could not be read: " + e.getCause().getClass().getSimpleName());
+                    "query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)));
+    if (configuration.credentials() != null) {
+      // Without waiting for a 401: a store that also answers without an account never sends one.
+      request.header("Authorization", configuration.credentials().basicAuthorisation());
     }
+    HttpResponse<byte[]> response = exchange(request.build());
     if (response.statusCode() != 200) {
       throw failed("answered with status " + response.statusCode());
     }
     return response;
+  }
+
+  /**
+   * Sends a request, and sends it once more if the connection closes before any answer.
+   *
+   * <p>A data source may close an idle connection at the moment that it is used again. Java does
+   * not repeat a {@code POST} by itself, but a query changes nothing and can be repeated.
+   */
+  private HttpResponse<byte[]> exchange(HttpRequest request) {
+    // The time-out of HttpRequest may end when the headers arrive. This one covers the whole
+    // answer, and both attempts together.
+    long deadline = System.nanoTime() + configuration.timeout().toNanos();
+    AtomicBoolean answered = new AtomicBoolean();
+    BodyHandler<byte[]> handler =
+        head -> {
+          answered.set(true);
+          return BodySubscribers.ofByteArray();
+        };
+    boolean first = true;
+    while (true) {
+      CompletableFuture<HttpResponse<byte[]>> answer = httpClient.sendAsync(request, handler);
+      try {
+        return answer.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+      } catch (TimeoutException e) {
+        answer.cancel(true);
+        throw tooLate();
+      } catch (InterruptedException e) {
+        answer.cancel(true);
+        Thread.currentThread().interrupt();
+        throw failed("was interrupted");
+      } catch (ExecutionException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof HttpTimeoutException) {
+          throw tooLate();
+        }
+        boolean closed =
+            cause instanceof IOException && !(cause instanceof ConnectException) && !answered.get();
+        if (!first || !closed) {
+          throw failed("could not be read: " + cause.getClass().getSimpleName());
+        }
+        first = false;
+      }
+    }
   }
 
   private void parseInto(Graph description, HttpResponse<byte[]> response, SpResource resource) {
@@ -166,7 +199,7 @@ public class SparqlEndpointRepository implements ResourceRepository {
           .base(resource.uri())
           .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
           .parse(description);
-    } catch (JenaException e) {
+    } catch (JenaException | AtlasException e) {
       throw failed("gave a result that cannot be parsed");
     }
   }
