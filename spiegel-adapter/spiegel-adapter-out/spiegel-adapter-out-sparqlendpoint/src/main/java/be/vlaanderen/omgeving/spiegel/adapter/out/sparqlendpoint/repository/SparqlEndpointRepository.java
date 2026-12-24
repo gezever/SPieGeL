@@ -1,117 +1,183 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
-import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.service.QueryCatalog;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.QueryCatalogue;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.application.port.out.DataSourceFailedException;
+import be.vlaanderen.omgeving.spiegel.application.port.out.DataSourceTimeoutException;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
-import java.net.URI;
+import java.io.ByteArrayInputStream;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.GraphMemFactory;
 import org.apache.jena.query.ParameterizedSparqlString;
-import org.apache.jena.query.Query;
-import org.apache.jena.query.QueryExecution;
-import org.apache.jena.query.QueryFactory;
-import org.apache.jena.query.QuerySolutionMap;
-import org.apache.jena.query.Syntax;
-import org.apache.jena.rdf.model.Model;
-import org.apache.jena.rdf.model.ModelFactory;
-import org.apache.jena.rdf.model.ResourceFactory;
-import org.apache.jena.sparql.exec.http.QueryExecutionHTTP;
-import org.apache.jena.sparql.exec.http.QueryExecutionHTTPBuilder;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFLanguages;
+import org.apache.jena.riot.RDFParser;
+import org.apache.jena.riot.system.ErrorHandlerFactory;
+import org.apache.jena.shared.JenaException;
 
 /**
- * ResourceRepository that reads resources from a generic SPARQL endpoint using the standard SPARQL
- * 1.1 Protocol
+ * Describes resources with the configured queries, over the SPARQL 1.1 Protocol.
  *
- * <p>Todo: Configure this repository instance with the appropriate configuration class(es) during
- * bootstrap.
+ * <p>A query is sent as text and not parsed first, so that the syntax of one particular store works
+ * (ADR 0011). The messages of Jena's exceptions can hold the text of a query, and those of a data
+ * source can hold anything. Neither leaves this class.
  */
 public class SparqlEndpointRepository implements ResourceRepository {
 
-  private URI sparqlQueryEndpoint;
-  private HttpClient httpClient;
-  private QueryCatalog sparqlQueryCatalog;
+  private static final String RESOURCE_VARIABLE = "resource";
+  private static final Pattern RESOURCE = Pattern.compile("[?$]" + RESOURCE_VARIABLE + "\\b");
 
-  public SparqlEndpointRepository(
-      URI sparqlQueryEndpoint, HttpClient httpClient, QueryCatalog sparqlQueryCatalog) {
-    this.sparqlQueryEndpoint = sparqlQueryEndpoint;
+  /** The parts of a query in which a question mark is not the start of a variable. */
+  private static final Pattern QUOTED =
+      Pattern.compile(
+          String.join(
+              "|",
+              "<[^<>\"{}|^`\\\\\\x00-\\x20]*+>", // an IRI
+              "#[^\\r\\n]*+", // a comment
+              "\"\"\"(?:[^\"\\\\]++|\\\\.|\"(?!\"\"))*+\"\"\"", // the four kinds of string
+              "'''(?:[^'\\\\]++|\\\\.|'(?!''))*+'''",
+              "\"(?:[^\"\\\\\\r\\n]++|\\\\.)*+\"",
+              "'(?:[^'\\\\\\r\\n]++|\\\\.)*+'"),
+          Pattern.DOTALL);
+
+  private static final String ACCEPT =
+      "application/n-triples, text/turtle;q=0.8, application/rdf+xml;q=0.5";
+
+  /** No JSON-LD: its contexts would make SPieGeL fetch URLs that the data chooses. */
+  private static final Set<Lang> LANGUAGES = Set.of(Lang.NTRIPLES, Lang.TURTLE, Lang.RDFXML);
+
+  private final SparqlEndpointConfiguration configuration;
+  private final HttpClient httpClient;
+  private final QueryCatalogue queries;
+
+  SparqlEndpointRepository(
+      SparqlEndpointConfiguration configuration, HttpClient httpClient, QueryCatalogue queries) {
+    this.configuration = configuration;
     this.httpClient = httpClient;
-    this.sparqlQueryCatalog = sparqlQueryCatalog;
+    this.queries = queries;
   }
 
   @Override
   public Optional<Graph> findByResource(
-      UserContext userContext, SpResource spResource, Profile profile) {
-    // todo decide about the used template mechanism and where and how they are resolved to actual
-    // queries. This is a temporary solution:
-    List<String> queries = sparqlQueryCatalog.lookupQueries(spResource, profile);
-    QuerySolutionMap bindings = new QuerySolutionMap();
-    bindings.add("resource", ResourceFactory.createResource(toUri(spResource)));
-
-    Model model = executeConstructQueries(queries, bindings);
-    Graph graph = model.getGraph();
-    return graph.size() > 0 ? Optional.of(graph) : Optional.empty();
-  }
-
-  private Model executeConstructQueries(List<String> queries, QuerySolutionMap bindings) {
-    Model result = ModelFactory.createDefaultModel();
-    queries.forEach(query -> result.add(executeConstructQuery(query, bindings)));
-    return result;
-  }
-
-  private Model executeConstructQuery(String query, QuerySolutionMap bindings) {
-    Query parsedQuery = QueryFactory.create(query, Syntax.syntaxARQ);
-    return executeConstructQuery(parsedQuery, bindings);
-  }
-
-  public Model executeConstructQuery(Query query, QuerySolutionMap bindings) {
-
-    query = buildQuery(query, bindings);
-    String sparqlEndpointUrl = sparqlQueryEndpoint.toString();
-
-    QueryExecutionHTTPBuilder service = QueryExecutionHTTP.service(sparqlEndpointUrl);
-    if (httpClient != null) {
-      service.httpClient(httpClient);
+      UserContext userContext, SpResource resource, Profile profile) {
+    // Everything that SPieGeL itself can find wrong with the queries comes before the first
+    // request.
+    List<String> bound =
+        queries.queries(resource.endpoint(), profile).stream()
+            .map(query -> bind(query, resource, profile))
+            .toList();
+    Graph description = GraphMemFactory.createDefaultGraph();
+    for (String query : bound) {
+      parseInto(description, send(query), resource);
     }
+    return description.isEmpty() ? Optional.empty() : Optional.of(description);
+  }
 
-    try (QueryExecution queryExecution = service.query(query).timeout(-1).build()) {
-      //   TODO   if (modelContentType != null)
-      // queryExecution.setModelContentType(modelContentType);
-      return queryExecution.execConstruct();
-    } catch (Exception e) {
-      throw e;
+  /**
+   * Fills in the resource as an IRI, never as text (NFR-SEC-04).
+   *
+   * <p>Jena replaces the variable wherever it finds it, also inside a string or another IRI. There,
+   * the value from the request would become a part of the text of the query.
+   */
+  static String bind(String query, SpResource resource, Profile profile) {
+    boolean quoted =
+        QUOTED
+            .matcher(query)
+            .results()
+            .map(MatchResult::group)
+            .anyMatch(token -> !token.startsWith("#") && RESOURCE.matcher(token).find());
+    if (quoted) {
+      throw new IllegalStateException(
+          "A query of the endpoint %s, profile %s, uses ?resource inside a string or an IRI"
+              .formatted(resource.endpoint(), profile.name()));
+    }
+    ParameterizedSparqlString template = new ParameterizedSparqlString(query);
+    template.setIri(RESOURCE_VARIABLE, resource.uri());
+    return template.toString();
+  }
+
+  private HttpResponse<byte[]> send(String query) {
+    HttpRequest request =
+        HttpRequest.newBuilder(configuration.url())
+            .header("Accept", ACCEPT)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(
+                BodyPublishers.ofString(
+                    "query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)))
+            .build();
+    // The time-out of HttpRequest may end when the headers arrive. This one covers the whole
+    // answer.
+    CompletableFuture<HttpResponse<byte[]>> answer =
+        httpClient.sendAsync(request, BodyHandlers.ofByteArray());
+    HttpResponse<byte[]> response;
+    try {
+      response = answer.get(configuration.timeout().toMillis(), TimeUnit.MILLISECONDS);
+    } catch (TimeoutException e) {
+      answer.cancel(true);
+      throw tooLate();
+    } catch (InterruptedException e) {
+      answer.cancel(true);
+      Thread.currentThread().interrupt();
+      throw failed("was interrupted");
+    } catch (ExecutionException e) {
+      if (e.getCause() instanceof HttpTimeoutException) {
+        throw tooLate();
+      }
+      throw failed("could not be read: " + e.getCause().getClass().getSimpleName());
+    }
+    if (response.statusCode() != 200) {
+      throw failed("answered with status " + response.statusCode());
+    }
+    return response;
+  }
+
+  private void parseInto(Graph description, HttpResponse<byte[]> response, SpResource resource) {
+    Lang language =
+        response
+            .headers()
+            .firstValue("Content-Type")
+            .map(contentType -> contentType.split(";", 2)[0].strip())
+            .map(RDFLanguages::contentTypeToLang)
+            .filter(LANGUAGES::contains)
+            .orElseThrow(() -> failed("answered with a content type that cannot be used"));
+    try {
+      RDFParser.source(new ByteArrayInputStream(response.body()))
+          .lang(language)
+          .base(resource.uri())
+          .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
+          .parse(description);
+    } catch (JenaException e) {
+      throw failed("gave a result that cannot be parsed");
     }
   }
 
-  private Query buildQuery(Query query, QuerySolutionMap bindings) {
-    ParameterizedSparqlString string = new ParameterizedSparqlString(query.toString(), bindings);
-    query = string.asQuery();
-    return query;
+  private DataSourceFailedException failed(String reason) {
+    return new DataSourceFailedException("The data source " + configuration.name() + " " + reason);
   }
 
-  // todo
-  private String toUri(SpResource spResource) {
-    return spResource.namespace() + spResource.pad() + "/" + spResource.localid();
+  private DataSourceTimeoutException tooLate() {
+    return new DataSourceTimeoutException(
+        "The data source %s did not answer within %s"
+            .formatted(configuration.name(), configuration.timeout()));
   }
-
-  //    protected HttpClient initJavaHttpClient(String user, String password) {
-  //        java.net.http.HttpClient.Builder builder = java.net.http.HttpClient.newBuilder();
-  ////        Authenticator authenticator = AuthLib.authenticator(user, password); JENA does also
-  // have supporting libs! see
-  // https://github.com/apache/jena/blob/main/jena-examples/src/main/java/arq/examples/auth/ExAuth02_QueryExecutionPW.java
-  //        Authenticator authenticator = new Authenticator() {
-  //            @Override
-  //            protected PasswordAuthentication getPasswordAuthentication() {
-  //                PasswordAuthentication passwordAuthentication = new PasswordAuthentication(user,
-  // password.toCharArray());
-  //                return passwordAuthentication;
-  //            }
-  //        };
-  //        builder.authenticator(authenticator);
-  //        return builder.build();
-  //    }
-
 }

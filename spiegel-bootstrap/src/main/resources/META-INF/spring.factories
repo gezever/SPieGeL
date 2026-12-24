@@ -1,0 +1,2 @@
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+be.vlaanderen.omgeving.spiegel.configuration.InvalidConfigurationFailureAnalyzer

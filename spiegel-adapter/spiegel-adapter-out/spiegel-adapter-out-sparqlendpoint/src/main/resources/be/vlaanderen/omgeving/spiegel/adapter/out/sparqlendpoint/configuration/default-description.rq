@@ -1,0 +1,79 @@
+# The default description of a resource (ADR 0032):
+# - its own triples, and those of blank nodes nested to three levels;
+# - the label and type of every IRI that is an object in these triples.
+#
+# This is one query, with a branch per level. Two queries that return the same blank node would
+# give two different nodes after merging.
+
+PREFIX dct:  <http://purl.org/dc/terms/>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+CONSTRUCT {
+  ?resource ?p ?o .
+  ?blank ?blankP ?blankO .
+  ?linked ?about ?value .
+}
+WHERE {
+  { ?resource ?p ?o . }
+
+  UNION {
+    ?resource ?p1 ?blank .
+    FILTER isBlank(?blank)
+    ?blank ?blankP ?blankO .
+  }
+  UNION {
+    ?resource ?p1 ?b1 .
+    FILTER isBlank(?b1)
+    ?b1 ?p2 ?blank .
+    FILTER isBlank(?blank)
+    ?blank ?blankP ?blankO .
+  }
+  UNION {
+    ?resource ?p1 ?b1 .
+    FILTER isBlank(?b1)
+    ?b1 ?p2 ?b2 .
+    FILTER isBlank(?b2)
+    ?b2 ?p3 ?blank .
+    FILTER isBlank(?blank)
+    ?blank ?blankP ?blankO .
+  }
+
+  UNION {
+    ?resource ?p1 ?linked .
+    FILTER isIRI(?linked)
+    ?linked ?about ?value .
+    FILTER (?about IN (rdfs:label, skos:prefLabel, dct:title, rdf:type))
+  }
+  UNION {
+    ?resource ?p1 ?b1 .
+    FILTER isBlank(?b1)
+    ?b1 ?p2 ?linked .
+    FILTER isIRI(?linked)
+    ?linked ?about ?value .
+    FILTER (?about IN (rdfs:label, skos:prefLabel, dct:title, rdf:type))
+  }
+  UNION {
+    ?resource ?p1 ?b1 .
+    FILTER isBlank(?b1)
+    ?b1 ?p2 ?b2 .
+    FILTER isBlank(?b2)
+    ?b2 ?p3 ?linked .
+    FILTER isIRI(?linked)
+    ?linked ?about ?value .
+    FILTER (?about IN (rdfs:label, skos:prefLabel, dct:title, rdf:type))
+  }
+  UNION {
+    ?resource ?p1 ?b1 .
+    FILTER isBlank(?b1)
+    ?b1 ?p2 ?b2 .
+    FILTER isBlank(?b2)
+    ?b2 ?p3 ?b3 .
+    FILTER isBlank(?b3)
+    ?b3 ?p4 ?linked .
+    FILTER isIRI(?linked)
+    ?linked ?about ?value .
+    FILTER (?about IN (rdfs:label, skos:prefLabel, dct:title, rdf:type))
+  }
+}

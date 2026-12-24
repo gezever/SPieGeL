@@ -10,7 +10,7 @@
 
   <artifactId>spiegel-bootstrap</artifactId>
   <name>SPieGeL :: Bootstrap</name>
-  <description>Spring Boot application: configuring, instantiatingwiring, caching, health and packaging.</description>
+  <description>Spring Boot application: configuring, instantiating, wiring, caching, health and packaging.</description>
 
   <dependencies>
     <dependency>
@@ -26,6 +26,11 @@
     <dependency>
       <groupId>be.vlaanderen.omgeving.spiegel</groupId>
       <artifactId>spiegel-adapter-in-rest</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>be.vlaanderen.omgeving.spiegel</groupId>
+      <artifactId>spiegel-adapter-out-sparqlendpoint</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

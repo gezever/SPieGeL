@@ -1,19 +1,21 @@
+# The defaults of SPieGeL. It holds no tenant and no address on purpose: without a configured
+# tenant, SPieGeL does not start (ADR 0031). See the README for how to configure one.
+
 spring:
   application:
     name: spiegel
-  mvc:
-    problemdetails:
-      enabled: true
-    contentnegotiation:
-      favor-parameter: true
-      parameter-name: _format
-      media-types:
-        ttl: text/turtle
-        nt: application/n-triples
-        rdf: application/rdf+xml
-        jsonld: application/ld+json
-        rj: application/rdf+json
-        html: text/html
+  web:
+    resources:
+      add-mappings: false # only configured endpoints are served
+
+server:
+  # Tomcat handles the X-Forwarded-* headers, and only those of the proxies configured here.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: "" # no proxy is trusted by default
+    # Let these reach SPieGeL, which answers 404 as a problem description.
+    relaxed-path-chars: ['<', '>', '[', '\', ']', '^', '`', '{', '|', '}']
 
 management:
   endpoints:
@@ -26,6 +28,10 @@ management:
       probes:
         enabled: true
 
-spiegel:
-  baseUrl: https://data.omgeving.vlaanderen.be
-  sparqlEndpointUrl: https://data-ontwikkel.omgeving.vlaanderen.be/sparql
+logging:
+  level:
+    # RequestFilter logs every request once, also those that match nothing.
+    org.springframework.web.servlet.PageNotFound: error
+  structured:
+    format:
+      console: ecs
