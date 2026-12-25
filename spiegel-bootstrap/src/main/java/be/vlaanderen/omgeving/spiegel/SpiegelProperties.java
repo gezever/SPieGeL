@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Collections;
@@ -18,6 +20,9 @@ import org.springframework.validation.annotation.Validated;
  * The configuration of the tenants and their data sources, as written in YAML (ADR 0028, ADR 0031).
  * The constraints here cover single values; {@link ConfigurationMapper} checks the rest.
  *
+ * @param nodes the number of nodes, by which the limits per client are divided
+ * @param cacheSize the number of triples that the cache may hold, per node
+ * @param defaults the settings that hold for every tenant that does not set them itself
  * @param dataSources the data sources by name, shared by all tenants
  * @param credentials the accounts for the data sources, by the key that a data source names. They
  *     come from the platform's secret store, never from the file with the tenants
@@ -26,12 +31,17 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "spiegel", ignoreUnknownFields = false)
 public record SpiegelProperties(
+    @DefaultValue("1") @Positive(message = POSITIVE) int nodes,
+    @DefaultValue("500000") @Positive(message = POSITIVE) long cacheSize,
+    @DefaultValue @Valid Defaults defaults,
     Map<String, @Valid DataSource> dataSources,
     Map<String, @Valid Account> credentials,
     @NotEmpty(message = "no tenant is configured") Map<String, @Valid Tenant> tenants) {
 
   /** Set here, because the messages of Bean Validation follow the language of the machine. */
   private static final String REQUIRED = "is required";
+
+  private static final String POSITIVE = "must be greater than zero";
 
   public SpiegelProperties {
     dataSources = copy(dataSources);
@@ -40,15 +50,81 @@ public record SpiegelProperties(
   }
 
   /**
+   * The settings that a tenant and the shared defaults have in common. A value that is not set is
+   * {@code null}. {@link TenantSettingsResolver} finds the value that applies.
+   */
+  public sealed interface Settings permits Defaults, Tenant {
+
+    /** The ceiling: the highest number of triples of a description. */
+    Integer maxTriples();
+
+    /** How long clients and caches outside SPieGeL may use a response. */
+    Duration maxAge();
+
+    /** How long a description is stored while there is no data version. */
+    Duration cacheLifetime();
+
+    /** How the data version is read. */
+    DataVersion dataVersion();
+
+    /** The limits per client. */
+    RateLimits rateLimits();
+  }
+
+  /** The settings for all tenants, under {@code spiegel.defaults}. */
+  public record Defaults(
+      @Positive(message = POSITIVE) Integer maxTriples,
+      Duration maxAge,
+      Duration cacheLifetime,
+      DataVersion dataVersion,
+      @Valid RateLimits rateLimits)
+      implements Settings {}
+
+  /**
+   * How the data version is read from the tenant's default data source (ADR 0033).
+   *
+   * @param interval the time between two readings
+   * @param query the {@code SELECT} query that returns one row with one value
+   */
+  public record DataVersion(Duration interval, String query) {}
+
+  /** The limits per client, for each kind of endpoint. */
+  public record RateLimits(@Valid RateLimit document, @Valid RateLimit redirect) {}
+
+  /**
+   * A limit on the requests of one client.
+   *
+   * @param perMinute the steady number of requests per minute
+   * @param burst the number of requests that may come at once
+   */
+  public record RateLimit(
+      @Positive(message = POSITIVE) Integer perMinute,
+      @Positive(message = POSITIVE) Integer burst) {}
+
+  /**
    * @param url the address for SPARQL 1.1 Protocol queries
    * @param timeout how long to wait for the answer to one query
    * @param credentialKey the key of the account, if the data source asks for one
+   * @param pool the bounds on its use
    */
   public record DataSource(
       @NotNull(message = REQUIRED) DataSourceKind kind,
       @NotNull(message = REQUIRED) URI url,
       @DefaultValue("10s") Duration timeout,
-      String credentialKey) {}
+      String credentialKey,
+      @DefaultValue @Valid Pool pool) {}
+
+  /**
+   * The bounds on the use of a data source, per node.
+   *
+   * @param size the number of queries that may run at the same time
+   * @param queue the number of descriptions that may wait for a place; zero for none
+   * @param maxWait how long a description may wait for a place
+   */
+  public record Pool(
+      @DefaultValue("10") @Positive(message = POSITIVE) int size,
+      @DefaultValue("50") @PositiveOrZero(message = "must not be negative") int queue,
+      @DefaultValue("2s") Duration maxWait) {}
 
   /** The name and password of an account, which may only read (NFR-SEC-01). */
   public record Account(
@@ -67,6 +143,8 @@ public record SpiegelProperties(
   }
 
   /**
+   * Its {@link Settings} are optional.
+   *
    * @param base the public address of the tenant
    * @param match how to recognise a request for this tenant; optional for a tenant that is alone
    * @param defaultDataSource the data source of endpoints that name none
@@ -78,7 +156,13 @@ public record SpiegelProperties(
       Match match,
       String defaultDataSource,
       Map<String, @Valid Profile> profiles,
-      Map<String, @Valid Endpoint> endpoints) {
+      Map<String, @Valid Endpoint> endpoints,
+      @Positive(message = POSITIVE) Integer maxTriples,
+      Duration maxAge,
+      Duration cacheLifetime,
+      DataVersion dataVersion,
+      @Valid RateLimits rateLimits)
+      implements Settings {
 
     public Tenant {
       profiles = copy(profiles);

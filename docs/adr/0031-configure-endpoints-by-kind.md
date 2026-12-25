@@ -194,3 +194,5 @@ flowchart LR
 - **A template variable takes a whole path segment.** The URI of the resource is built from the segment as it was sent, which is then simple and exact. `/{name}-{version}` is refused at start-up. To be revised when a dataset needs two variables in one segment.
 - **The overlap check is cautious** (decision 9). Two templates of equal precedence are refused unless a literal segment tells them apart. Two different patterns in the same place count as overlapping, because whether two patterns can match the same value is not checked. This can refuse a configuration that is in fact sound. To be revised when that gets in the way.
 - **Without a configured tenant, SPieGeL does not start.** The packaged configuration holds no tenant and no address, so that a forgotten configuration shows at once. Local development has a configuration of its own.
+
+*Amended on 2026-12-26:* the shared defaults of [ADR 0028](0028-tenant-configuration-in-yaml.md), `spiegel.defaults`, came with [feature 002](../specs/002-cache-and-limits/plan.md#settings), for the settings of the cache and the limits.

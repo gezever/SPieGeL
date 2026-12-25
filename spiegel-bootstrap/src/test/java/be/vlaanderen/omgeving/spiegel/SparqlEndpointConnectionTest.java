@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
@@ -39,6 +40,7 @@ class SparqlEndpointConnectionTest {
                   "store",
                   URI.create("http://localhost:" + server.getLocalPort() + "/sparql"),
                   Duration.ofMillis(300),
+                  new PoolConfiguration(1, 0, Duration.ofSeconds(1)),
                   null,
                   Map.of(
                       "example.description",

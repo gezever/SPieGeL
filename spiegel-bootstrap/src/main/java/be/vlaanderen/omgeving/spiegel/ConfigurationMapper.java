@@ -4,10 +4,12 @@ import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configur
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.SHIPPED;
 
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Account;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataSource;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Endpoint;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.EndpointKind;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Match;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Profile;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
@@ -17,8 +19,10 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.Credentials;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -49,22 +53,30 @@ final class ConfigurationMapper {
   private static final Pattern PATH_PREFIX = Pattern.compile("(/[A-Za-z0-9._~-]+)+");
 
   private final SpiegelProperties properties;
+  private final TenantSettingsResolver settings;
   private final List<String> violations = new ArrayList<>();
   private final Map<String, Map<String, DescriptionQueries>> queriesByDataSource = new HashMap<>();
 
   private ConfigurationMapper(SpiegelProperties properties) {
     this.properties = properties;
+    this.settings = new TenantSettingsResolver(properties.defaults());
   }
 
   /**
    * The configuration of the adapters.
    *
+   * @param settings the settings of each tenant for the cache and the limits, by its name
+   * @param nodes the number of nodes that share the limits per client
+   * @param cacheSize the number of triples that the cache may hold, per node
    * @param violations what is wrong with the configuration; when there are any, the other parts are
    *     incomplete and must not be used
    */
   record Result(
       RestAdapterConfiguration rest,
       List<SparqlEndpointConfiguration> dataSources,
+      Map<String, TenantSettings> settings,
+      int nodes,
+      long cacheSize,
       List<String> violations) {}
 
   static Result map(SpiegelProperties properties) {
@@ -72,6 +84,11 @@ final class ConfigurationMapper {
   }
 
   private Result map() {
+    checkSettings("defaults", properties.defaults());
+    Map<String, TenantSettings> tenantSettings = new HashMap<>();
+    properties
+        .tenants()
+        .forEach((name, tenant) -> tenantSettings.put(name, settings.resolve(tenant)));
     List<TenantConfiguration> tenants = new ArrayList<>();
     properties.tenants().forEach((name, tenant) -> tenants.add(tenant(name, tenant)));
     checkTenantsDiffer(tenants);
@@ -87,16 +104,66 @@ final class ConfigurationMapper {
                 violations.add(
                     "data source '" + name + "': '" + source.url() + "' is not an http(s) URL");
               }
+              if (!source.pool().maxWait().isPositive()) {
+                violations.add(
+                    "data source '"
+                        + name
+                        + "': the max-wait of its pool must be longer than zero");
+              }
               dataSources.add(
                   new SparqlEndpointConfiguration(
                       name,
                       source.url(),
                       source.timeout(),
+                      pool(source),
                       credentials(name, source.credentialKey()),
                       queriesByDataSource.getOrDefault(name, Map.of())));
             });
     return new Result(
-        new RestAdapterConfiguration(tenants), List.copyOf(dataSources), List.copyOf(violations));
+        new RestAdapterConfiguration(tenants),
+        List.copyOf(dataSources),
+        Map.copyOf(tenantSettings),
+        properties.nodes(),
+        properties.cacheSize(),
+        List.copyOf(violations));
+  }
+
+  private void checkSettings(String where, Settings own) {
+    Duration maxAge = own.maxAge();
+    if (maxAge != null && (maxAge.isNegative() || maxAge.getNano() != 0)) {
+      violations.add(where + ": the max-age must be a whole number of seconds, and not negative");
+    }
+    checkAtLeastOneSecond(where, "cache-lifetime", own.cacheLifetime());
+    if (own.dataVersion() != null) {
+      checkAtLeastOneSecond(where, "interval of the data-version", own.dataVersion().interval());
+      if (own.dataVersion().query() != null && own.dataVersion().query().isBlank()) {
+        violations.add(where + ": the query of the data-version must not be blank");
+      }
+    }
+  }
+
+  /** Also catches a number without a unit, which Spring takes for milliseconds. */
+  private void checkAtLeastOneSecond(String where, String property, Duration value) {
+    if (value != null && value.compareTo(Duration.ofSeconds(1)) < 0) {
+      violations.add(where + ": the " + property + " must be at least 1 second");
+    }
+  }
+
+  private void checkDataVersion(String where, Tenant tenant) {
+    if (tenant.dataVersion() == null) {
+      return;
+    }
+    if (settings.dataVersionQuery(tenant) == null) {
+      violations.add(where + ": the data-version needs a query");
+    }
+    if (tenant.defaultDataSource() == null) {
+      violations.add(where + ": the data-version needs a default-data-source, where it is read");
+    }
+  }
+
+  private static PoolConfiguration pool(DataSource source) {
+    return new PoolConfiguration(
+        source.pool().size(), source.pool().queue(), source.pool().maxWait());
   }
 
   private Credentials credentials(String dataSource, String key) {
@@ -116,6 +183,8 @@ final class ConfigurationMapper {
 
   private TenantConfiguration tenant(String name, Tenant tenant) {
     String where = "tenant '" + name + "'";
+    checkSettings(where, tenant);
+    checkDataVersion(where, tenant);
     for (String profile : tenant.profiles().keySet()) {
       if (!DEFAULT_PROFILE.equals(profile)) {
         violations.add(
@@ -137,6 +206,7 @@ final class ConfigurationMapper {
         name,
         base(where, tenant.base()),
         match(where, tenant.match()),
+        settings.maxAge(tenant),
         List.copyOf(endpoints.values()));
   }
 

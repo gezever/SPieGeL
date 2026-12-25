@@ -1,0 +1,80 @@
+package be.vlaanderen.omgeving.spiegel;
+
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataVersion;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Defaults;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.RateLimit;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.RateLimits;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
+import java.time.Duration;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Stream;
+
+/**
+ * Finds each setting of a tenant by itself: the tenant's own value, or else that of {@code
+ * spiegel.defaults}, or else SPieGeL's own.
+ */
+final class TenantSettingsResolver {
+
+  /** SPieGeL's own defaults. They are estimates, until there are measurements. */
+  private static final Defaults BUILT_IN =
+      new Defaults(
+          10_000,
+          Duration.ofMinutes(5),
+          Duration.ofMinutes(10),
+          new DataVersion(Duration.ofSeconds(60), null),
+          new RateLimits(new RateLimit(600, 100), new RateLimit(1200, 200)));
+
+  private final Defaults shared;
+
+  TenantSettingsResolver(Defaults shared) {
+    this.shared = shared;
+  }
+
+  Duration maxAge(Tenant tenant) {
+    return find(tenant, Settings::maxAge);
+  }
+
+  /** Returns the query that reads the data version, or {@code null} if there is none. */
+  String dataVersionQuery(Tenant tenant) {
+    return find(tenant, settings -> dataVersion(settings, DataVersion::query));
+  }
+
+  TenantSettings resolve(Tenant tenant) {
+    String query = dataVersionQuery(tenant);
+    // A shared query does not apply to a tenant without a data source to send it to.
+    boolean hasDataVersion = query != null && tenant.defaultDataSource() != null;
+    Duration interval = find(tenant, settings -> dataVersion(settings, DataVersion::interval));
+    return new TenantSettings(
+        find(tenant, Settings::maxTriples),
+        find(tenant, Settings::cacheLifetime),
+        hasDataVersion ? new TenantSettings.DataVersion(interval, query) : null,
+        rateLimit(tenant, RateLimits::document),
+        rateLimit(tenant, RateLimits::redirect));
+  }
+
+  private TenantSettings.RateLimit rateLimit(Tenant tenant, Function<RateLimits, RateLimit> kind) {
+    return new TenantSettings.RateLimit(
+        find(tenant, settings -> rate(settings, kind, RateLimit::perMinute)),
+        find(tenant, settings -> rate(settings, kind, RateLimit::burst)));
+  }
+
+  private <T> T find(Tenant tenant, Function<Settings, T> setting) {
+    return Stream.of(tenant, shared, BUILT_IN)
+        .map(setting)
+        .filter(Objects::nonNull)
+        .findFirst()
+        .orElse(null);
+  }
+
+  private static <T> T dataVersion(Settings settings, Function<DataVersion, T> value) {
+    return Optional.ofNullable(settings.dataVersion()).map(value).orElse(null);
+  }
+
+  private static Integer rate(
+      Settings settings, Function<RateLimits, RateLimit> kind, Function<RateLimit, Integer> value) {
+    return Optional.ofNullable(settings.rateLimits()).map(kind).map(value).orElse(null);
+  }
+}

@@ -76,6 +76,12 @@ The new settings, their defaults and `spiegel.defaults`, their validation, and t
 
 **Proves:** AC-6.1 to AC-6.3.
 
+As built:
+
+- `max-age` goes to the web adapter and `pool` to the SPARQL adapter. The other settings stay in `spiegel-bootstrap`, as `TenantSettings`, until the step that uses them.
+- Spring reads a number without a unit as milliseconds. `max-age: 300` or `interval: 60` would thus do something very different from what was meant, so a `max-age` with a part of a second, and an interval or lifetime of less than 1 second, are refused.
+- A data version query under `defaults` holds for every domain that has a default data source, and a domain cannot switch it off. It only belongs there if every loading chain meets the obligations of ADR 0033.
+
 ### 2. The ceiling
 
 - `spiegel-model`: a `Description` holds the graph and whether it is complete, and replaces the bare `Graph` in both ports. The core adds the mark next to the links.
