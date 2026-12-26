@@ -69,6 +69,11 @@ public class RequestFilter extends OncePerRequestFilter {
     fields(request).put(key, value);
   }
 
+  /** Says in the log entry of a request whether its answer came from the cache. */
+  public static void logCache(HttpServletRequest request, boolean hit) {
+    addToLog(request, "spiegel.cache_hit", hit);
+  }
+
   @SuppressWarnings("unchecked")
   private static Map<String, Object> fields(HttpServletRequest request) {
     Object fields = request.getAttribute(FIELDS);

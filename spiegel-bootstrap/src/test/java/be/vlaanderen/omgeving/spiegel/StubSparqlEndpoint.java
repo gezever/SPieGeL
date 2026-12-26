@@ -44,6 +44,7 @@ final class StubSparqlEndpoint {
   private final AtomicInteger running = new AtomicInteger();
   private final AtomicInteger peak = new AtomicInteger();
   private volatile CountDownLatch gate = new CountDownLatch(0);
+  private volatile boolean broken;
   private final HttpServer server;
 
   StubSparqlEndpoint() {
@@ -120,6 +121,11 @@ final class StubSparqlEndpoint {
     return peak.getAndSet(0);
   }
 
+  /** Makes every query to {@code /busy} fail, or work again. */
+  void setBroken(boolean broken) {
+    this.broken = broken;
+  }
+
   /** Makes {@code /busy} keep every query until {@link #release()}. */
   void hold() {
     gate = new CountDownLatch(1);
@@ -148,7 +154,7 @@ final class StubSparqlEndpoint {
     } finally {
       running.decrementAndGet();
     }
-    if (query.contains("# fail")) {
+    if (broken || query.contains("# fail")) {
       answer(exchange, 500, "text/plain", SECRET.getBytes());
     } else {
       String triple =

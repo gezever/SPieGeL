@@ -113,7 +113,8 @@ Outbound ports:
 |---|---|
 | `ResourceRepository` | Describes a `Resource` for a `Profile` and a caller: SPARQL over HTTP (Jena), for triple stores and for Ontop endpoints over relational sources ([ADR 0009](../../adr/0009-ontop-for-relational-sources.md)). The adapter chooses the queries from its configuration and runs them with the credentials for the caller's level |
 | `SearchPort` | The data source's own full-text index through SPARQL, such as `bif:contains` or `ql:contains-word` (FR-SRCH-01) |
-| `CachePort` | In-memory; later a shared cache. The key is built from the `Resource`, the `Profile` and the caller's level (NFR-SEC-03); how the level is known follows open question 44 |
+| `CachePort` | In-memory (Caffeine); later a shared cache. The key is built from the `Resource`, the URI of its document, the `Profile`, the caller's level (NFR-SEC-03) and the version. How the level is known follows open question 44; until then only an unauthenticated caller uses the cache. The adapter only stores: the core decides what is fetched, and fetches it once for simultaneous requests |
+| `VersionPort` | Gives the version under which the descriptions of an endpoint are valid now, and their lifetime ([ADR 0020](../../adr/0020-cache-key-and-entity-tag.md)) |
 | `RateLimitPort` | In memory per node, each counting up to its share of the limit; later a shared store, falling back to the count per node when it fails ([ADR 0022](../../adr/0022-edge-concerns.md)) |
 
 ## Mapping from the predecessor

@@ -115,7 +115,7 @@ class PoolTest {
 
   @ParameterizedTest
   @CsvSource({
-    "/failing/1, 502, source-error, /many/1",
+    "/failing/1, 502, source-error, /many/2",
     "/late/1, 504, source-timeout, /after-late/1"
   })
   @DisplayName("AC-4.7 when one query fails, the others are cancelled and give their places back")

@@ -115,6 +115,14 @@ As built:
 
 **Proves:** AC-2.1, AC-2.5 to AC-2.7, AC-2.9, AC-2.11, AC-2.12.
 
+As built:
+
+- `VersionPort` is there already, because the core needs the lifetime. It gives one version for as long as SPieGeL runs; step 5 gives it its real content. Until then, a tenant with a data version query uses the fixed lifetime as well.
+- Only an unauthenticated caller uses the cache, which is stricter than choice 3.
+- The URIs in the key also count in the weight of an entry, once per 400 characters. A client chooses their length, and 100,000 unknown resources with URLs of 8 kB would otherwise take more than 1 GB.
+- An entry that weighs more than the whole cache is not kept. With a `cache-size` below the ceiling, the largest descriptions are thus fetched every time.
+- The log entry has the field `spiegel.cache_hit`, also for a `404`. It is `false` for a request that waited for the fetch of another, and absent when the data source failed.
+
 ### 5. The data version
 
 `VersionPort`, the scheduled reading, and the configuration version.

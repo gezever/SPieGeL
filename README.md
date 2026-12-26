@@ -6,7 +6,7 @@
 
 ## Status
 
-Early development, not ready for production. The first feature works: SPieGeL answers the URIs of a configured domain with a description in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). There is no HTML, cache, SPARQL endpoint or access control yet.
+Early development, not ready for production. The first feature works: SPieGeL answers the URIs of a configured domain with a description in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). There is no HTML, SPARQL endpoint or access control yet.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 

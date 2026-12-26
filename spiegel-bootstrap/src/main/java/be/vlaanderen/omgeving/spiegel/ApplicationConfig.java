@@ -1,10 +1,14 @@
 package be.vlaanderen.omgeving.spiegel;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
+import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
+import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort;
+import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort.Version;
 import be.vlaanderen.omgeving.spiegel.application.service.GetResourceService;
 import java.util.HashMap;
 import java.util.Map;
@@ -43,8 +47,26 @@ public class ApplicationConfig {
   }
 
   @Bean
-  GetResourceUseCase getResourceUseCase(ResourceRepository resourceRepository) {
-    return new GetResourceService(resourceRepository);
+  GetResourceUseCase getResourceUseCase(
+      ResourceRepository resourceRepository, CachePort cache, VersionPort versions) {
+    return new GetResourceService(resourceRepository, cache, versions);
+  }
+
+  @Bean
+  CachePort cache(ConfigurationMapper.Result configuration) {
+    return new InMemoryCache(configuration.cacheSize());
+  }
+
+  /** One version for as long as SPieGeL runs, so that only the lifetime of a tenant counts. */
+  @Bean
+  VersionPort versions(ConfigurationMapper.Result configuration) {
+    Map<String, Version> byEndpoint = new HashMap<>();
+    for (TenantConfiguration tenant : configuration.rest().tenants()) {
+      Version version =
+          new Version("", configuration.settings().get(tenant.name()).cacheLifetime());
+      tenant.endpoints().forEach(endpoint -> byEndpoint.put(endpoint.key(), version));
+    }
+    return byEndpoint::get;
   }
 
   /**

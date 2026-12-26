@@ -54,10 +54,16 @@ class ProblemHandler {
   }
 
   @ExceptionHandler
+  ResponseEntity<ProblemDetail> handle(
+      ResourceNotFoundException exception, HttpServletRequest request) {
+    RequestFilter.logCache(request, exception.isFromCache());
+    return answer(ProblemType.NOT_FOUND, request);
+  }
+
+  @ExceptionHandler
   ResponseEntity<ProblemDetail> handle(Exception exception, HttpServletRequest request) {
     ProblemType type =
         switch (exception) {
-          case ResourceNotFoundException e -> ProblemType.NOT_FOUND;
           case SourceTimeoutException e -> ProblemType.SOURCE_TIMEOUT;
           case SourceFailedException e -> ProblemType.SOURCE_ERROR;
           case ErrorResponse response -> ProblemType.of(response.getStatusCode().value());

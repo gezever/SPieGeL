@@ -1,6 +1,5 @@
 package be.vlaanderen.omgeving.spiegel.application.port.in;
 
-import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
@@ -24,6 +23,6 @@ public interface GetResourceUseCase {
    * @throws SourceTimeoutException if the data source does not answer in time
    * @throws SourceFailedException if the data source fails in another way
    */
-  Description getResourceDescription(
+  DescribedResource getResourceDescription(
       UserContext userContext, SpResource spResource, Profile profile);
 }

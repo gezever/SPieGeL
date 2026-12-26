@@ -5,6 +5,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.ResourceMapper;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
+import be.vlaanderen.omgeving.spiegel.application.port.in.DescribedResource;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
@@ -65,10 +66,12 @@ final class DocumentController {
             base + requested.path(),
             requested.variables(),
             endpoint.key());
-    Description description =
+    DescribedResource described =
         getResource.getResourceDescription(
             UserContext.ANONYMOUS, resource, new Profile(endpoint.defaultProfile()));
 
+    Description description = described.description();
+    RequestFilter.logCache(request.getRequest(), described.fromCache());
     if (!description.complete()) {
       RequestFilter.addToLog(request.getRequest(), "spiegel.endpoint", endpoint.key());
       RequestFilter.addToLog(request.getRequest(), "spiegel.ceiling_reached", true);

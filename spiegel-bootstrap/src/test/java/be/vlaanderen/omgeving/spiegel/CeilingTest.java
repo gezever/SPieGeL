@@ -14,6 +14,7 @@ import org.apache.jena.vocabulary.RDF;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -86,8 +87,10 @@ class CeilingTest {
 
   @RepeatedTest(20)
   @DisplayName("AC-3.4 the ceiling also holds for queries that run at the same time")
-  void countsParallelQueriesTogether() {
-    assertIncomplete(http.get("/parallel/1.nt"), "/parallel/1", "nt");
+  void countsParallelQueriesTogether(RepetitionInfo repetition) {
+    String document = "/parallel/" + repetition.getCurrentRepetition(); // not from the cache
+
+    assertIncomplete(http.get(document + ".nt"), document, "nt");
   }
 
   @ParameterizedTest
