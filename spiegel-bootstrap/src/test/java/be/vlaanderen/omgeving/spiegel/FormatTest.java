@@ -191,6 +191,8 @@ class FormatTest {
     var response = http.get("/doc/organisatie/42", "Accept", accept);
 
     assertProblem(response, 406, "not-acceptable");
+    assertThat(response.body())
+        .contains("\"detail\":\"None of the media types in Accept is available.\"");
     assertThat(header(response, "Vary")).isEqualTo("Accept");
     assertThat(STORE.requestCount()).isZero();
   }
@@ -201,6 +203,9 @@ class FormatTest {
     for (String value : List.of("xyz", "", "TTL")) {
       var response = http.get("/doc/organisatie/42?_format=" + value);
       assertProblem(response, 406, "not-acceptable");
+      assertThat(response.body())
+          .contains(
+              "\"detail\":\"The value of _format is not one of ttl, jsonld, nt, rdf and rj.\"");
       assertThat(header(response, "Vary")).isNull();
     }
   }
@@ -218,7 +223,9 @@ class FormatTest {
     if (path.contains("%zz")) {
       assertThat(http.raw(path))
           .startsWith("HTTP/1.1 400")
-          .contains("https://w3id.org/spiegel/problem/invalid-request");
+          .contains(
+              "https://w3id.org/spiegel/problem/invalid-request",
+              "\"detail\":\"The query string cannot be parsed.\"");
     } else {
       assertProblem(http.get(path), 400, "invalid-request");
     }
@@ -258,8 +265,10 @@ class FormatTest {
   @Test
   @DisplayName("AC-3.17 an Accept header that cannot be read gives 400")
   void refusesUnreadableAccept() {
-    assertProblem(
-        http.get("/doc/organisatie/42", "Accept", "text/turtle;q=abc"), 400, "invalid-request");
+    var response = http.get("/doc/organisatie/42", "Accept", "text/turtle;q=abc");
+
+    assertProblem(response, 400, "invalid-request");
+    assertThat(response.body()).contains("\"detail\":\"The Accept header cannot be parsed.\"");
   }
 
   private static Model read(HttpResponse<String> response) {
