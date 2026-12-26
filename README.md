@@ -67,6 +67,7 @@ spiegel:
       kind: sparql
       url: https://store.example.org/sparql
       timeout: 10s                      # for the whole answer to one query; 10s is the default
+      credential-key: example-public    # optional: the account to read with
   tenants:
     example:
       base: https://data.example.org    # every public URL starts with this
@@ -89,6 +90,7 @@ spiegel:
 
 - The description of a resource is the combined result of the `CONSTRUCT` queries of its endpoint, in which SPieGeL fills in `?resource` ([ADR 0032](docs/adr/0032-configured-queries-define-a-description.md)). Endpoints are described in [ADR 0031](docs/adr/0031-configure-endpoints-by-kind.md).
 - SPieGeL checks the configuration when it starts. If something is wrong, it names every problem and does not start.
+- **Accounts** for data sources come from the platform's secret store, as the properties `spiegel.credentials.<key>.username` and `.password`. Keep them out of this file. SPieGeL sends them with every query, as HTTP Basic authentication.
 - **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default.
 - The log is JSON, one object per line. Set `logging.structured.format.console` to an empty value for plain text.
 - `/admin/health` reports the health of the application.

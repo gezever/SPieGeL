@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel;
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.DEFAULT_PROFILE;
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.SHIPPED;
 
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Account;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Endpoint;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.EndpointKind;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Match;
@@ -14,6 +15,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterC
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.Credentials;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.net.URI;
@@ -90,10 +92,26 @@ final class ConfigurationMapper {
                       name,
                       source.url(),
                       source.timeout(),
+                      credentials(name, source.credentialKey()),
                       queriesByDataSource.getOrDefault(name, Map.of())));
             });
     return new Result(
         new RestAdapterConfiguration(tenants), List.copyOf(dataSources), List.copyOf(violations));
+  }
+
+  private Credentials credentials(String dataSource, String key) {
+    if (key == null) {
+      return null;
+    }
+    Account account = properties.credentials().get(key);
+    if (account == null) {
+      violations.add(
+          "data source '" + dataSource + "': there are no credentials with the key '" + key + "'");
+      return null;
+    }
+    return account.username() == null || account.password() == null
+        ? null
+        : new Credentials(account.username(), account.password());
   }
 
   private TenantConfiguration tenant(String name, Tenant tenant) {

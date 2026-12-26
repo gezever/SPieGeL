@@ -9,6 +9,9 @@ spiegel:
     silent: { kind: sparql, url: "${stub.base}/silent", timeout: 300ms }
     stalling: { kind: sparql, url: "${stub.base}/stalling", timeout: 300ms }
     down: { kind: sparql, url: "http://localhost:1/sparql" }
+    protected: { kind: sparql, url: "${stub.base}/protected", credential-key: example-public }
+  credentials:
+    example-public: { username: reader, password: s3cret } # invented
   tenants:
     # No endpoints and no profiles: everything is SPieGeL's default
     defaults:
@@ -116,3 +119,4 @@ spiegel:
         silent: { kind: document, path: "/silent/{id}", resource: "{base}/id/{id}", data-source: silent }
         stalling: { kind: document, path: "/stalling/{id}", resource: "{base}/id/{id}", data-source: stalling }
         down: { kind: document, path: "/down/{id}", resource: "{base}/id/{id}", data-source: down }
+        protected: { kind: document, path: "/protected/{id}", resource: "{base}/id/organisatie/{id}", data-source: protected }

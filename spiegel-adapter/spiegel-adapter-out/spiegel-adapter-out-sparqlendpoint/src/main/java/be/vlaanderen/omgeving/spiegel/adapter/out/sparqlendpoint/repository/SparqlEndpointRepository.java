@@ -28,6 +28,7 @@ import org.apache.jena.query.ParameterizedSparqlString;
 import org.apache.jena.query.QueryExecution;
 import org.apache.jena.sparql.engine.http.QueryExceptionHTTP;
 import org.apache.jena.sparql.exec.http.QueryExecutionHTTP;
+import org.apache.jena.sparql.exec.http.QueryExecutionHTTPBuilder;
 
 /**
  * Describes resources with queries on one SPARQL endpoint, over the SPARQL 1.1 Protocol.
@@ -160,12 +161,16 @@ public class SparqlEndpointRepository implements ResourceRepository {
   }
 
   private Graph send(String query) {
-    try (QueryExecution execution =
+    QueryExecutionHTTPBuilder request =
         QueryExecutionHTTP.service(configuration.url().toString())
             .httpClient(httpClient)
             .timeout(configuration.timeout().toMillis(), TimeUnit.MILLISECONDS)
-            .queryString(query)
-            .build()) {
+            .queryString(query);
+    if (configuration.credentials() != null) {
+      // Without waiting for a 401: a store that also answers without an account never sends one.
+      request.httpHeader("Authorization", configuration.credentials().basicAuthorisation());
+    }
+    try (QueryExecution execution = request.build()) {
       return execution.execConstruct().getGraph();
     }
   }
