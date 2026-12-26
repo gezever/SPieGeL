@@ -37,10 +37,10 @@ Choices 1, 2, 5, 8, 9, 11, 12 and 15 to 17 rest on a throwaway program that was 
 ### Limits
 
 11. **The ceiling is checked while reading.** The answer of the data source is parsed as a stream into one graph that all queries of the description share. At one distinct triple above the ceiling, the reading stops, the connections close and the other queries are cancelled. The description then has exactly as many triples as the ceiling, and `ResourceRepository` says that it is incomplete.
-12. **SPieGeL's time-out closes the stream.** That ends a parser that waits for data. It covers sending, waiting and reading, as in feature 001. The single retry of feature 001 stays, and only applies before the answer starts.
+12. **SPieGeL's time-out closes the stream.** That ends a parser that waits for data. It covers sending, waiting and reading, as in feature 001.
 13. **A description waits for a place, not a query.** It takes one place in the data source's pool, or waits for it in the queue. Once it has one, it takes as many further places as are free for its other queries, and never waits again. A profile with more queries than places thus always finishes (AC-4.6), and a description never fails halfway for lack of a place. The queue therefore counts descriptions.
 14. **The pool is a fair `Semaphore` with a count of who waits.** Spring's `@ConcurrencyLimit` either blocks without end or refuses at once; it has no queue with a length and a longest wait.
-15. **Requests run on virtual threads** (`spring.threads.virtual.enabled`). With Tomcat's 200 threads, 200 requests for one slow data source would hold up all others, which AC-4.4 forbids. Tomcat's `max-connections` then takes over as the bound on requests in progress; step 8 sets it.
+15. **Requests run on virtual threads** (`spring.threads.virtual.enabled`), as they do since feature 001. With Tomcat's 200 threads, 200 requests for one slow data source would hold up all others, which AC-4.4 forbids. Tomcat's `max-connections` then takes over as the bound on requests in progress; step 8 sets it.
 16. **Rate limits are checked by a Spring `HandlerInterceptor`**, which runs once the endpoint is known and only for SPieGeL's own controllers. It asks `RateLimitPort`. The adapter in `spiegel-bootstrap` keeps one number per client, domain and kind (a token bucket), in a bounded Caffeine cache that forgets clients after minutes. If it fails, the request goes through and the failure is logged.
 17. **The client's address comes from Tomcat**, which already handles the headers of a trusted proxy. An IPv6 address is cut to its `/64`; no name is ever looked up. When `X-Forwarded-For` is present and Tomcat did not handle it, the proxy is not configured, and the warning of AC-5.10 follows.
 
@@ -85,14 +85,14 @@ As built:
 ### 2. The ceiling
 
 - `spiegel-model`: a `Description` holds the graph and whether it is complete, and replaces the bare `Graph` in both ports. The core adds the mark next to the links.
-- `spiegel-adapter-out-sparqlendpoint`: the HTTP part of `SparqlEndpointRepository` becomes a class of its own, for the data version as well; answers are read as a stream.
+- `spiegel-adapter-out-sparqlendpoint`: sending a query becomes a class of its own, for the data version as well. It takes the place of Jena's `QueryExecutionHTTP`, so that answers can be read as a stream.
 - `spiegel-adapter-in-rest`: the `Link` header.
 
 **Proves:** AC-3.1 to AC-3.5, AC-3.7.
 
 ### 3. Bounded queries
 
-The pool per data source, queries of one description at the same time, cancelling, `503`, and virtual threads.
+The pool per data source, queries of one description at the same time, cancelling, and `503`.
 
 **Proves:** AC-4.1 to AC-4.3, AC-4.5 to AC-4.7.
 
@@ -120,7 +120,7 @@ The pool per data source, queries of one description at the same time, cancellin
 
 ### 8. Closing
 
-- **Measure**, with the result in this plan: the performance requirements at 16 requests per second, and a heap of 1 GB with a full cache, full queues and slow clients that hold large responses. This settles `max-connections`.
+- **Measure**, with the result in this plan: the performance requirements at 16 requests per second, and a heap of 1 GB with a full cache, full queues and slow clients that hold large responses. This settles `max-connections`, and whether the default ceiling is low enough for JSON-LD.
 - Run the tests on Java 21 as well, the version that SPieGeL is built for: virtual threads and `synchronized` behave differently there.
 - The test dataset gets a data version and a resource above a lowered ceiling. By hand: every story against Fuseki.
 - Documentation: a page for the term `IncompleteDescription`, the README, the API contract, the glossary and the module structure.
@@ -145,6 +145,7 @@ The pool per data source, queries of one description at the same time, cancellin
 ## Known limits
 
 - **The ceiling counts triples, not bytes.** A single literal without end is stopped by the time-out only. Very large geometries weigh in the cache, but not towards the ceiling.
+- **JSON-LD is slow for a property with thousands of values** ([feature 001](../001-dereference-resource-as-rdf/plan.md#known-limits)), and the ceiling only bounds how slow: a single property with 8,000 values adds about 750 ms.
 - **Cancelling closes the connection.** Whether the store then stops the query is up to the store.
 - **The loading chains have not been checked.** Each has to write its version last (ADR 0033, decision 6). A domain for which that is not certain leaves the query out.
 

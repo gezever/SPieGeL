@@ -32,7 +32,7 @@ This feature makes SPieGeL do the work once per version of the data, and refuse 
 - **Limits for `/sparql`** and **per authenticated client**: with the features that build those (phase 2).
 - **A cache in front of SPieGeL** and how it handles negotiated responses: [open question 43](../../analysis/06-open-questions.md#architecture-and-operations).
 - **`Last-Modified` and `If-Modified-Since`**: the entity tag does the same without a date that SPieGeL does not know.
-- **CORS preflight requests.** `OPTIONS` stays `405`. A browser revalidates its own cache without one.
+- **Changes to CORS preflight requests.** Feature 001 answers them, and allows any header, so a script may send `If-None-Match`.
 
 ## Users and Context
 
