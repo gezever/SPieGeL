@@ -13,6 +13,7 @@ import org.apache.jena.riot.RDFLanguages;
 import org.apache.jena.vocabulary.RDF;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -81,6 +82,12 @@ class CeilingTest {
   void countsQueriesTogether() {
     assertIncomplete(http.get("/together/1.nt"), "/together/1", "nt");
     assertThat(STORE.requestCount()).isEqualTo(2);
+  }
+
+  @RepeatedTest(20)
+  @DisplayName("AC-3.4 the ceiling also holds for queries that run at the same time")
+  void countsParallelQueriesTogether() {
+    assertIncomplete(http.get("/parallel/1.nt"), "/parallel/1", "nt");
   }
 
   @ParameterizedTest

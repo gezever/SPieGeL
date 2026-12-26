@@ -10,6 +10,7 @@ public enum ProblemType {
   METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method-not-allowed", "Method not allowed"),
   NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "not-acceptable", "Not acceptable"),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal-error", "Internal error"),
+  OVERLOADED(HttpStatus.SERVICE_UNAVAILABLE, "overloaded", "Too busy, try again later"),
   SOURCE_ERROR(HttpStatus.BAD_GATEWAY, "source-error", "A data source failed"),
   SOURCE_TIMEOUT(
       HttpStatus.GATEWAY_TIMEOUT, "source-timeout", "A data source did not answer in time");

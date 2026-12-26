@@ -10,6 +10,9 @@ import org.apache.jena.riot.system.StreamRDFWrapper;
 /**
  * Collects the triples of a description while they are being read, up to a ceiling (NFR-OPS-09). A
  * triple that comes twice counts once.
+ *
+ * <p>Several answers can be read into it at the same time. Once it has overflown it never changes
+ * again, so that the description can be used while the other readers are still being stopped.
  */
 final class BoundedGraph extends StreamRDFWrapper {
 
@@ -34,11 +37,11 @@ final class BoundedGraph extends StreamRDFWrapper {
    * @throws CeilingReachedException if there is no room for it. This is what stops the parser
    */
   @Override
-  public void triple(Triple triple) {
-    if (graph.contains(triple)) {
+  public synchronized void triple(Triple triple) {
+    if (!overflown && graph.contains(triple)) {
       return;
     }
-    if (size == ceiling) {
+    if (overflown || size == ceiling) {
       overflown = true;
       throw new CeilingReachedException();
     }
@@ -46,12 +49,19 @@ final class BoundedGraph extends StreamRDFWrapper {
     size++;
   }
 
+  @Override
+  public synchronized void prefix(String prefix, String uri) {
+    if (!overflown) {
+      super.prefix(prefix, uri);
+    }
+  }
+
   /** Whether there were more triples than the ceiling allows. */
-  boolean isOverflown() {
+  synchronized boolean isOverflown() {
     return overflown;
   }
 
-  Description toDescription() {
+  synchronized Description toDescription() {
     return new Description(graph, !overflown);
   }
 

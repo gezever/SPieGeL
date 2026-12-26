@@ -103,6 +103,12 @@ The pool per data source, queries of one description at the same time, cancellin
 
 **Proves:** AC-4.1 to AC-4.3, AC-4.5 to AC-4.7.
 
+As built:
+
+- A description takes its further places when it starts. Places that come free later go to who waits.
+- `Retry-After` is the longest wait of the data source, rounded up to whole seconds.
+- When a query fails or the ceiling is reached, the client gets its answer at once. The other queries are being cancelled then, and their places come free a moment later.
+
 ### 4. The cache, with a fixed lifetime
 
 `CachePort` and its adapter, one fetch for several requests, "nothing found", and the cache in the log entry.

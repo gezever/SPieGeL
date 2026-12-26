@@ -14,6 +14,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -40,6 +41,9 @@ final class StubSparqlEndpoint {
   private final Model data = RDFDataMgr.loadModel("data.ttl");
   private final List<String> queries = new CopyOnWriteArrayList<>();
   private final AtomicInteger cutOff = new AtomicInteger();
+  private final AtomicInteger running = new AtomicInteger();
+  private final AtomicInteger peak = new AtomicInteger();
+  private volatile CountDownLatch gate = new CountDownLatch(0);
   private final HttpServer server;
 
   StubSparqlEndpoint() {
@@ -74,6 +78,7 @@ final class StubSparqlEndpoint {
     handle("/numbers/nt", exchange -> sendNumbers(exchange, "application/n-triples"));
     handle("/numbers/ttl", exchange -> sendNumbers(exchange, "text/turtle"));
     handle("/numbers/rdf", exchange -> sendNumbers(exchange, "application/rdf+xml"));
+    handle("/busy", this::answerSlowly);
     handle("/silent", exchange -> pause());
     handle(
         "/stalling",
@@ -103,6 +108,53 @@ final class StubSparqlEndpoint {
 
   int requestCount() {
     return queries.size();
+  }
+
+  /** The number of queries that {@code /busy} is running now. */
+  int runningCount() {
+    return running.get();
+  }
+
+  /** The highest number of queries that {@code /busy} ran at the same time since the last call. */
+  int takePeak() {
+    return peak.getAndSet(0);
+  }
+
+  /** Makes {@code /busy} keep every query until {@link #release()}. */
+  void hold() {
+    gate = new CountDownLatch(1);
+  }
+
+  void release() {
+    gate.countDown();
+  }
+
+  /**
+   * Answers with one triple, after the time in the comment {@code # wait 200}, in milliseconds. A
+   * query with {@code # fail} fails.
+   */
+  private void answerSlowly(HttpExchange exchange) throws IOException {
+    String query = query(exchange);
+    queries.add(query);
+    peak.accumulateAndGet(running.incrementAndGet(), Math::max);
+    try {
+      gate.await();
+      Matcher wait = Pattern.compile("# wait (\\d+)").matcher(query);
+      if (wait.find()) {
+        Thread.sleep(Long.parseLong(wait.group(1)));
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    } finally {
+      running.decrementAndGet();
+    }
+    if (query.contains("# fail")) {
+      answer(exchange, 500, "text/plain", SECRET.getBytes());
+    } else {
+      String triple =
+          "<https://example.org/a> <https://example.org/ns/b> <https://example.org/c> .";
+      answer(exchange, 200, "application/n-triples", triple.getBytes());
+    }
   }
 
   /** How often SPieGeL closed the connection before an answer was complete. */

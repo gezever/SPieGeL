@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
+import be.vlaanderen.omgeving.spiegel.model.exception.SourceOverloadedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -39,6 +40,17 @@ class ProblemHandler {
     body.setDetail(exception.getMessage());
     ResponseEntity.BodyBuilder response = problem(exception.type());
     return (exception.variesOnAccept() ? response.varyBy(HttpHeaders.ACCEPT) : response).body(body);
+  }
+
+  @ExceptionHandler
+  ResponseEntity<ProblemDetail> handle(
+      SourceOverloadedException exception, HttpServletRequest request) {
+    RequestFilter.logFailure(request, exception);
+    // In whole seconds, rounded up
+    long seconds = exception.retryAfter().plusMillis(999).toSeconds();
+    return problem(ProblemType.OVERLOADED)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
+        .body(body(ProblemType.OVERLOADED, request));
   }
 
   @ExceptionHandler

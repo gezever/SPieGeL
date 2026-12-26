@@ -1,0 +1,53 @@
+# Data sources that are busy, each with bounds of its own.
+spiegel:
+  data-sources:
+    ten: { kind: sparql, url: "${stub.base}/busy", pool: { size: 10, queue: 50, max-wait: 20s } }
+    one: { kind: sparql, url: "${stub.base}/busy", pool: { size: 1, queue: 1, max-wait: 1500ms } }
+    two: { kind: sparql, url: "${stub.base}/busy", pool: { size: 2, queue: 0 } }
+    late: { kind: sparql, url: "${stub.base}/busy", timeout: 300ms, pool: { size: 2, queue: 0 } }
+  tenants:
+    example:
+      base: https://data.example.org
+      endpoints:
+        ten:
+          kind: document
+          path: /ten/{id}
+          resource: "{base}/id/{id}"
+          data-source: ten
+          profiles: { only: { queries: [ "?resource # wait 50" ] } }
+        one:
+          kind: document
+          path: /one/{id}
+          resource: "{base}/id/{id}"
+          data-source: one
+          profiles: { only: { queries: [ "?resource" ] } }
+        together:
+          kind: document
+          path: /together/{id}
+          resource: "{base}/id/{id}"
+          data-source: ten
+          profiles: { only: { queries: [ "?resource # wait 200", "?resource # wait 201", "?resource # wait 202" ] } }
+        many:
+          kind: document
+          path: /many/{id}
+          resource: "{base}/id/{id}"
+          data-source: two
+          profiles: { only: { queries: [ "?resource # wait 1", "?resource # wait 2", "?resource # wait 3", "?resource # wait 4", "?resource # wait 5" ] } }
+        failing:
+          kind: document
+          path: /failing/{id}
+          resource: "{base}/id/{id}"
+          data-source: two
+          profiles: { only: { queries: [ "?resource # wait 3000", "?resource # fail", "?resource" ] } }
+        late:
+          kind: document
+          path: /late/{id}
+          resource: "{base}/id/{id}"
+          data-source: late
+          profiles: { only: { queries: [ "?resource # wait 3000", "?resource # wait 3001", "?resource" ] } }
+        after-late:
+          kind: document
+          path: /after-late/{id}
+          resource: "{base}/id/{id}"
+          data-source: late
+          profiles: { only: { queries: [ "?resource" ] } }

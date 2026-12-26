@@ -54,10 +54,12 @@ public class SparqlEndpointRepository implements ResourceRepository {
 
   private final SparqlEndpointConfiguration configuration;
   private final SparqlClient client;
+  private final QueryPool pool;
 
   public SparqlEndpointRepository(SparqlEndpointConfiguration configuration) {
     this.configuration = configuration;
     this.client = new SparqlClient(configuration);
+    this.pool = new QueryPool(configuration.name(), configuration.pool());
   }
 
   @Override
@@ -67,12 +69,9 @@ public class SparqlEndpointRepository implements ResourceRepository {
     List<String> queries = queries(resource, profile);
     BoundedGraph graph =
         new BoundedGraph(configuration.queries().get(resource.endpoint()).maxTriples());
-    for (String query : queries) {
-      read(query, resource, graph);
-      if (graph.isOverflown()) {
-        break;
-      }
-    }
+    pool.run(
+        queries.stream().<Runnable>map(query -> () -> read(query, resource, graph)).toList(),
+        graph::isOverflown);
     Description description = graph.toDescription();
     return description.graph().isEmpty() ? Optional.empty() : Optional.of(description);
   }

@@ -5,6 +5,7 @@ import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
+import be.vlaanderen.omgeving.spiegel.model.exception.SourceOverloadedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
 import java.util.Optional;
 
@@ -27,6 +28,7 @@ public interface ResourceRepository {
    *     returned
    * @return the description, whose graph the caller may change, or empty if the data source does
    *     not know the resource. It is marked as incomplete if it has reached the ceiling
+   * @throws SourceOverloadedException if too many queries already run on the data source
    * @throws SourceTimeoutException if the data source does not answer in time
    * @throws SourceFailedException if the data source fails in another way
    */

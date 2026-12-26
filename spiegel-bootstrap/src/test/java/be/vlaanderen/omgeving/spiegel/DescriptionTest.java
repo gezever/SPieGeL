@@ -229,7 +229,6 @@ class DescriptionTest {
     var response = http.get("/refused/42");
 
     assertSourceProblem(response, 502, "source-error");
-    assertThat(STORE.requestCount()).isEqualTo(2);
     assertThat(logEntry(output, response)).contains("example.refused", "'store'", "400");
     assertThat(output).doesNotContain("CONSTRUCT", "no SPARQL");
   }
