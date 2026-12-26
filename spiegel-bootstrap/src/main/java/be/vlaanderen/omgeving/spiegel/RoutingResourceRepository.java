@@ -1,12 +1,12 @@
 package be.vlaanderen.omgeving.spiegel;
 
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
+import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.util.Map;
 import java.util.Optional;
-import org.apache.jena.graph.Graph;
 
 /**
  * Passes each resource on to the repository of the data source that its endpoint uses (ADR 0029).
@@ -21,7 +21,7 @@ record RoutingResourceRepository(Map<String, ResourceRepository> byEndpoint)
   }
 
   @Override
-  public Optional<Graph> findByResource(
+  public Optional<Description> findByResource(
       UserContext userContext, SpResource resource, Profile profile) {
     return byEndpoint.get(resource.endpoint()).findByResource(userContext, resource, profile);
   }

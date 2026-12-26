@@ -37,7 +37,7 @@ Choices 1, 2, 5, 8, 9, 11, 12 and 15 to 17 rest on a throwaway program that was 
 ### Limits
 
 11. **The ceiling is checked while reading.** The answer of the data source is parsed as a stream into one graph that all queries of the description share. At one distinct triple above the ceiling, the reading stops, the connections close and the other queries are cancelled. The description then has exactly as many triples as the ceiling, and `ResourceRepository` says that it is incomplete.
-12. **SPieGeL's time-out closes the stream.** That ends a parser that waits for data. It covers sending, waiting and reading, as in feature 001.
+12. **SPieGeL's time-out closes the stream.** That ends a parser that waits for data. It covers sending, waiting and reading, as in feature 001. A query is sent once more when the connection closes before any answer: it goes as a `POST`, which Java does not repeat by itself.
 13. **A description waits for a place, not a query.** It takes one place in the data source's pool, or waits for it in the queue. Once it has one, it takes as many further places as are free for its other queries, and never waits again. A profile with more queries than places thus always finishes (AC-4.6), and a description never fails halfway for lack of a place. The queue therefore counts descriptions.
 14. **The pool is a fair `Semaphore` with a count of who waits.** Spring's `@ConcurrencyLimit` either blocks without end or refuses at once; it has no queue with a length and a longest wait.
 15. **Requests run on virtual threads** (`spring.threads.virtual.enabled`), as they do since feature 001. With Tomcat's 200 threads, 200 requests for one slow data source would hold up all others, which AC-4.4 forbids. Tomcat's `max-connections` then takes over as the bound on requests in progress; step 8 sets it.
@@ -89,6 +89,13 @@ As built:
 - `spiegel-adapter-in-rest`: the `Link` header.
 
 **Proves:** AC-3.1 to AC-3.5, AC-3.7.
+
+As built:
+
+- The ceiling goes to the SPARQL adapter with the queries of each endpoint, and is no longer in `TenantSettings`.
+- `BoundedGraph` counts the triples and stops the parser. Once it is full, the remaining queries are not sent.
+- SPieGeL sends every query as a form (`POST`), and asks for N-Triples, Turtle or RDF/XML. It no longer accepts JSON-LD from a data source, because a context could make it fetch any URL (NFR-SEC-06).
+- The log entry of an incomplete description has the fields `spiegel.endpoint` and `spiegel.ceiling_reached`.
 
 ### 3. Bounded queries
 

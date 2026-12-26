@@ -33,6 +33,10 @@ final class TenantSettingsResolver {
     this.shared = shared;
   }
 
+  int maxTriples(Tenant tenant) {
+    return find(tenant, Settings::maxTriples);
+  }
+
   Duration maxAge(Tenant tenant) {
     return find(tenant, Settings::maxAge);
   }
@@ -48,7 +52,6 @@ final class TenantSettingsResolver {
     boolean hasDataVersion = query != null && tenant.defaultDataSource() != null;
     Duration interval = find(tenant, settings -> dataVersion(settings, DataVersion::interval));
     return new TenantSettings(
-        find(tenant, Settings::maxTriples),
         find(tenant, Settings::cacheLifetime),
         hasDataVersion ? new TenantSettings.DataVersion(interval, query) : null,
         rateLimit(tenant, RateLimits::document),

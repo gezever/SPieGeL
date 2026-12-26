@@ -1,0 +1,34 @@
+# A domain with a low ceiling, and data sources that return as many triples as they are asked for.
+spiegel:
+  data-sources:
+    nt: { kind: sparql, url: "${stub.base}/numbers/nt" }
+    ttl: { kind: sparql, url: "${stub.base}/numbers/ttl" }
+    rdf: { kind: sparql, url: "${stub.base}/numbers/rdf" }
+  tenants:
+    example:
+      base: https://data.example.org
+      default-data-source: nt
+      max-triples: 100
+      endpoints:
+        nt: { kind: document, path: "/nt/{id}", resource: "{base}/id/number/{id}" }
+        ttl: { kind: document, path: "/ttl/{id}", resource: "{base}/id/number/{id}", data-source: ttl }
+        rdf: { kind: document, path: "/rdf/{id}", resource: "{base}/id/number/{id}", data-source: rdf }
+        overlapping:
+          kind: document
+          path: /overlapping/{id}
+          resource: "{base}/id/number/{id}"
+          profiles:
+            only:
+              queries:
+                - "CONSTRUCT WHERE { ?resource ?p ?o } # from 1 to 60"
+                - "CONSTRUCT WHERE { ?resource ?p ?o } # from 41 to 100"
+        together:
+          kind: document
+          path: /together/{id}
+          resource: "{base}/id/number/{id}"
+          profiles:
+            only:
+              queries:
+                - "CONSTRUCT WHERE { ?resource ?p ?o } # from 1 to 60"
+                - "CONSTRUCT WHERE { ?resource ?p ?o } # from 61 to 101"
+                - "CONSTRUCT WHERE { ?resource ?p ?o } # from 102 to 103"

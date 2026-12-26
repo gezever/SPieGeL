@@ -1,12 +1,12 @@
 package be.vlaanderen.omgeving.spiegel.application.port.out;
 
+import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
 import java.util.Optional;
-import org.apache.jena.graph.Graph;
 
 /**
  * Reads resources from a data source.
@@ -25,10 +25,11 @@ public interface ResourceRepository {
    * @param spResource the structured identifier of the resource to look up
    * @param profile the profile that determines which representation/subset of the resource is
    *     returned
-   * @return a complete resource description, which the caller may change, or empty if the data
-   *     source does not know the resource
+   * @return the description, whose graph the caller may change, or empty if the data source does
+   *     not know the resource. It is marked as incomplete if it has reached the ceiling
    * @throws SourceTimeoutException if the data source does not answer in time
    * @throws SourceFailedException if the data source fails in another way
    */
-  Optional<Graph> findByResource(UserContext userContext, SpResource spResource, Profile profile);
+  Optional<Description> findByResource(
+      UserContext userContext, SpResource spResource, Profile profile);
 }

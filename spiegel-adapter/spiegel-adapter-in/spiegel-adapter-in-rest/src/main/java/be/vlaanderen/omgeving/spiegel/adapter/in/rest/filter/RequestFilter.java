@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -15,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.event.Level;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
@@ -34,6 +36,7 @@ public class RequestFilter extends OncePerRequestFilter {
 
   private static final String IDENTIFIER = RequestFilter.class.getName() + ".identifier";
   private static final String FAILURE = RequestFilter.class.getName() + ".failure";
+  private static final String FIELDS = RequestFilter.class.getName() + ".fields";
 
   /** The headers that let scripts of other sites read a response. */
   public static final Map<String, String> CORS =
@@ -56,6 +59,20 @@ public class RequestFilter extends OncePerRequestFilter {
   /** Adds the cause of an unexpected failure to the log entry of a request. */
   public static void logFailure(HttpServletRequest request, Throwable failure) {
     request.setAttribute(FAILURE, failure);
+  }
+
+  /** Adds a field to the log entry of a request. Its value never comes from the request itself. */
+  public static void addToLog(HttpServletRequest request, String key, Object value) {
+    if (request.getAttribute(FIELDS) == null) {
+      request.setAttribute(FIELDS, new LinkedHashMap<String, Object>());
+    }
+    fields(request).put(key, value);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> fields(HttpServletRequest request) {
+    Object fields = request.getAttribute(FIELDS);
+    return fields == null ? Map.of() : (Map<String, Object>) fields;
   }
 
   /** Writes the log entry of a request that was refused before it reached this filter. */
@@ -103,7 +120,9 @@ public class RequestFilter extends OncePerRequestFilter {
     // A refused request can hold anything, also characters that forge a log entry
     String url = loggedUrl(request).replaceAll("[^\\x21-\\x7e]", "?");
     String method = sent(request, RequestDispatcher.ERROR_METHOD, request.getMethod());
-    log.atLevel(status >= 500 ? Level.ERROR : Level.INFO)
+    LoggingEventBuilder entry = log.atLevel(status >= 500 ? Level.ERROR : Level.INFO);
+    fields(request).forEach(entry::addKeyValue);
+    entry
         .addKeyValue("http.request.id", identifier(request))
         .addKeyValue("http.request.method", method)
         .addKeyValue("url.original", url)

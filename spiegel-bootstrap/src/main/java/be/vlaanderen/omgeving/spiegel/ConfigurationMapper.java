@@ -325,7 +325,7 @@ final class ConfigurationMapper {
     } else {
       queriesByDataSource
           .computeIfAbsent(dataSource, any -> new HashMap<>())
-          .put(key, new DescriptionQueries(queries));
+          .put(key, new DescriptionQueries(queries, settings.maxTriples(tenant)));
     }
     return path == null || resource == null
         ? null

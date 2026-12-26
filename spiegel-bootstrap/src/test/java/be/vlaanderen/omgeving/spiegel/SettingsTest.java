@@ -47,15 +47,12 @@ class SettingsTest {
             source ->
                 assertThat(source.pool())
                     .isEqualTo(new PoolConfiguration(10, 50, Duration.ofSeconds(2))));
+    assertThat(maxTriples(configuration, "example.description")).isEqualTo(10_000);
     assertThat(maxAge(configuration, "example")).isEqualTo(Duration.ofMinutes(5));
     assertThat(configuration.settings().get("example"))
         .isEqualTo(
             new TenantSettings(
-                10_000,
-                Duration.ofMinutes(10),
-                null,
-                new RateLimit(600, 100),
-                new RateLimit(1200, 200)));
+                Duration.ofMinutes(10), null, new RateLimit(600, 100), new RateLimit(1200, 200)));
   }
 
   @Test
@@ -108,11 +105,12 @@ class SettingsTest {
             source ->
                 assertThat(source.pool())
                     .isEqualTo(new PoolConfiguration(5, 0, Duration.ofSeconds(2))));
+    assertThat(maxTriples(configuration, "shared.description")).isEqualTo(20_000);
+    assertThat(maxTriples(configuration, "own.description")).isEqualTo(100);
     assertThat(maxAge(configuration, "shared")).isEqualTo(Duration.ofMinutes(1));
     assertThat(configuration.settings().get("shared"))
         .isEqualTo(
             new TenantSettings(
-                20_000,
                 Duration.ofMinutes(10),
                 new DataVersion(Duration.ofSeconds(30), "# shared"),
                 new RateLimit(60, 10),
@@ -121,7 +119,6 @@ class SettingsTest {
     assertThat(configuration.settings().get("own"))
         .isEqualTo(
             new TenantSettings(
-                100,
                 Duration.ofHours(1),
                 new DataVersion(Duration.ofSeconds(30), "# own"),
                 new RateLimit(60, 20),
@@ -207,6 +204,10 @@ class SettingsTest {
             "--server.port=0",
             "--logging.structured.format.console=",
             "--spring.config.additional-location=" + file.toUri());
+  }
+
+  private static int maxTriples(ConfigurationMapper.Result configuration, String endpoint) {
+    return configuration.dataSources().getFirst().queries().get(endpoint).maxTriples();
   }
 
   private static Duration maxAge(ConfigurationMapper.Result configuration, String tenant) {

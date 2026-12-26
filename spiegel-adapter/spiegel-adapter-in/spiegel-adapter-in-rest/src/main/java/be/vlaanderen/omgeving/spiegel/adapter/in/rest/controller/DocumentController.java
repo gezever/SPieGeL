@@ -1,10 +1,12 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Document;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.ResourceMapper;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
+import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
@@ -63,15 +65,21 @@ final class DocumentController {
             base + requested.path(),
             requested.variables(),
             endpoint.key());
-    Graph description =
+    Description description =
         getResource.getResourceDescription(
             UserContext.ANONYMOUS, resource, new Profile(endpoint.defaultProfile()));
 
+    if (!description.complete()) {
+      RequestFilter.addToLog(request.getRequest(), "spiegel.endpoint", endpoint.key());
+      RequestFilter.addToLog(request.getRequest(), "spiegel.ceiling_reached", true);
+    }
+
     for (MediaType mediaType : acceptable) {
       RdfFormat format = RdfFormat.of(mediaType);
-      byte[] body = write(description, format);
+      byte[] body = write(description.graph(), format);
       if (body != null) {
-        return response(resource.documentUri(), format, negotiated).body(body);
+        return response(resource.documentUri(), format, negotiated, description.complete())
+            .body(body);
       }
     }
     ProblemException problem =
@@ -104,7 +112,7 @@ final class DocumentController {
   }
 
   private static ResponseEntity.BodyBuilder response(
-      String documentUri, RdfFormat format, boolean negotiated) {
+      String documentUri, RdfFormat format, boolean negotiated, boolean complete) {
     String fileName = documentUri.substring(documentUri.lastIndexOf('/') + 1) + format.suffix();
     ResponseEntity.BodyBuilder response =
         ResponseEntity.ok()
@@ -118,6 +126,9 @@ final class DocumentController {
           HttpHeaders.LINK,
           "<%s%s>; rel=\"alternate\"; type=\"%s\""
               .formatted(documentUri, alternate.suffix(), alternate.mediaType()));
+    }
+    if (!complete) {
+      response.header(HttpHeaders.LINK, "<%s>; rel=\"type\"".formatted(Description.INCOMPLETE));
     }
     if (negotiated) {
       response

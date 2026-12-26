@@ -5,7 +5,9 @@ import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
@@ -13,6 +15,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.query.QueryParseException;
@@ -34,6 +39,7 @@ final class StubSparqlEndpoint {
 
   private final Model data = RDFDataMgr.loadModel("data.ttl");
   private final List<String> queries = new CopyOnWriteArrayList<>();
+  private final AtomicInteger cutOff = new AtomicInteger();
   private final HttpServer server;
 
   StubSparqlEndpoint() {
@@ -65,6 +71,9 @@ final class StubSparqlEndpoint {
             answer(exchange, 200, "text/turtle", new byte[0]);
           }
         });
+    handle("/numbers/nt", exchange -> sendNumbers(exchange, "application/n-triples"));
+    handle("/numbers/ttl", exchange -> sendNumbers(exchange, "text/turtle"));
+    handle("/numbers/rdf", exchange -> sendNumbers(exchange, "application/rdf+xml"));
     handle("/silent", exchange -> pause());
     handle(
         "/stalling",
@@ -96,6 +105,48 @@ final class StubSparqlEndpoint {
     return queries.size();
   }
 
+  /** How often SPieGeL closed the connection before an answer was complete. */
+  int cutOffCount() {
+    return cutOff.get();
+  }
+
+  /**
+   * Answers with as many triples as the number at the end of the resource's URI, or without end if
+   * that is zero. A query can ask for other ones, with the comment {@code # from 1 to 60}.
+   */
+  private void sendNumbers(HttpExchange exchange, String type) throws IOException {
+    String query = query(exchange);
+    queries.add(query);
+    Matcher resource = Pattern.compile("<([^>]*/(\\d+))>").matcher(query);
+    Matcher range = Pattern.compile("# from (\\d+) to (\\d+)").matcher(query);
+    resource.find();
+    boolean ranged = range.find();
+    int first = ranged ? Integer.parseInt(range.group(1)) : 1;
+    int last = Integer.parseInt(ranged ? range.group(2) : resource.group(2));
+    boolean xml = type.endsWith("xml");
+    String triple =
+        xml
+            ? "<rdf:Description rdf:about=\"%s\"><ex:value>%d</ex:value></rdf:Description>\n"
+            : "<%s> <https://example.org/ns/value> \"%d\" .\n";
+    exchange.getResponseHeaders().add("Content-Type", type);
+    exchange.sendResponseHeaders(200, 0);
+    try (Writer body = new OutputStreamWriter(exchange.getResponseBody(), StandardCharsets.UTF_8)) {
+      if (xml) {
+        body.write(
+            "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\""
+                + " xmlns:ex=\"https://example.org/ns/\">");
+      }
+      for (int i = first; last == 0 || i <= last; i++) {
+        body.write(triple.formatted(resource.group(1), i));
+      }
+      if (xml) {
+        body.write("</rdf:RDF>");
+      }
+    } catch (IOException e) {
+      cutOff.incrementAndGet();
+    }
+  }
+
   private void handle(String path, HttpHandler handler) {
     server.createContext(
         path,
@@ -106,14 +157,17 @@ final class StubSparqlEndpoint {
         });
   }
 
-  private void runQuery(HttpExchange exchange) throws IOException {
+  private static String query(HttpExchange exchange) throws IOException {
     String form =
         "GET".equals(exchange.getRequestMethod())
             ? exchange.getRequestURI().getRawQuery()
             : new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-    String query =
-        URLDecoder.decode(
-            form.replaceFirst("^(?:.*&)?query=([^&]*).*$", "$1"), StandardCharsets.UTF_8);
+    return URLDecoder.decode(
+        form.replaceFirst("^(?:.*&)?query=([^&]*).*$", "$1"), StandardCharsets.UTF_8);
+  }
+
+  private void runQuery(HttpExchange exchange) throws IOException {
+    String query = query(exchange);
     queries.add(query);
     ByteArrayOutputStream result = new ByteArrayOutputStream();
     try (QueryExecution execution = QueryExecutionFactory.create(query, data)) {
