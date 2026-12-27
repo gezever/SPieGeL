@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel.application.service;
 
 import be.vlaanderen.omgeving.spiegel.application.port.in.DescribedResource;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
+import be.vlaanderen.omgeving.spiegel.application.port.in.KnownDescription;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheEntry;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheKey;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
@@ -15,6 +16,8 @@ import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -49,6 +52,8 @@ public class GetResourceService implements GetResourceUseCase {
       NodeFactory.createURI("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
   private static final Node INCOMPLETE = NodeFactory.createURI(Description.INCOMPLETE);
 
+  private static final Duration NO_END = ChronoUnit.FOREVER.getDuration();
+
   private final ResourceRepository resourceRepository;
   private final CachePort cache;
   private final VersionPort versions;
@@ -67,32 +72,56 @@ public class GetResourceService implements GetResourceUseCase {
   private record Outcome(CacheEntry entry, boolean fromCache) {}
 
   @Override
+  public Optional<KnownDescription> findKnownDescription(
+      UserContext userContext, SpResource resource, Profile profile) {
+    if (!UserContext.ANONYMOUS.equals(userContext)) {
+      return Optional.empty();
+    }
+    Version version = versions.current(resource.endpoint());
+    Optional<Outcome> stored = find(key(resource, profile, version));
+    if (stored.isPresent()) {
+      CacheEntry entry = stored.get().entry();
+      return entry
+          .description()
+          .map(description -> new KnownDescription(entry.version(), Optional.of(description)));
+    }
+    return version.lifetime().isPresent()
+        ? Optional.empty()
+        : Optional.of(new KnownDescription(version.value(), Optional.empty()));
+  }
+
+  @Override
   public DescribedResource getResourceDescription(
       UserContext userContext, SpResource resource, Profile profile) {
     Outcome outcome = outcome(userContext, resource, profile);
     return outcome
         .entry()
         .description()
-        .map(description -> new DescribedResource(description, outcome.fromCache()))
+        .map(
+            description ->
+                new DescribedResource(description, outcome.entry().version(), outcome.fromCache()))
         .orElseThrow(() -> new ResourceNotFoundException(resource, outcome.fromCache()));
   }
 
   private Outcome outcome(UserContext userContext, SpResource resource, Profile profile) {
-    Supplier<CacheEntry> source = () -> fetch(userContext, resource, profile);
+    Version version = versions.current(resource.endpoint());
+    Supplier<CacheEntry> source = () -> fetch(userContext, resource, profile, version);
     if (!UserContext.ANONYMOUS.equals(userContext)) {
       // What this caller may see is not known here (open question 44), so it is not shared.
       return new Outcome(source.get(), false);
     }
-    Version version = versions.current(resource.endpoint());
-    CacheKey key =
-        new CacheKey(
-            resource.endpoint(),
-            resource.uri(),
-            resource.documentUri(),
-            profile.name(),
-            AccessLevel.PUBLIC,
-            version.value());
-    return find(key).orElseGet(() -> fetchOnce(key, version.lifetime(), source));
+    CacheKey key = key(resource, profile, version);
+    return find(key).orElseGet(() -> fetchOnce(key, version.lifetime().orElse(NO_END), source));
+  }
+
+  private static CacheKey key(SpResource resource, Profile profile, Version version) {
+    return new CacheKey(
+        resource.endpoint(),
+        resource.uri(),
+        resource.documentUri(),
+        profile.name(),
+        AccessLevel.PUBLIC,
+        version.value());
   }
 
   /** Fetches and stores an entry, or waits for the request that is already doing so. */
@@ -148,12 +177,17 @@ public class GetResourceService implements GetResourceUseCase {
     }
   }
 
-  private CacheEntry fetch(UserContext userContext, SpResource resource, Profile profile) {
+  private CacheEntry fetch(
+      UserContext userContext, SpResource resource, Profile profile, Version version) {
+    // Without a version of the data, only the moment tells one description from the next.
+    String own =
+        version.lifetime().isPresent() ? version.value() + " " + Instant.now() : version.value();
     return new CacheEntry(
         resourceRepository
             .findByResource(userContext, resource, profile)
             .filter(found -> !found.graph().isEmpty())
-            .map(found -> complete(found, resource)));
+            .map(found -> complete(found, resource)),
+        own);
   }
 
   /** Adds what the core knows of a description. After that, nobody can change it. */

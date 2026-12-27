@@ -8,5 +8,6 @@ import java.util.Optional;
  *
  * @param description the description, whose graph is read-only, or empty if there is nothing about
  *     the resource
+ * @param version identifies this answer among all answers about the resource
  */
-public record CacheEntry(Optional<Description> description) {}
+public record CacheEntry(Optional<Description> description, String version) {}

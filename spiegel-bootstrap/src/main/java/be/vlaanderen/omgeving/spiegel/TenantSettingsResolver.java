@@ -38,6 +38,11 @@ final class TenantSettingsResolver {
     return find(tenant, Settings::maxTriples);
   }
 
+  /** For an answer that belongs to no tenant. */
+  Duration sharedMaxAge() {
+    return shared.maxAge() != null ? shared.maxAge() : BUILT_IN.maxAge();
+  }
+
   Duration maxAge(Tenant tenant) {
     return find(tenant, Settings::maxAge);
   }

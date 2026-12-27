@@ -42,7 +42,8 @@ public class RequestFilter extends OncePerRequestFilter {
   public static final Map<String, String> CORS =
       Map.of(
           HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*",
-          HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Link, Location, Content-Location");
+          HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+              "Link, Location, Content-Location, ETag, Retry-After");
 
   /** The query parameters whose value may be logged (ADR 0018). Of others, only the name is. */
   private static final Set<String> LOGGED_VALUES =
@@ -143,8 +144,13 @@ public class RequestFilter extends OncePerRequestFilter {
             identifier(request));
   }
 
+  /** The path that the client sent, also if the request is now on its way to the error page. */
+  public static String path(HttpServletRequest request) {
+    return sent(request, RequestDispatcher.ERROR_REQUEST_URI, request.getRequestURI());
+  }
+
   private static String loggedUrl(HttpServletRequest request) {
-    String path = sent(request, RequestDispatcher.ERROR_REQUEST_URI, request.getRequestURI());
+    String path = path(request);
     String query = sent(request, RequestDispatcher.ERROR_QUERY_STRING, request.getQueryString());
     if (query == null) {
       return String.valueOf(path);

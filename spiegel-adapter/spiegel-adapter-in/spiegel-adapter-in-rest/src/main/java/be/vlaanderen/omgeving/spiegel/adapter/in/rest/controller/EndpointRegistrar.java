@@ -5,6 +5,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConf
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Redirect;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.TenantFinder;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.Method;
@@ -31,14 +32,17 @@ class EndpointRegistrar implements SmartInitializingSingleton {
 
   private final RestAdapterConfiguration configuration;
   private final GetResourceUseCase getResource;
+  private final TenantFinder tenants;
   private final RequestMappingHandlerMapping mapping;
 
   EndpointRegistrar(
       RestAdapterConfiguration configuration,
       GetResourceUseCase getResource,
+      TenantFinder tenants,
       @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mapping) {
     this.configuration = configuration;
     this.getResource = getResource;
+    this.tenants = tenants;
     this.mapping = mapping;
   }
 
@@ -73,7 +77,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
   private void register(EndpointRoute route, Object controller, Method method) {
     RequestMappingInfo info =
         RequestMappingInfo.paths(route.pattern())
-            .customCondition(new TenantCondition(route.tenant().name(), configuration.tenants()))
+            .customCondition(new TenantCondition(route.tenant().name(), tenants))
             .options(mapping.getBuilderConfiguration())
             .build();
     mapping.registerMapping(info, controller, method);

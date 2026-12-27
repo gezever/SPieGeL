@@ -1,0 +1,32 @@
+# A domain with a data version, and one with a fixed lifetime behind the path prefix /fixed.
+spiegel:
+  data-sources:
+    versioned: { kind: sparql, url: "${stub.base}/versioned" }
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+  defaults:
+    max-age: 1m
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: versioned
+      data-version: { interval: 1s, query: "SELECT ?v WHERE { the version }" }
+      max-age: 2m
+      endpoints:
+        thing: { kind: redirect, path: "/id/{concept}/{id}", location: "/doc/{concept}/{id}" }
+        description:
+          kind: document
+          path: /doc/{concept}/{id}
+          resource: "{base}/id/{concept}/{id}"
+          data-source: store
+        variant:
+          kind: document
+          path: /variant/{variant}/{id}
+          resource: "{base}/id/organisatie/{id}"
+          data-source: store
+        versioned: { kind: document, path: "/versioned/{id}", resource: "{base}/id/{id}" }
+    fixed:
+      base: https://data.example.org
+      match: { path-prefix: /fixed }
+      default-data-source: store
+      cache-lifetime: 1s

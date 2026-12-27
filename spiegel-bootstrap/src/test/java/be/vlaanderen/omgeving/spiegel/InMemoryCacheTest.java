@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 class InMemoryCacheTest {
 
-  private static final CacheEntry NOTHING = new CacheEntry(Optional.empty());
+  private static final CacheEntry NOTHING = new CacheEntry(Optional.empty(), "1");
   private static final Duration LIFETIME = Duration.ofHours(1);
 
   @Test
@@ -113,6 +113,6 @@ class InMemoryCacheTest {
           NodeFactory.createURI("https://example.org/ns/text"),
           NodeFactory.createLiteralString(text));
     }
-    return new CacheEntry(Optional.of(new Description(graph, true)));
+    return new CacheEntry(Optional.of(new Description(graph, true)), "1");
   }
 }

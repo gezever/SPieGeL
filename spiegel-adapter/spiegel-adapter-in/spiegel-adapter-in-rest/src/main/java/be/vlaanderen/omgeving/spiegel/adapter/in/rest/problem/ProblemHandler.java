@@ -1,12 +1,16 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.TenantFinder;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceOverloadedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.time.Duration;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -25,11 +29,19 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 class ProblemHandler {
 
+  private final RestAdapterConfiguration configuration;
+  private final TenantFinder tenants;
+
+  ProblemHandler(RestAdapterConfiguration configuration, TenantFinder tenants) {
+    this.configuration = configuration;
+    this.tenants = tenants;
+  }
+
   @ExceptionHandler
   ResponseEntity<ProblemDetail> handle(
       HttpRequestMethodNotSupportedException exception, HttpServletRequest request) {
     String[] allowed = exception.getSupportedMethods();
-    return problem(ProblemType.METHOD_NOT_ALLOWED)
+    return problem(ProblemType.METHOD_NOT_ALLOWED, request)
         .header(HttpHeaders.ALLOW, allowed == null ? "" : String.join(", ", allowed))
         .body(body(ProblemType.METHOD_NOT_ALLOWED, request));
   }
@@ -38,7 +50,7 @@ class ProblemHandler {
   ResponseEntity<ProblemDetail> handle(ProblemException exception, HttpServletRequest request) {
     ProblemDetail body = body(exception.type(), request);
     body.setDetail(exception.getMessage());
-    ResponseEntity.BodyBuilder response = problem(exception.type());
+    ResponseEntity.BodyBuilder response = problem(exception.type(), request);
     return (exception.variesOnAccept() ? response.varyBy(HttpHeaders.ACCEPT) : response).body(body);
   }
 
@@ -48,7 +60,7 @@ class ProblemHandler {
     RequestFilter.logFailure(request, exception);
     // In whole seconds, rounded up
     long seconds = exception.retryAfter().plusMillis(999).toSeconds();
-    return problem(ProblemType.OVERLOADED)
+    return problem(ProblemType.OVERLOADED, request)
         .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
         .body(body(ProblemType.OVERLOADED, request));
   }
@@ -75,16 +87,26 @@ class ProblemHandler {
     return answer(type, request);
   }
 
-  static ResponseEntity<ProblemDetail> answer(ProblemType type, HttpServletRequest request) {
-    return problem(type).body(body(type, request));
+  ResponseEntity<ProblemDetail> answer(ProblemType type, HttpServletRequest request) {
+    return problem(type, request).body(body(type, request));
   }
 
-  private static ResponseEntity.BodyBuilder problem(ProblemType type) {
+  private ResponseEntity.BodyBuilder problem(ProblemType type, HttpServletRequest request) {
     ResponseEntity.BodyBuilder response =
         ResponseEntity.status(type.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON);
-    return type.status().is5xxServerError()
-        ? response.cacheControl(CacheControl.noStore())
-        : response;
+    if (type.status().is5xxServerError()) {
+      return response.cacheControl(CacheControl.noStore());
+    }
+    if (type == ProblemType.NOT_FOUND) {
+      // The same for every cause, so that it does not show why nothing was found (NFR-SEC-07)
+      Duration maxAge =
+          tenants
+              .find(request.getServerName(), RequestFilter.path(request))
+              .map(TenantConfiguration::maxAge)
+              .orElse(configuration.maxAge());
+      return response.cacheControl(CacheControl.maxAge(maxAge).cachePublic());
+    }
+    return response;
   }
 
   private static ProblemDetail body(ProblemType type, HttpServletRequest request) {

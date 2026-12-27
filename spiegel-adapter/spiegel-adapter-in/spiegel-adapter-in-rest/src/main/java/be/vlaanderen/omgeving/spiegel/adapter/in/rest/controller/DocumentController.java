@@ -7,6 +7,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import be.vlaanderen.omgeving.spiegel.application.port.in.DescribedResource;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
+import be.vlaanderen.omgeving.spiegel.application.port.in.KnownDescription;
 import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
@@ -17,8 +18,11 @@ import java.util.List;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.riot.RDFWriter;
 import org.apache.jena.shared.JenaException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
+import org.springframework.http.ETag;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -66,29 +70,81 @@ final class DocumentController {
             base + requested.path(),
             requested.variables(),
             endpoint.key());
+    Profile profile = new Profile(endpoint.defaultProfile());
+    IfNoneMatch known = IfNoneMatch.of(request);
+    ResponseEntity<byte[]> notModified =
+        notModified(
+            request, known, resource, profile, RdfFormat.of(acceptable.getFirst()), negotiated);
+    if (notModified != null) {
+      return notModified;
+    }
     DescribedResource described =
-        getResource.getResourceDescription(
-            UserContext.ANONYMOUS, resource, new Profile(endpoint.defaultProfile()));
+        getResource.getResourceDescription(UserContext.ANONYMOUS, resource, profile);
 
     Description description = described.description();
     RequestFilter.logCache(request.getRequest(), described.fromCache());
-    if (!description.complete()) {
-      RequestFilter.addToLog(request.getRequest(), "spiegel.endpoint", endpoint.key());
-      RequestFilter.addToLog(request.getRequest(), "spiegel.ceiling_reached", true);
-    }
+    logIncomplete(request, description);
 
     for (MediaType mediaType : acceptable) {
       RdfFormat format = RdfFormat.of(mediaType);
       byte[] body = write(description.graph(), format);
       if (body != null) {
-        return response(resource.documentUri(), format, negotiated, description.complete())
-            .body(body);
+        ETag tag = EntityTag.of(described.version(), resource, profile, format);
+        // Spring compares the tag with those of the client, but does not know "*".
+        HttpStatus status = known.isAny() ? HttpStatus.NOT_MODIFIED : HttpStatus.OK;
+        ResponseEntity.BodyBuilder response =
+            response(status, resource, format, tag, negotiated, description.complete());
+        return known.isAny() ? response.build() : response.body(body);
       }
     }
     ProblemException problem =
         new ProblemException(
             ProblemType.NOT_ACCEPTABLE, "The description cannot be expressed in RDF/XML.");
     throw negotiated ? problem.varyingOnAccept() : problem;
+  }
+
+  /**
+   * Answers {@code 304} without asking the data source, if the client has the current version in
+   * the format that it likes best. It can only have a tag for a format that SPieGeL has written, so
+   * this also holds for RDF/XML, which cannot express every description.
+   *
+   * @return the response, or {@code null} if the description is needed first
+   */
+  private ResponseEntity<byte[]> notModified(
+      ServletWebRequest request,
+      IfNoneMatch known,
+      SpResource resource,
+      Profile profile,
+      RdfFormat format,
+      boolean negotiated) {
+    if (known.isEmpty()) {
+      return null;
+    }
+    KnownDescription current =
+        getResource.findKnownDescription(UserContext.ANONYMOUS, resource, profile).orElse(null);
+    if (current == null) {
+      return null;
+    }
+    ETag tag = EntityTag.of(current.version(), resource, profile, format);
+    if (!known.contains(tag)) {
+      return null;
+    }
+    current
+        .stored()
+        .ifPresent(
+            description -> {
+              RequestFilter.logCache(request.getRequest(), true);
+              logIncomplete(request, description);
+            });
+    boolean complete = current.stored().map(Description::complete).orElse(true);
+    return response(HttpStatus.NOT_MODIFIED, resource, format, tag, negotiated, complete).build();
+  }
+
+  private void logIncomplete(ServletWebRequest request, Description description) {
+    if (!description.complete()) {
+      RequestFilter.addToLog(request.getRequest(), "spiegel.endpoint", endpoint.key());
+      RequestFilter.addToLog(request.getRequest(), "spiegel.ceiling_reached", true);
+    }
   }
 
   /** The description in a format, or {@code null} if that format cannot express it. */
@@ -114,12 +170,21 @@ final class DocumentController {
     }
   }
 
-  private static ResponseEntity.BodyBuilder response(
-      String documentUri, RdfFormat format, boolean negotiated, boolean complete) {
+  private ResponseEntity.BodyBuilder response(
+      HttpStatus status,
+      SpResource resource,
+      RdfFormat format,
+      ETag tag,
+      boolean negotiated,
+      boolean complete) {
+    String documentUri = resource.documentUri();
     String fileName = documentUri.substring(documentUri.lastIndexOf('/') + 1) + format.suffix();
     ResponseEntity.BodyBuilder response =
-        ResponseEntity.ok()
+        ResponseEntity.status(status)
             .contentType(format.mediaType())
+            .eTag(tag.formattedTag())
+            .cacheControl(
+                CacheControl.maxAge(route.tenant().maxAge()).cachePublic().mustRevalidate())
             // Without it, Spring adds one with the name f.txt to a URL that ends in .nt or .5
             .header(
                 HttpHeaders.CONTENT_DISPOSITION,

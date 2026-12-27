@@ -126,7 +126,7 @@ final class ConfigurationMapper {
                     name,
                     settings.resolve(tenant, dataSourcesByName.get(tenant.defaultDataSource()))));
     return new Result(
-        new RestAdapterConfiguration(tenants),
+        new RestAdapterConfiguration(tenants, settings.sharedMaxAge()),
         List.copyOf(dataSources),
         Map.copyOf(tenantSettings),
         properties.nodes(),

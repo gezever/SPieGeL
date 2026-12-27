@@ -5,10 +5,24 @@ spiegel:
     one: { kind: sparql, url: "${stub.base}/busy", pool: { size: 1, queue: 1, max-wait: 1500ms } }
     two: { kind: sparql, url: "${stub.base}/busy", pool: { size: 2, queue: 0 } }
     late: { kind: sparql, url: "${stub.base}/busy", timeout: 300ms, pool: { size: 2, queue: 0 } }
+    stuck: { kind: sparql, url: "${stub.base}/busy", pool: { size: 1, queue: 1, max-wait: 20s } }
+    other: { kind: sparql, url: "${stub.base}/sparql" }
   tenants:
     example:
       base: https://data.example.org
       endpoints:
+        thing: { kind: redirect, path: "/id/{id}", location: "/stuck/{id}" }
+        stuck:
+          kind: document
+          path: /stuck/{id}
+          resource: "{base}/id/{id}"
+          data-source: stuck
+          profiles: { only: { queries: [ "?resource" ] } }
+        other:
+          kind: document
+          path: /other/{id}
+          resource: "{base}/id/organisatie/{id}"
+          data-source: other
         ten:
           kind: document
           path: /ten/{id}

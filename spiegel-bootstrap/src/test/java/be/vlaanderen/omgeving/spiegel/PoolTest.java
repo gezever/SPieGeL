@@ -94,6 +94,35 @@ class PoolTest {
   }
 
   @Test
+  @DisplayName("AC-4.4 a stuck data source holds up nothing that does not need it")
+  void answersWhatDoesNotNeedStuckDataSource() {
+    String tag = header(http.get("/stuck/stored"), "ETag");
+    STORE.hold();
+    try {
+      var running = get("/stuck/1");
+      await().until(() -> STORE.runningCount() == 1);
+      var waiting = get("/stuck/2");
+      await().pollDelay(Duration.ofMillis(300)).until(() -> true);
+      assertProblem(http.get("/stuck/3"), 503, "overloaded");
+
+      long start = System.nanoTime();
+      assertThat(http.get("/other/42").statusCode()).isEqualTo(200);
+      assertThat(http.get("/stuck/stored").statusCode()).isEqualTo(200);
+      assertThat(http.get("/stuck/stored", "If-None-Match", tag).statusCode()).isEqualTo(304);
+      assertThat(http.get("/id/1").statusCode()).isEqualTo(303);
+      assertThat(millisecondsSince(start)).isLessThan(1_000);
+
+      assertThat(running).isNotDone();
+      assertThat(waiting).isNotDone();
+      STORE.release();
+      assertThat(running.join().statusCode()).isEqualTo(200);
+      assertThat(waiting.join().statusCode()).isEqualTo(200);
+    } finally {
+      STORE.release();
+    }
+  }
+
+  @Test
   @DisplayName("AC-4.5 the queries of a description run at the same time")
   void runsQueriesTogether() {
     long start = System.nanoTime();

@@ -145,6 +145,15 @@ As built:
 
 **Proves:** AC-1.1 to AC-1.10, AC-2.3, AC-3.6, AC-4.4.
 
+As built:
+
+- The core tells which version of a description is current without asking a data source (`findKnownDescription`), and the web adapter makes the tag. For a domain on the fixed lifetime there is only a current version while the description is stored.
+- A `304` that needs no description does not look whether the resource still exists. A client only has the tag if it did exist in this version.
+- For `*` the description is needed, because only then is it certain that the resource exists.
+- The tag has 96 bits of a hash, which also covers the profile.
+- A `304` for an incomplete description that is no longer stored has no `Link` with the mark, because SPieGeL does not know then. The client has it from the `200`.
+- The log entry of a `304` without a stored description has no `spiegel.cache_hit`: neither the cache nor a data source gave the answer.
+
 ### 7. Limits per client
 
 **Proves:** AC-5.1 to AC-5.11.

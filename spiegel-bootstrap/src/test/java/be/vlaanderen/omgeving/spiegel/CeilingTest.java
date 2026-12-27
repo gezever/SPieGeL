@@ -106,6 +106,23 @@ class CeilingTest {
   }
 
   @Test
+  @DisplayName("AC-3.6 an incomplete description is stored, and HEAD and 304 say so as well")
+  void marksStoredDescription() {
+    var first = http.get("/nt/2000.nt");
+    int queries = STORE.requestCount();
+    String tag = Http.header(first, "ETag");
+
+    assertIncomplete(http.get("/nt/2000.nt"), "/nt/2000", "nt");
+    var head = http.send("HEAD", Http.HOST, "/nt/2000.nt");
+    var notModified = http.get("/nt/2000.nt", "If-None-Match", tag);
+
+    assertThat(head.headers().allValues("Link")).contains(MARK);
+    assertThat(notModified.statusCode()).isEqualTo(304);
+    assertThat(notModified.headers().allValues("Link")).contains(MARK);
+    assertThat(STORE.requestCount()).isEqualTo(queries);
+  }
+
+  @Test
   @DisplayName("AC-3.7 the log entry names the endpoint, and says that the ceiling was reached")
   void logsCeiling(CapturedOutput output) {
     http.get("/nt/100");

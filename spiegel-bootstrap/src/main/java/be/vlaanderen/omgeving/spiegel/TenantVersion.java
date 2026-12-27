@@ -4,7 +4,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.Data
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort.Version;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.time.Duration;
-import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 
@@ -14,8 +14,6 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 final class TenantVersion {
-
-  private static final Duration NO_END = ChronoUnit.FOREVER.getDuration();
 
   private final String tenant;
   private final String withoutData;
@@ -41,7 +39,7 @@ final class TenantVersion {
     this.tenant = tenant;
     this.withoutData = withoutData;
     this.reader = reader;
-    this.current = new Version(withoutData, cacheLifetime);
+    this.current = new Version(withoutData, Optional.of(cacheLifetime));
   }
 
   Version current() {
@@ -85,7 +83,7 @@ final class TenantVersion {
       return;
     }
     dataVersion = version;
-    current = new Version(withoutData + " " + version, NO_END);
+    current = new Version(withoutData + " " + version, Optional.empty());
     String logged = forLog(version);
     log.atInfo()
         .addKeyValue("spiegel.tenant", tenant)

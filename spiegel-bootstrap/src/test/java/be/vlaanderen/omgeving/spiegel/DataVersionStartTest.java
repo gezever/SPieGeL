@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,12 +54,38 @@ class DataVersionStartTest {
   }
 
   @Test
+  @DisplayName("AC-1.3, AC-1.6 after a restart a tag still gives 304, without a description query")
+  void keepsTagsAfterRestart() throws IOException {
+    String tag;
+    try (var spiegel = start("/versioned", "1h")) {
+      tag = Http.header(http(spiegel).get("/doc/x/1"), "ETag");
+    }
+    store.queries().clear();
+
+    try (var spiegel = start("/versioned", "1h")) {
+      assertThat(http(spiegel).get("/doc/x/1", "If-None-Match", tag).statusCode()).isEqualTo(304);
+      assertThat(store.requestCount()).isZero();
+      assertThat(Http.header(http(spiegel).get("/doc/x/1"), "ETag")).isEqualTo(tag);
+    }
+
+    try (var spiegel = start("/versioned", "1h", "--spiegel.defaults.max-triples=5")) {
+      var response = http(spiegel).get("/doc/x/1", "If-None-Match", tag);
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(Http.header(response, "ETag")).isNotEqualTo(tag);
+    }
+  }
+
+  private static Http http(ConfigurableApplicationContext spiegel) {
+    return new Http(spiegel.getEnvironment().getProperty("local.server.port", int.class));
+  }
+
+  @Test
   @DisplayName("AC-2.10 while the version was never read, the fixed lifetime applies")
   void fallsBackOnLifetime(CapturedOutput output) throws IOException {
     store.setVersionAnswer(500, "text/plain", StubSparqlEndpoint.SECRET);
 
     try (var spiegel = start("/versioned", "1s")) {
-      Http http = new Http(spiegel.getEnvironment().getProperty("local.server.port", int.class));
+      Http http = http(spiegel);
       assertThat(output).contains("cannot be read, so a fixed lifetime is in use");
       http.get("/doc/x/1");
       http.get("/doc/x/1");
@@ -91,7 +118,8 @@ class DataVersionStartTest {
     await().pollDelay(Duration.ofMillis(1_300)).until(() -> true);
   }
 
-  private ConfigurableApplicationContext start(String path, String interval) throws IOException {
+  private ConfigurableApplicationContext start(String path, String interval, String... settings)
+      throws IOException {
     String yaml =
         """
         spiegel:
@@ -107,6 +135,11 @@ class DataVersionStartTest {
             .formatted(store.base() + path, interval);
     Path file = Files.writeString(directory.resolve("spiegel.yml"), yaml);
     return new SpringApplicationBuilder(SpiegelApplication.class)
-        .run("--server.port=0", "--spring.config.additional-location=" + file.toUri());
+        .run(
+            Stream.concat(
+                    Stream.of(
+                        "--server.port=0", "--spring.config.additional-location=" + file.toUri()),
+                    Stream.of(settings))
+                .toArray(String[]::new));
   }
 }

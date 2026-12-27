@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,7 @@ final class RedirectController {
     String suffix = requested.format() == null ? "" : requested.format().suffix();
     // As text, because a URI object would refuse or rewrite some values that clients send.
     return ResponseEntity.status(HttpStatus.SEE_OTHER)
+        .cacheControl(CacheControl.maxAge(route.tenant().maxAge()).cachePublic())
         .header(HttpHeaders.LOCATION, extend(target, suffix, request.getQueryString()))
         .build();
   }

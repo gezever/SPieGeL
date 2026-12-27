@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.vlaanderen.omgeving.spiegel.application.port.in.DescribedResource;
+import be.vlaanderen.omgeving.spiegel.application.port.in.KnownDescription;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheEntry;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheKey;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
@@ -12,6 +13,7 @@ import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
+import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -37,6 +39,7 @@ class GetResourceServiceTest {
 
   private final AtomicInteger fetches = new AtomicInteger();
   private final MapCache cache = new MapCache();
+  private Version version = new Version("1", Optional.empty());
 
   private static class MapCache implements CachePort {
 
@@ -124,7 +127,7 @@ class GetResourceServiceTest {
               return Optional.of(description());
             },
             cache,
-            endpoint -> new Version("1", Duration.ofHours(1)));
+            endpoint -> version);
     for (int resource = 0; resource < 500; resource++) {
       String id = String.valueOf(resource);
       List<Thread> requests = new ArrayList<>();
@@ -146,6 +149,62 @@ class GetResourceServiceTest {
     assertThat(fetches).hasValue(1_500);
   }
 
+  @Test
+  @DisplayName(
+      "AC-1.3, AC-2.8 with a data version, a description has the version that it was asked under")
+  void knowsVersionWithoutDescription() {
+    GetResourceService service = service(cache);
+    assertThat(known(service)).hasValueSatisfying(known -> assertVersion(known, "1", false));
+    assertThat(fetches).hasValue(0);
+
+    assertThat(describe(service, UserContext.ANONYMOUS, "1").version()).isEqualTo("1");
+    assertThat(known(service)).hasValueSatisfying(known -> assertVersion(known, "1", true));
+
+    version = new Version("2", Optional.empty());
+    assertThat(known(service)).hasValueSatisfying(known -> assertVersion(known, "2", false));
+  }
+
+  @Test
+  @DisplayName("AC-2.3 with a fixed lifetime, only a stored description has a version of its own")
+  void knowsVersionOfStoredDescriptionOnly() {
+    version = new Version("1", Optional.of(Duration.ofHours(1)));
+    GetResourceService service = service(cache);
+    assertThat(known(service)).isEmpty();
+
+    String first = describe(service, UserContext.ANONYMOUS, "1").version();
+    assertThat(known(service)).hasValueSatisfying(known -> assertVersion(known, first, true));
+
+    cache.entries.clear();
+    assertThat(known(service)).isEmpty();
+    assertThat(describe(service, UserContext.ANONYMOUS, "1").version()).isNotEqualTo(first);
+  }
+
+  @Test
+  @DisplayName("AC-1.7 there is no version of what is known not to exist, or for a known caller")
+  void knowsNoVersionOfNothing() {
+    GetResourceService service =
+        new GetResourceService(
+            (caller, resource, profile) -> Optional.empty(), cache, endpoint -> version);
+
+    assertThatThrownBy(() -> describe(service, UserContext.ANONYMOUS, "1"))
+        .isInstanceOf(ResourceNotFoundException.class);
+
+    assertThat(known(service)).isEmpty();
+    assertThat(
+            service.findKnownDescription(
+                UserContext.of("jan", Set.of()), resource("other"), PROFILE))
+        .isEmpty();
+  }
+
+  private static void assertVersion(KnownDescription known, String version, boolean stored) {
+    assertThat(known.version()).isEqualTo(version);
+    assertThat(known.stored().isPresent()).isEqualTo(stored);
+  }
+
+  private static Optional<KnownDescription> known(GetResourceService service) {
+    return service.findKnownDescription(UserContext.ANONYMOUS, resource("1"), PROFILE);
+  }
+
   private static boolean isDescribed(GetResourceService service, String id) {
     try {
       describe(service, UserContext.ANONYMOUS, id);
@@ -162,7 +221,7 @@ class GetResourceServiceTest {
           return Optional.of(description());
         },
         cache,
-        endpoint -> new Version("1", Duration.ofHours(1)));
+        endpoint -> version);
   }
 
   private static Description description() {
@@ -173,15 +232,16 @@ class GetResourceServiceTest {
 
   private static DescribedResource describe(
       GetResourceService service, UserContext caller, String id) {
-    return service.getResourceDescription(
-        caller,
-        new SpResource(
-            "https://data.example.org",
-            "/id",
-            id,
-            "https://data.example.org/doc/" + id,
-            Map.of(),
-            "example.description"),
-        PROFILE);
+    return service.getResourceDescription(caller, resource(id), PROFILE);
+  }
+
+  private static SpResource resource(String id) {
+    return new SpResource(
+        "https://data.example.org",
+        "/id",
+        id,
+        "https://data.example.org/doc/" + id,
+        Map.of(),
+        "example.description");
   }
 }
