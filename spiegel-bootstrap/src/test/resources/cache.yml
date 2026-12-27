@@ -1,5 +1,7 @@
 # For the cache. The path prefix stands for the domain in a request.
 spiegel:
+  defaults:
+    rate-limits: { document: { burst: 10000 } } # the tests are one client
   data-sources:
     store: { kind: sparql, url: "${stub.base}/sparql" }
     busy: { kind: sparql, url: "${stub.base}/busy", pool: { size: 2, queue: 0 } }

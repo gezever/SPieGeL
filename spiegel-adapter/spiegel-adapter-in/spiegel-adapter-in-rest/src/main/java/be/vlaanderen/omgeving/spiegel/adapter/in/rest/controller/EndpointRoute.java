@@ -37,15 +37,9 @@ record EndpointRoute(TenantConfiguration tenant, PathTemplate path, RdfFormat fo
    * Reads a request that Spring MVC has matched to this route. The values are read from the path as
    * sent, still percent-encoded, because Spring only gives them decoded.
    *
-   * @throws HttpRequestMethodNotSupportedException for a method other than {@code GET} and {@code
-   *     HEAD}. The routes do not name their methods to Spring, because its own {@code 405} does not
-   *     look at the tenant.
    * @throws ProblemException with {@code not-found}, if this is not a URL of the endpoint after all
    */
-  Requested read(HttpServletRequest request) throws HttpRequestMethodNotSupportedException {
-    if (!METHODS.contains(request.getMethod())) {
-      throw new HttpRequestMethodNotSupportedException(request.getMethod(), METHODS);
-    }
+  Requested read(HttpServletRequest request) {
     String sent = request.getRequestURI().substring(tenant.match().pathPrefix().length());
     // Spring leaves out what follows a semicolon when it matches, so a pattern would not hold.
     if (sent.contains(";")) {
@@ -64,6 +58,17 @@ record EndpointRoute(TenantConfiguration tenant, PathTemplate path, RdfFormat fo
       throw notFound();
     }
     return new Requested(sent, variables, suffix);
+  }
+
+  /**
+   * Refuses a method other than {@code GET} and {@code HEAD}. The routes do not name their methods
+   * to Spring, because its own {@code 405} does not look at the tenant.
+   */
+  static void checkMethod(HttpServletRequest request)
+      throws HttpRequestMethodNotSupportedException {
+    if (!METHODS.contains(request.getMethod())) {
+      throw new HttpRequestMethodNotSupportedException(request.getMethod(), METHODS);
+    }
   }
 
   private static RdfFormat suffixOf(String path) {

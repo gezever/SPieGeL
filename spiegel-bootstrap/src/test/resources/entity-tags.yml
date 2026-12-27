@@ -5,6 +5,7 @@ spiegel:
     store: { kind: sparql, url: "${stub.base}/sparql" }
   defaults:
     max-age: 1m
+    rate-limits: { document: { burst: 10000 } } # the tests are one client
   tenants:
     example:
       base: https://data.example.org

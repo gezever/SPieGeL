@@ -9,6 +9,7 @@ public enum ProblemType {
   NOT_FOUND(HttpStatus.NOT_FOUND, "not-found", "Not found"),
   METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method-not-allowed", "Method not allowed"),
   NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "not-acceptable", "Not acceptable"),
+  RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "rate-limited", "Too many requests"),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal-error", "Internal error"),
   OVERLOADED(HttpStatus.SERVICE_UNAVAILABLE, "overloaded", "Too busy, try again later"),
   SOURCE_ERROR(HttpStatus.BAD_GATEWAY, "source-error", "A data source failed"),

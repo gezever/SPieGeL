@@ -1,5 +1,7 @@
 # Data sources that are busy, each with bounds of its own.
 spiegel:
+  defaults:
+    rate-limits: { document: { burst: 10000 } } # the tests are one client
   data-sources:
     ten: { kind: sparql, url: "${stub.base}/busy", pool: { size: 10, queue: 50, max-wait: 20s } }
     one: { kind: sparql, url: "${stub.base}/busy", pool: { size: 1, queue: 1, max-wait: 1500ms } }

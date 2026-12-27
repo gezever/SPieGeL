@@ -58,11 +58,21 @@ class ProblemHandler {
   ResponseEntity<ProblemDetail> handle(
       SourceOverloadedException exception, HttpServletRequest request) {
     RequestFilter.logFailure(request, exception);
+    return retryAfter(exception.retryAfter(), ProblemType.OVERLOADED, request);
+  }
+
+  @ExceptionHandler
+  ResponseEntity<ProblemDetail> handle(RateLimitedException exception, HttpServletRequest request) {
+    return retryAfter(exception.retryAfter(), ProblemType.RATE_LIMITED, request);
+  }
+
+  private ResponseEntity<ProblemDetail> retryAfter(
+      Duration wait, ProblemType type, HttpServletRequest request) {
     // In whole seconds, rounded up
-    long seconds = exception.retryAfter().plusMillis(999).toSeconds();
-    return problem(ProblemType.OVERLOADED, request)
+    long seconds = wait.plusNanos(999_999_999).toSeconds();
+    return problem(type, request)
         .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
-        .body(body(ProblemType.OVERLOADED, request));
+        .body(body(type, request));
   }
 
   @ExceptionHandler
@@ -94,7 +104,7 @@ class ProblemHandler {
   private ResponseEntity.BodyBuilder problem(ProblemType type, HttpServletRequest request) {
     ResponseEntity.BodyBuilder response =
         ResponseEntity.status(type.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON);
-    if (type.status().is5xxServerError()) {
+    if (type.status().is5xxServerError() || type == ProblemType.RATE_LIMITED) {
       return response.cacheControl(CacheControl.noStore());
     }
     if (type == ProblemType.NOT_FOUND) {

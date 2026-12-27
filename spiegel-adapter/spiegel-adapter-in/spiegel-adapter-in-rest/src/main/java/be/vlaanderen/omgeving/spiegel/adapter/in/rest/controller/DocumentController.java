@@ -8,6 +8,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import be.vlaanderen.omgeving.spiegel.application.port.in.DescribedResource;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.KnownDescription;
+import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
@@ -35,7 +36,7 @@ import org.springframework.web.context.request.ServletWebRequest;
  * <p>It writes the description itself, before there is a response. A message converter would be
  * called after the format is chosen, and some descriptions cannot be written as RDF/XML (ADR 0030).
  */
-final class DocumentController {
+final class DocumentController implements EndpointController {
 
   private static final FormatNegotiation NEGOTIATION = new FormatNegotiation();
 
@@ -49,8 +50,19 @@ final class DocumentController {
     this.getResource = getResource;
   }
 
+  @Override
+  public EndpointRoute route() {
+    return route;
+  }
+
+  @Override
+  public RateLimitPort.Kind kind() {
+    return RateLimitPort.Kind.DOCUMENT;
+  }
+
   public ResponseEntity<byte[]> describe(ServletWebRequest request)
       throws HttpRequestMethodNotSupportedException {
+    EndpointRoute.checkMethod(request.getRequest());
     EndpointRoute.Requested requested = route.read(request.getRequest());
     String parameter = FormatNegotiation.parameter(request);
     RdfFormat suffix = requested.format();

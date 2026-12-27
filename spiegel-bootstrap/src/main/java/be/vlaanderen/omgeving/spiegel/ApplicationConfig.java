@@ -5,9 +5,11 @@ import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.S
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
+import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort;
 import be.vlaanderen.omgeving.spiegel.application.service.GetResourceService;
+import com.github.benmanes.caffeine.cache.Ticker;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
@@ -58,6 +60,12 @@ public class ApplicationConfig {
   @Bean
   CachePort cache(ConfigurationMapper.Result configuration) {
     return new InMemoryCache(configuration.cacheSize());
+  }
+
+  @Bean
+  RateLimitPort rateLimits(ConfigurationMapper.Result configuration) {
+    return new InMemoryRateLimit(
+        configuration.settings(), configuration.nodes(), Ticker.systemTicker());
   }
 
   /**

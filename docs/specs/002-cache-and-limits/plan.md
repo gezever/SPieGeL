@@ -158,6 +158,16 @@ As built:
 
 **Proves:** AC-5.1 to AC-5.11.
 
+As built:
+
+- What is kept per client is the moment when it has its whole burst back. Then it is as good as new, and is forgotten: with the default limits within 10 seconds, and always after 10 minutes without a request.
+- At most 100,000 counters are kept, about 25 MB. Beyond that, the clients that are seen least are forgotten, and start again with a whole burst.
+- The burst is divided by the number of nodes as well, and both are rounded down, with at least one left. A `document` limit of 600 with a burst of 100 on 3 nodes is 200 with a burst of 33 on each.
+- A refused request does not count, so a client that keeps trying does not wait longer.
+- A request with a method that is not allowed counts, because its URL is that of an endpoint. A URL that only looks like one, such as one with a semicolon, gets its `404` first and does not count.
+- The warning about the proxy looks at every request, not only at those for an endpoint. Without the forwarded host name, a request through an unknown proxy often matches no domain. It comes once per start, and a client that sends the header itself can cause it too.
+- A port behind the address is ignored, because some proxies report it. What a proxy reports that is no address counts as one client together, so that it cannot fill the memory.
+
 ### 8. Closing
 
 - **Measure**, with the result in this plan: the performance requirements at 16 requests per second, and a heap of 1 GB with a full cache, full queues and slow clients that hold large responses. This settles `max-connections`, and whether the default ceiling is low enough for JSON-LD.

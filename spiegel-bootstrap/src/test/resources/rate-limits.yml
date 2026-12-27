@@ -1,0 +1,23 @@
+# Low limits per client, behind a reverse proxy on this machine. Limits refill slowly where a test
+# must not depend on time.
+server:
+  tomcat:
+    remoteip:
+      internal-proxies: 127\.0\.0\.1|0:0:0:0:0:0:0:1
+spiegel:
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+  defaults:
+    rate-limits:
+      document: { per-minute: 60, burst: 10 }
+      redirect: { per-minute: 1, burst: 2 }
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+    slow:
+      base: https://data.example.org
+      match: { path-prefix: /slow }
+      default-data-source: store
+      rate-limits: { document: { per-minute: 1, burst: 3 } }
