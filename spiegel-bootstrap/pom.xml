@@ -101,6 +101,14 @@
             <profile>local</profile>
           </profiles>
         </configuration>
+        <executions>
+          <execution>
+            <!-- The version and time of the build, which are part of every entity tag (ADR 0020) -->
+            <goals>
+              <goal>build-info</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

@@ -117,7 +117,7 @@ As built:
 
 As built:
 
-- `VersionPort` is there already, because the core needs the lifetime. It gives one version for as long as SPieGeL runs; step 5 gives it its real content. Until then, a tenant with a data version query uses the fixed lifetime as well.
+- `VersionPort` is there already, because the core needs the lifetime. It gives one version for as long as SPieGeL runs; step 5 gave it its real content. Until then, a tenant with a data version query used the fixed lifetime as well.
 - Only an unauthenticated caller uses the cache, which is stricter than choice 3.
 - The URIs in the key also count in the weight of an entry, once per 400 characters. A client chooses their length, and 100,000 unknown resources with URLs of 8 kB would otherwise take more than 1 GB.
 - An entry that weighs more than the whole cache is not kept. With a `cache-size` below the ceiling, the largest descriptions are thus fetched every time.
@@ -128,6 +128,16 @@ As built:
 `VersionPort`, the scheduled reading, and the configuration version.
 
 **Proves:** AC-2.2, AC-2.4, AC-2.8, AC-2.10, AC-4.8, AC-6.4, AC-6.5.
+
+As built:
+
+- An interval is the time between the starts of two readings. A reading that takes longer than that is not joined by a second one.
+- Spring Boot's own scheduler runs the readings, each on a virtual thread, so a data source that does not answer holds up no other tenant.
+- The answer may be 64 kB at most, in the JSON or XML format for SPARQL results.
+- The configuration version also covers the query for the data version and where it is read: another query can give the same text for other data. It covers redirects too, because it stands for the configuration as a whole. The data source counts by its URL, not by its name.
+- The build now records its version and time. `/admin/info` does not show them.
+- A tenant with a data version whose `default-data-source` is not configured is refused at the start, even if no endpoint uses that data source.
+- Descriptions of an old version stay in memory until others need the room. They are never found again.
 
 ### 6. Entity tags
 

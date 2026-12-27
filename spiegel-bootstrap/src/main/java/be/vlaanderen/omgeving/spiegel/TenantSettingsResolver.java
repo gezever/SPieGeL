@@ -6,6 +6,7 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.RateLimit;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.RateLimits;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
@@ -46,14 +47,23 @@ final class TenantSettingsResolver {
     return find(tenant, settings -> dataVersion(settings, DataVersion::query));
   }
 
-  TenantSettings resolve(Tenant tenant) {
-    String query = dataVersionQuery(tenant);
-    // A shared query does not apply to a tenant without a data source to send it to.
-    boolean hasDataVersion = query != null && tenant.defaultDataSource() != null;
+  /** Whether a tenant has a data version. A shared query needs a data source to send it to. */
+  boolean hasDataVersion(Tenant tenant) {
+    return dataVersionQuery(tenant) != null && tenant.defaultDataSource() != null;
+  }
+
+  /**
+   * Finds the settings for the cache and the limits.
+   *
+   * @param defaultDataSource the default data source of the tenant, or {@code null} if it has none
+   */
+  TenantSettings resolve(Tenant tenant, SparqlEndpointConfiguration defaultDataSource) {
     Duration interval = find(tenant, settings -> dataVersion(settings, DataVersion::interval));
     return new TenantSettings(
         find(tenant, Settings::cacheLifetime),
-        hasDataVersion ? new TenantSettings.DataVersion(interval, query) : null,
+        hasDataVersion(tenant)
+            ? new TenantSettings.DataVersion(defaultDataSource, interval, dataVersionQuery(tenant))
+            : null,
         rateLimit(tenant, RateLimits::document),
         rateLimit(tenant, RateLimits::redirect));
   }

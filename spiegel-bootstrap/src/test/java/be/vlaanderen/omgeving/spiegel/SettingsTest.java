@@ -108,11 +108,12 @@ class SettingsTest {
     assertThat(maxTriples(configuration, "shared.description")).isEqualTo(20_000);
     assertThat(maxTriples(configuration, "own.description")).isEqualTo(100);
     assertThat(maxAge(configuration, "shared")).isEqualTo(Duration.ofMinutes(1));
+    var store = configuration.dataSources().getFirst();
     assertThat(configuration.settings().get("shared"))
         .isEqualTo(
             new TenantSettings(
                 Duration.ofMinutes(10),
-                new DataVersion(Duration.ofSeconds(30), "# shared"),
+                new DataVersion(store, Duration.ofSeconds(30), "# shared"),
                 new RateLimit(60, 10),
                 new RateLimit(1200, 200)));
     assertThat(maxAge(configuration, "own")).isEqualTo(Duration.ZERO);
@@ -120,7 +121,7 @@ class SettingsTest {
         .isEqualTo(
             new TenantSettings(
                 Duration.ofHours(1),
-                new DataVersion(Duration.ofSeconds(30), "# own"),
+                new DataVersion(store, Duration.ofSeconds(30), "# own"),
                 new RateLimit(60, 20),
                 new RateLimit(5, 200)));
     assertThat(configuration.settings().get("redirects").dataVersion()).isNull();
@@ -162,6 +163,12 @@ class SettingsTest {
                       match: { host: two.example }
                       data-version: { query: " " }
                       endpoints: { r: { kind: redirect, path: "/a", location: "/b" } }
+                    three:
+                      base: https://three.example
+                      match: { host: three.example }
+                      default-data-source: missing
+                      data-version: { query: "# version" }
+                      endpoints: { r: { kind: redirect, path: "/a", location: "/b" } }
                 """))
         .isInstanceOf(Exception.class);
 
@@ -188,7 +195,9 @@ class SettingsTest {
             "tenant 'one': the cache-lifetime must be at least 1 second",
             "tenant 'one': the data-version needs a query",
             "tenant 'two': the query of the data-version must not be blank",
-            "tenant 'two': the data-version needs a default-data-source, where it is read");
+            "tenant 'two': the data-version needs a default-data-source, where it is read",
+            "tenant 'three': the default-data-source 'missing', where the data-version is read,"
+                + " is not configured");
   }
 
   private ConfigurationMapper.Result configuration(String yaml) throws IOException {

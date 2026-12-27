@@ -85,10 +85,6 @@ final class ConfigurationMapper {
 
   private Result map() {
     checkSettings("defaults", properties.defaults());
-    Map<String, TenantSettings> tenantSettings = new HashMap<>();
-    properties
-        .tenants()
-        .forEach((name, tenant) -> tenantSettings.put(name, settings.resolve(tenant)));
     List<TenantConfiguration> tenants = new ArrayList<>();
     properties.tenants().forEach((name, tenant) -> tenants.add(tenant(name, tenant)));
     checkTenantsDiffer(tenants);
@@ -119,6 +115,16 @@ final class ConfigurationMapper {
                       credentials(name, source.credentialKey()),
                       queriesByDataSource.getOrDefault(name, Map.of())));
             });
+    Map<String, SparqlEndpointConfiguration> dataSourcesByName = new HashMap<>();
+    dataSources.forEach(source -> dataSourcesByName.put(source.name(), source));
+    Map<String, TenantSettings> tenantSettings = new HashMap<>();
+    properties
+        .tenants()
+        .forEach(
+            (name, tenant) ->
+                tenantSettings.put(
+                    name,
+                    settings.resolve(tenant, dataSourcesByName.get(tenant.defaultDataSource()))));
     return new Result(
         new RestAdapterConfiguration(tenants),
         List.copyOf(dataSources),
@@ -150,6 +156,14 @@ final class ConfigurationMapper {
   }
 
   private void checkDataVersion(String where, Tenant tenant) {
+    if (settings.hasDataVersion(tenant)
+        && !properties.dataSources().containsKey(tenant.defaultDataSource())) {
+      violations.add(
+          where
+              + ": the default-data-source '"
+              + tenant.defaultDataSource()
+              + "', where the data-version is read, is not configured");
+    }
     if (tenant.dataVersion() == null) {
       return;
     }

@@ -1,31 +1,34 @@
 package be.vlaanderen.omgeving.spiegel;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort;
-import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort.Version;
 import be.vlaanderen.omgeving.spiegel.application.service.GetResourceService;
 import java.util.HashMap;
 import java.util.Map;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Role;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Configures, instantiates, and wires the (framework-free) application services, in- and outbound
  * adapters into the Spring context.
  */
 @Configuration
+@EnableScheduling
 @ComponentScan(basePackages = {"be.vlaanderen.omgeving.spiegel"})
 public class ApplicationConfig {
 
@@ -57,16 +60,22 @@ public class ApplicationConfig {
     return new InMemoryCache(configuration.cacheSize());
   }
 
-  /** One version for as long as SPieGeL runs, so that only the lifetime of a tenant counts. */
-  @Bean
-  VersionPort versions(ConfigurationMapper.Result configuration) {
-    Map<String, Version> byEndpoint = new HashMap<>();
-    for (TenantConfiguration tenant : configuration.rest().tenants()) {
-      Version version =
-          new Version("", configuration.settings().get(tenant.name()).cacheLifetime());
-      tenant.endpoints().forEach(endpoint -> byEndpoint.put(endpoint.key(), version));
-    }
-    return byEndpoint::get;
+  /**
+   * Spring Boot's scheduler runs every task on a virtual thread of its own. The first reading is
+   * part of creating the bean, so it comes before the web server accepts requests.
+   */
+  @Bean(initMethod = "start")
+  TenantVersions versions(
+      ConfigurationMapper.Result configuration,
+      ObjectProvider<BuildProperties> build,
+      TaskScheduler scheduler) {
+    // Two builds of one snapshot differ in their time. There is none when an IDE runs SPieGeL
+    String spiegelVersion =
+        build.stream()
+            .map(properties -> properties.getVersion() + "/" + properties.getTime())
+            .findFirst()
+            .orElse("development");
+    return new TenantVersions(configuration, spiegelVersion, scheduler);
   }
 
   /**

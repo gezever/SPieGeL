@@ -45,6 +45,9 @@ final class StubSparqlEndpoint {
   private final AtomicInteger peak = new AtomicInteger();
   private volatile CountDownLatch gate = new CountDownLatch(0);
   private volatile boolean broken;
+  private volatile String version = "first";
+  private volatile HttpHandler versionAnswer;
+  private final AtomicInteger versionReadings = new AtomicInteger();
   private final HttpServer server;
 
   StubSparqlEndpoint() {
@@ -80,6 +83,7 @@ final class StubSparqlEndpoint {
     handle("/numbers/ttl", exchange -> sendNumbers(exchange, "text/turtle"));
     handle("/numbers/rdf", exchange -> sendNumbers(exchange, "application/rdf+xml"));
     handle("/busy", this::answerSlowly);
+    handle("/versioned", this::answerVersion);
     handle("/silent", exchange -> pause());
     handle(
         "/stalling",
@@ -121,12 +125,73 @@ final class StubSparqlEndpoint {
     return peak.getAndSet(0);
   }
 
+  /** Sets the version of the data at {@code /versioned}, and has it read without a failure. */
+  void setVersion(String version) {
+    this.version = version;
+    this.versionAnswer = null;
+  }
+
+  /** Makes {@code /versioned} give another answer to a query for the version. */
+  void setVersionAnswer(int status, String type, String body) {
+    versionAnswer = exchange -> answer(exchange, status, type, body.getBytes());
+  }
+
+  /** How often the version was asked for. */
+  int versionCount() {
+    return versionReadings.get();
+  }
+
+  /**
+   * Answers a {@code SELECT} with the version of the data, and any other query with a triple that
+   * holds the version at the moment that the query arrived. There is nothing about a resource with
+   * a URI such as {@code /only-in-b}, except in the version {@code b}.
+   */
+  private void answerVersion(HttpExchange exchange) throws IOException {
+    String query = query(exchange);
+    if (query.startsWith("SELECT")) {
+      versionReadings.incrementAndGet();
+      HttpHandler other = versionAnswer;
+      if (other != null) {
+        other.handle(exchange);
+      } else {
+        String result =
+            """
+            {"head": {"vars": ["v"]},
+             "results": {"bindings": [{"v": {"type": "literal", "value": "%s"}}]}}
+            """;
+        answer(
+            exchange, 200, "application/sparql-results+json", result.formatted(version).getBytes());
+      }
+      return;
+    }
+    String atArrival = version;
+    queries.add(query);
+    running.incrementAndGet();
+    try {
+      gate.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    } finally {
+      running.decrementAndGet();
+    }
+    Matcher only = Pattern.compile("/only-in-([^>]+)>").matcher(query);
+    String triple =
+        only.find() && !only.group(1).equals(atArrival)
+            ? ""
+            : "<https://example.org/a> <https://example.org/ns/version> \"%s\" ."
+                .formatted(atArrival);
+    answer(exchange, 200, "application/n-triples", triple.getBytes());
+  }
+
   /** Makes every query to {@code /busy} fail, or work again. */
   void setBroken(boolean broken) {
     this.broken = broken;
   }
 
-  /** Makes {@code /busy} keep every query until {@link #release()}. */
+  /**
+   * Makes {@code /busy} and {@code /versioned} keep every query for a description until {@link
+   * #release()}.
+   */
   void hold() {
     gate = new CountDownLatch(1);
   }

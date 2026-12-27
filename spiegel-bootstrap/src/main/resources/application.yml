@@ -34,6 +34,10 @@ logging:
     org.apache.tomcat.util.http: warn
 
 management:
+  info:
+    build:
+      # The version is known for the entity tags only, and not shown
+      enabled: false
   endpoints:
     web:
       base-path: /admin

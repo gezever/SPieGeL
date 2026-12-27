@@ -1,5 +1,6 @@
 package be.vlaanderen.omgeving.spiegel;
 
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.time.Duration;
 
 /**
@@ -19,10 +20,12 @@ record TenantSettings(
   /**
    * How the data version is read from the tenant's default data source (ADR 0033).
    *
+   * @param dataSource the default data source of the tenant
    * @param interval the time between two readings
    * @param query the {@code SELECT} query that returns it
    */
-  public record DataVersion(Duration interval, String query) {}
+  public record DataVersion(
+      SparqlEndpointConfiguration dataSource, Duration interval, String query) {}
 
   /**
    * A limit on the requests of one client.
