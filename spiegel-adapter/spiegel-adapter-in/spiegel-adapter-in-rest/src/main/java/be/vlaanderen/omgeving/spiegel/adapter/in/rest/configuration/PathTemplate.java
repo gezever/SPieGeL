@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -179,6 +180,17 @@ public final class PathTemplate {
     return segments.size() > 1
         && segments.getFirst() instanceof Segment.Literal(String literal)
         && literal.equals(firstSegment);
+  }
+
+  /**
+   * Whether the template has two segments, of which the first can be a certain text and the last is
+   * plain text that meets a condition.
+   */
+  public boolean matchesPlain(String first, Predicate<String> last) {
+    return segments.size() == 2
+        && segments.getFirst().overlaps(new Segment.Literal(first))
+        && segments.getLast() instanceof Segment.Literal(String literal)
+        && last.test(literal);
   }
 
   private static int compare(PathPattern left, PathPattern right) {

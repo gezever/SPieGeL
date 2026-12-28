@@ -168,6 +168,7 @@ class JsonLdContextTest {
           "x": "y:a/", "y": "x:b/"                                       | is defined by itself
           "urn": "https://example.org/urn/"                              | 'urn' cannot be a prefix, because it is a common scheme
           "https": "https://example.org/"                                | 'https' cannot be a prefix, because it is a common scheme
+          "_": "https://example.org/"                                    | '_' cannot be a name, because '_:' starts a blank node
           "a:b": "ex:b"                                                  | 'a:b' is not a name of letters, digits, '_', '-' and '.'
           "": "ex:b"                                                     | '' is not a name of letters, digits, '_', '-' and '.'
           "x": "ex:A"                                                    | 'A' and 'x' stand for the same IRI

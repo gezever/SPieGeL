@@ -22,7 +22,8 @@ final class ContextFiles {
 
   /**
    * Reads all files in a folder, except hidden ones. Kubernetes puts a hidden folder next to the
-   * files of a ConfigMap.
+   * files of a ConfigMap. A file that cannot be read is never skipped, because an older context
+   * would then silently come into use.
    *
    * @param folder a location for which {@link #isLocation} holds
    * @return the content of each file, by its name; none if the folder does not exist
@@ -39,11 +40,15 @@ final class ContextFiles {
     }
     for (Resource file : found) {
       String name = file.getFilename();
-      if (name != null && !name.isEmpty() && !name.startsWith(".") && file.isReadable()) {
+      if (name != null && !name.isEmpty() && !name.startsWith(".") && !isFolder(file)) {
         files.put(name, read(name, file));
       }
     }
     return files;
+  }
+
+  private static boolean isFolder(Resource file) throws IOException {
+    return file.isFile() ? file.getFile().isDirectory() : file.getURL().getPath().endsWith("/");
   }
 
   private static String read(String name, Resource file) throws IOException {

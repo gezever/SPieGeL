@@ -152,9 +152,11 @@ class JsonLdWriterRandomTest {
             }
             case 7 -> {
               predicate = RDF.type.asNode();
-              yield random.nextInt(4) == 0
-                  ? any
-                  : NodeFactory.createURI(NS + "C" + random.nextInt(3));
+              yield switch (random.nextInt(8)) {
+                case 0, 1 -> any;
+                case 2 -> list(graph, any, NodeFactory.createLiteralString("t" + i));
+                default -> NodeFactory.createURI(NS + "C" + random.nextInt(3));
+              };
             }
             default -> any;
           };

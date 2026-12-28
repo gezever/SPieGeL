@@ -37,6 +37,9 @@ final class ContextReader {
 
   private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_.-]*");
 
+  /** JSON-LD takes every name that starts with {@code _:} for a blank node. */
+  private static final String BLANK_NODE = "_";
+
   /** An IRI that ends in one of these can be a prefix, according to JSON-LD 1.1. */
   private static final Pattern PREFIX_END = Pattern.compile("(?s).*[:/?#\\[\\]@]");
 
@@ -59,6 +62,7 @@ final class ContextReader {
     return NAME.matcher(name).matches()
         && !name.equals(ID)
         && !name.equals(TYPE)
+        && !name.equals(BLANK_NODE)
         && !isScheme(name)
         && iri.contains("://")
         && !NOT_IN_IRI.matcher(iri).find();
@@ -121,6 +125,9 @@ final class ContextReader {
   private Definition definition(String name, JsonNode value) {
     if (!NAME.matcher(name).matches()) {
       throw refused("'" + name + "' is not a name of letters, digits, '_', '-' and '.'");
+    }
+    if (name.equals(BLANK_NODE)) {
+      throw refused("'_' cannot be a name, because '_:' starts a blank node");
     }
     if (value.isObject()) {
       return predicate(name, value);

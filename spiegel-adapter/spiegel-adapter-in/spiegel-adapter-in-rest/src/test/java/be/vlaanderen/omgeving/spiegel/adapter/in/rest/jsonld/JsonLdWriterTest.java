@@ -144,6 +144,18 @@ class JsonLdWriterTest {
   }
 
   @Test
+  @DisplayName("AC-3.1 a list as a class is not lost, although it can only be written as nodes")
+  void keepsListAsClass() {
+    JsonLdDocument document = write(":x a ( ex:A ex:B ) , ex:Organisatie .");
+
+    assertThat(document.object(0).get("type"))
+        .containsExactlyInAnyOrder(json("'_:b0'"), json("'Organisatie'"));
+    // Whichever of the blank nodes comes first
+    assertThat(document.toString())
+        .contains("{\"id\":\"_:b0\",\"http://www.w3.org/1999/02/22-rdf-syntax-ns#");
+  }
+
+  @Test
   @DisplayName("AC-2.1, AC-2.2, AC-2.4 one value has the shape of several; numbers stay text")
   void keepsShape() {
     assertThat(write(":x rdfs:label 'a'@nl ; ex:aantal 01 .").object(0))
@@ -296,6 +308,24 @@ class JsonLdWriterTest {
   }
 
   @Test
+  @DisplayName("FR-2 long text is repeated up to a bound, whatever the number of triples")
+  void boundsRepeatedText() {
+    String text = "a".repeat(1024 * 1024);
+    StringBuilder turtle = new StringBuilder(":y ex:code '%s' .".formatted(text));
+    for (int i = 0; i < 50; i++) {
+      turtle.append(":x ex:p%d :y .".formatted(i));
+    }
+    Graph graph = graph(turtle.toString());
+
+    JsonLdDocument document = new JsonLdDocument(writer.write(graph, ID + "x", UNLIMITED));
+
+    // The first one is free, four fit, and the one that passes the bound is still written. Only
+    // numbers, because Surefire cannot report a failure with the document in it
+    assertThat(document.toString().length() / text.length()).isEqualTo(6);
+    assertThat(document.graph(CONTEXT).isIsomorphicWith(graph)).isTrue();
+  }
+
+  @Test
   @DisplayName("AC-3.5 unusual text, languages and datatypes come back as they were")
   void keepsUnusualText() {
     write(
@@ -379,6 +409,20 @@ class JsonLdWriterTest {
                 """,
                 ID));
     assertThat(document.graph(CONTEXT).isIsomorphicWith(graph)).isTrue();
+  }
+
+  @Test
+  @DisplayName("AC-3.1 the prefix '_' of a description is not used, because '_:' is a blank node")
+  void doesNotUseUnderscoreAsPrefix() {
+    Graph graph = graph(":x ex:naam 'a' ; a ex:Adres .");
+    graph.getPrefixMapping().clearNsPrefixMap();
+    graph.getPrefixMapping().setNsPrefix("_", "https://data.example.org/ns/example#");
+
+    JsonLdDocument document =
+        new JsonLdDocument(new JsonLdWriter().write(graph, ID + "x", UNLIMITED));
+
+    assertThat(document.json().get("@context").has("_")).isFalse();
+    assertThat(document.graph(CONTEXT).isIsomorphicWith(graph)).as(document.toString()).isTrue();
   }
 
   @Test

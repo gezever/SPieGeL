@@ -22,11 +22,11 @@ Choices 1 to 7 rest on a throwaway program that was run on 2026-12-28 with Jena 
 
 1. **SPieGeL writes the document itself, from the graph to the bytes**, with Jackson's streaming generator, which Spring Boot already brings. The alternative, a tree by SPieGeL and names by Titanium, takes twenty times as long, makes a bare string of a link, and would need the bounds on the nesting all the same.
 2. **The writer walks the graph twice, in the same way.** The first walk writes nothing, and counts how often each node is written and which ones only get an `id`. The second one then knows which blank nodes need an `id`. Whether something is written more than once cannot be seen from the number of references alone: a blank node with one reference is repeated together with the resource that it belongs to.
-3. **A list has no `id` in JSON-LD**, so a node with a list in it is written in full once. After that, it has only its `id`. A list counts as one only if exactly one node refers to it, by a property that is not itself part of a list. Otherwise a list that contains itself through its members would be written twice.
+3. **A list has no `id` in JSON-LD**, so a node with a list in it is written in full once. After that, it has only its `id`. A list counts as one only if exactly one node refers to it, by a property that is not itself part of a list. Otherwise a list that contains itself through its members would be written twice. A list as a class (`rdf:type`) does not count either, because `type` holds only names; its nodes are written as they are.
 4. **Text with and without a language shares one key.** Both kinds are collected before anything is written, because a JSON object with the same key twice loses one of them without a warning.
 5. **An IRI that JSON-LD would take for a prefixed name** is found in the first walk: its scheme is a prefix of the context, and no `//` follows. That happens when somebody forgot a prefix declaration while making the data. The document then has `"@context": ["https://…/v1.0.jsonld", { "skos": null }]`, or only the second part in JSON, and writes that prefix's names in full. The data stays as wrong as it is in Turtle, instead of being silently repaired in one format.
 6. **The order is fixed as far as it can be:** the resource, then other subjects by IRI, then blank nodes. Within an object, `id` and `type` come first. The order of the other keys and of values follows the graph, and can differ from one fetch to the next. The entity tag is weak, so that is allowed.
-7. **The ceiling of the domain also bounds what is repeated**, so the web adapter gets to know it.
+7. **The ceiling of the domain also bounds what is repeated**, so the web adapter gets to know it. The text in what is repeated has a bound of its own, 4 MB, because one node with a long text can make a document of hundreds of megabytes within the ceiling. That bound does not depend on the memory, so that every node gives the same document.
 
 ### The context
 
@@ -72,8 +72,8 @@ As built:
 - A name in a context has letters, digits, `_`, `-` and `.`, and starts with a letter, a digit or `_`. An IRI needs `//` after its scheme, or the scheme `urn`, `mailto` or `tel`; anything else counts as a prefixed name whose prefix has to be defined. A typing error in a prefix is thus found.
 - A name that is in the file twice is refused. JSON readers usually take the last one without a warning.
 - The start names every faulty file, and for each file the first thing that is wrong with it.
-- Hidden files in the folder are skipped, because Kubernetes puts some next to the files of a ConfigMap. Every other file has to be a version.
-- An endpoint is also refused if its path is as specific as `/context/{file}` and can match the same, such as `/{id}/context`.
+- Hidden files in the folder are skipped, because Kubernetes puts some next to the files of a ConfigMap. Every other file has to be a version, and one that cannot be read is refused by name. Skipping it would silently bring an older context into use.
+- An endpoint is also refused if its path is as specific as `/context/{file}` and can match the same, such as `/{id}/context`. So is one that ends in the name of a version, such as `/{id}/v1.0`: with a format suffix, Spring prefers it to the route of the contexts.
 - The reader does not use Jena's vocabulary classes. The configuration is read before Jena has started, and they fail then.
 
 ### 2. The writer
