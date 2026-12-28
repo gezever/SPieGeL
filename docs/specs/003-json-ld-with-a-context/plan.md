@@ -1,6 +1,6 @@
 # Implementation plan: Feature 003
 
-**Status:** Being carried out; steps 1 to 4 are done
+**Status:** Carried out, except for the code review in a fresh session
 **Date:** 2026-12-28
 **Specification:** [JSON-LD that a web developer can use](spec.md)
 
@@ -131,6 +131,51 @@ As built:
 - Tick the criteria, and run a code review in a fresh session.
 
 **Proves:** the non-functional requirements.
+
+As built:
+
+- The turns are gone. Neither other clients nor the memory need them any more, see below.
+- [JSON-LD contexts](../../json-ld-contexts.md) explains how to use the JSON, and how to write, extend and roll out a context. The [API contract](contracts/api.md) has what is new for clients.
+- The development configuration has a context for the test dataset. By hand, the redirect, the descriptions and the context were tried against Fuseki, and a page of plain JavaScript on another origin showed a resource, its address and its linked resources, in WebKit.
+
+## Measured performance
+
+Measured on 2026-12-28 in the same way as [feature 002](../002-cache-and-limits/plan.md#measured-performance): the executable jar on Java 21, with 2 processors and a heap of 1 GB, on a laptop (Apple M5 Pro), with a stub as data source. Each row is 1,040 requests, 16 per second, after a warm-up.
+
+| Request | Median | 95th percentile | Feature 002 | Required |
+|---|---|---|---|---|
+| Not stored, 100 triples, added: Turtle | 4.8 ms | 6.3 ms | 5.7 ms | 50 ms |
+| JSON-LD | 4.1 ms | 5.1 ms | 4.9 ms | |
+| JSON | 3.6 ms | 4.3 ms | | |
+| Stored, 1,000 triples: Turtle | 3.0 ms | 3.8 ms | 4.8 ms | 50 ms |
+| JSON-LD | 1.9 ms | 2.7 ms | 10.3 ms | |
+| JSON-LD without a context | 1.8 ms | 2.5 ms | | |
+| JSON | 1.9 ms | 2.4 ms | | |
+| `304`, JSON | 1.4 ms | 2.1 ms | 2.2 ms | 20 ms |
+
+Large stored descriptions, 10,000 triples each, 100 requests per row, 4 per second:
+
+| Description, as JSON-LD | Size | Median | 95th percentile | Required |
+|---|---|---|---|---|
+| 20 properties | 0.4 MB | 6.3 ms | 11.5 ms | 100 ms |
+| One property with 10,000 values | 0.4 MB | 7.0 ms | 11.8 ms | 100 ms |
+| Text of 400 characters, in nodes that are repeated up to the bound | 8.2 MB | 22.6 ms | 27.8 ms | 100 ms |
+
+As Turtle, the last takes 43.8 ms at the 95th percentile, for 4 MB.
+
+**One client that asks for much**, 100 times at once and then 8 times per second, for each of these three: others had their small descriptions within 4 ms at the 95th percentile, without the turns. One of them once took 282 ms, next to the documents of 8 MB.
+
+**Memory**, with a cache that is full of descriptions with long text:
+
+| Situation | Live heap |
+|---|---|
+| Full cache | 190 MB |
+| 200 slow clients for documents of 8 MB | 323 MB |
+| 1,900 slow clients for documents of 1.2 MB | 402 MB |
+| 40 clients that keep asking for new documents of 8 MB, and a full queue for a data source that does not answer | 709 MB |
+| The same, with 1,000 slow clients | 662 MB |
+
+SPieGeL survived all of these. It answered another client within 11 ms each time that this was tried, which was with slow clients. It refused large documents with `503` while slow clients held the room for them, as choice 20 of feature 002 intends. The numbers say nothing about a real store or a network.
 
 ## What was tried
 

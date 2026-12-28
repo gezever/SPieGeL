@@ -122,12 +122,12 @@ The context that it refers to:
 
 **Acceptance criteria:**
 
-- [ ] **AC-1.1** Given a domain with a context When a description is requested as JSON-LD Then the document is an object with `@context`, the URL of the context in use (or that URL and an exception, for the data of AC-3.6), and `@graph`, an array whose first object is the resource, also when there is only one object
-- [ ] **AC-1.2** Given the resource has blank nodes, up to the depth that the queries fetch When the document is read Then each is nested in place, without `id` unless AC-3.2 asks for one
-- [ ] **AC-1.3** Given the resource links to one that has a label and a type in the description, and to one about which the description holds nothing When the document is read Then both are objects with an `id`, the first with its label and type; a link is never a bare string
-- [ ] **AC-1.4** Given a description with other subjects that the resource does not lead to, such as incoming relations When the document is read Then each follows as an object of its own, ordered by IRI, and where it refers to the resource it has only the `id`
-- [ ] **AC-1.5** Given a description in the example's domain When it is requested Then the resource has its links to and from the document under `page` and `primaryTopic`; given it is incomplete Then the document's object also has the mark of [ADR 0033](../../adr/0033-data-version-from-the-store-and-incomplete-mark.md) as its type
-- [ ] **AC-1.6** Given an RDF list that is complete in the description When the document is read Then it is one object with `@list` and the members in order; a list that is not complete, that several nodes share or that is itself a member of a list stays as nested objects
+- [x] **AC-1.1** Given a domain with a context When a description is requested as JSON-LD Then the document is an object with `@context`, the URL of the context in use (or that URL and an exception, for the data of AC-3.6), and `@graph`, an array whose first object is the resource, also when there is only one object
+- [x] **AC-1.2** Given the resource has blank nodes, up to the depth that the queries fetch When the document is read Then each is nested in place, without `id` unless AC-3.2 asks for one
+- [x] **AC-1.3** Given the resource links to one that has a label and a type in the description, and to one about which the description holds nothing When the document is read Then both are objects with an `id`, the first with its label and type; a link is never a bare string
+- [x] **AC-1.4** Given a description with other subjects that the resource does not lead to, such as incoming relations When the document is read Then each follows as an object of its own, ordered by IRI, and where it refers to the resource it has only the `id`
+- [x] **AC-1.5** Given a description in the example's domain When it is requested Then the resource has its links to and from the document under `page` and `primaryTopic`; given it is incomplete Then the document's object also has the mark of [ADR 0033](../../adr/0033-data-version-from-the-store-and-incomplete-mark.md) as its type
+- [x] **AC-1.6** Given an RDF list that is complete in the description When the document is read Then it is one object with `@list` and the members in order; a list that is not complete, that several nodes share or that is itself a member of a list stays as nested objects
 
 ### Story 2: Rely on the shape
 
@@ -137,12 +137,12 @@ The context that it refers to:
 
 **Acceptance criteria:**
 
-- [ ] **AC-2.1** Given a term with the container `@set` When the resource has one value or several Then the value is an array
-- [ ] **AC-2.2** Given a term with the container `@language` When the data has texts with and without a language Then the value is an object with a key per language, and `@none` for text without one
-- [ ] **AC-2.3** Given a term for one kind of value and a resource with a value of another kind, such as text where a number is expected When the document is read Then that value is under the predicate's prefixed name, and the term holds only what it promises
-- [ ] **AC-2.4** Given a term with a datatype, such as `xsd:integer` When its values are read Then they are strings with exactly the text of the data, so that `01` and `1.10` stay as they are
-- [ ] **AC-2.5** Given a term without `@set`, for a property that should have one value at most When the resource has one Then it is not in an array; given it has more Then they are in an array, none is lost, and the log warns once per term
-- [ ] **AC-2.6** Given a predicate, class or datatype without a term When the document is read Then it is a prefixed name if the context has a prefix for it, and otherwise a full IRI; the values of such a predicate are always in an array
+- [x] **AC-2.1** Given a term with the container `@set` When the resource has one value or several Then the value is an array
+- [x] **AC-2.2** Given a term with the container `@language` When the data has texts with and without a language Then the value is an object with a key per language, and `@none` for text without one
+- [x] **AC-2.3** Given a term for one kind of value and a resource with a value of another kind, such as text where a number is expected When the document is read Then that value is under the predicate's prefixed name, and the term holds only what it promises
+- [x] **AC-2.4** Given a term with a datatype, such as `xsd:integer` When its values are read Then they are strings with exactly the text of the data, so that `01` and `1.10` stay as they are
+- [x] **AC-2.5** Given a term without `@set`, for a property that should have one value at most When the resource has one Then it is not in an array; given it has more Then they are in an array, none is lost, and the log warns once per term
+- [x] **AC-2.6** Given a predicate, class or datatype without a term When the document is read Then it is a prefixed name if the context has a prefix for it, and otherwise a full IRI; the values of such a predicate are always in an array
 
 ### Story 3: Get the same data as in every other format
 
@@ -152,12 +152,12 @@ The context that it refers to:
 
 **Acceptance criteria:**
 
-- [ ] **AC-3.1** Given any description in the tests, and its context When a standard JSON-LD 1.1 processor reads the document Then the graph is isomorphic to that of the Turtle response
-- [ ] **AC-3.2** Given a blank node to which two others refer, or one within a linked resource that is nested in two places When the document is read Then it has an `id`, so that it stays one node
-- [ ] **AC-3.3** Given resources or blank nodes that refer to each other in a circle When the description is requested Then the document ends, and AC-3.1 holds
-- [ ] **AC-3.4** Given a description at the ceiling in which many nodes refer to the same ones, over many levels When it is requested Then the document stays within the bounds of [FR-2](#fr-2-the-document), and AC-3.1 holds
-- [ ] **AC-3.5** Given a language tag, a datatype, characters outside ASCII or text that looks like a prefixed name When the document is read back Then the term is the same as in the data
-- [ ] **AC-3.6** Given data with an IRI that JSON-LD would take for a prefixed name, such as `<skos:Concept>` where the context has the prefix `skos` When the document is read Then `@context` switches that prefix off for this document, the names with that prefix are full IRIs, and AC-3.1 holds
+- [x] **AC-3.1** Given any description in the tests, and its context When a standard JSON-LD 1.1 processor reads the document Then the graph is isomorphic to that of the Turtle response
+- [x] **AC-3.2** Given a blank node to which two others refer, or one within a linked resource that is nested in two places When the document is read Then it has an `id`, so that it stays one node
+- [x] **AC-3.3** Given resources or blank nodes that refer to each other in a circle When the description is requested Then the document ends, and AC-3.1 holds
+- [x] **AC-3.4** Given a description at the ceiling in which many nodes refer to the same ones, over many levels When it is requested Then the document stays within the bounds of [FR-2](#fr-2-the-document), and AC-3.1 holds
+- [x] **AC-3.5** Given a language tag, a datatype, characters outside ASCII or text that looks like a prefixed name When the document is read back Then the term is the same as in the data
+- [x] **AC-3.6** Given data with an IRI that JSON-LD would take for a prefixed name, such as `<skos:Concept>` where the context has the prefix `skos` When the document is read Then `@context` switches that prefix off for this document, the names with that prefix are full IRIs, and AC-3.1 holds
 
 ### Story 4: Rely on the names
 
@@ -167,13 +167,13 @@ The context that it refers to:
 
 **Acceptance criteria:**
 
-- [ ] **AC-4.1** Given the contexts of a domain When `GET /context/v1.0.jsonld` is requested Then the response is `200` with the file as it is, `application/ld+json`, `Access-Control-Allow-Origin: *` and `Cache-Control: public, max-age=31536000, immutable`
-- [ ] **AC-4.2** Given the context in use is `v1.1` When `v1.0` is requested Then it is still served; given a version that does not exist Then the response is `404` with problem type `not-found` and `Cache-Control: no-store`
-- [ ] **AC-4.3** Given versions `v1.0` and `v1.1` of which `v1.1` changes or removes a term When SPieGeL starts Then it refuses the configuration and names the term; the same change in `v2.0` is accepted
-- [ ] **AC-4.4** Given a context that is not valid, refers to another context, or uses something outside [FR-3](#fr-3-the-context) When SPieGeL starts Then it refuses the configuration, and names the file and the reason. Nothing is ever fetched from another host
-- [ ] **AC-4.5** Given versions with a gap, such as `v1.0` and `v1.2` without `v1.1`, or a context in use that does not exist When SPieGeL starts Then it refuses the configuration, because a published version is missing
-- [ ] **AC-4.6** Given a newer version than the one in use When SPieGeL has started Then it serves that file too, and descriptions refer to the one in use
-- [ ] **AC-4.7** Given another context comes into use When a client sends its old entity tag Then the response is `200` with the new document and another `ETag`
+- [x] **AC-4.1** Given the contexts of a domain When `GET /context/v1.0.jsonld` is requested Then the response is `200` with the file as it is, `application/ld+json`, `Access-Control-Allow-Origin: *` and `Cache-Control: public, max-age=31536000, immutable`
+- [x] **AC-4.2** Given the context in use is `v1.1` When `v1.0` is requested Then it is still served; given a version that does not exist Then the response is `404` with problem type `not-found` and `Cache-Control: no-store`
+- [x] **AC-4.3** Given versions `v1.0` and `v1.1` of which `v1.1` changes or removes a term When SPieGeL starts Then it refuses the configuration and names the term; the same change in `v2.0` is accepted
+- [x] **AC-4.4** Given a context that is not valid, refers to another context, or uses something outside [FR-3](#fr-3-the-context) When SPieGeL starts Then it refuses the configuration, and names the file and the reason. Nothing is ever fetched from another host
+- [x] **AC-4.5** Given versions with a gap, such as `v1.0` and `v1.2` without `v1.1`, or a context in use that does not exist When SPieGeL starts Then it refuses the configuration, because a published version is missing
+- [x] **AC-4.6** Given a newer version than the one in use When SPieGeL has started Then it serves that file too, and descriptions refer to the one in use
+- [x] **AC-4.7** Given another context comes into use When a client sends its old entity tag Then the response is `200` with the new document and another `ETag`
 
 ### Story 5: Ask for JSON
 
@@ -183,11 +183,11 @@ The context that it refers to:
 
 **Acceptance criteria:**
 
-- [ ] **AC-5.1** Given a domain with a context When a description is requested with `Accept: application/json`, with the suffix `.json` or with `_format=json` Then the response is `200` with `Content-Type: application/json` and the document of AC-1.1 without the URL in `@context`, and with `Link: <…/context/v1.0.jsonld>; rel="http://www.w3.org/ns/json-ld#context"; type="application/ld+json"`
-- [ ] **AC-5.2** Given that response and its `Link` header When a JSON-LD processor reads them Then AC-3.1 holds
-- [ ] **AC-5.3** Given any `200` for a description of that domain When its headers are read Then the `rel="alternate"` links include `.json`; entity tags, `304`, `Vary`, `Content-Location` and `HEAD` work as for the other formats
-- [ ] **AC-5.4** Given `Accept: application/ld+json, application/json` with equal quality When a description is requested Then it is in JSON-LD; the order of preference is Turtle, JSON-LD, JSON, N-Triples, RDF/XML, RDF/JSON
-- [ ] **AC-5.5** Given a script on another host When it reads the response Then `Link` is among the headers that `Access-Control-Expose-Headers` names
+- [x] **AC-5.1** Given a domain with a context When a description is requested with `Accept: application/json`, with the suffix `.json` or with `_format=json` Then the response is `200` with `Content-Type: application/json` and the document of AC-1.1 without the URL in `@context`, and with `Link: <…/context/v1.0.jsonld>; rel="http://www.w3.org/ns/json-ld#context"; type="application/ld+json"`
+- [x] **AC-5.2** Given that response and its `Link` header When a JSON-LD processor reads them Then AC-3.1 holds
+- [x] **AC-5.3** Given any `200` for a description of that domain When its headers are read Then the `rel="alternate"` links include `.json`; entity tags, `304`, `Vary`, `Content-Location` and `HEAD` work as for the other formats
+- [x] **AC-5.4** Given `Accept: application/ld+json, application/json` with equal quality When a description is requested Then it is in JSON-LD; the order of preference is Turtle, JSON-LD, JSON, N-Triples, RDF/XML, RDF/JSON
+- [x] **AC-5.5** Given a script on another host When it reads the response Then `Link` is among the headers that `Access-Control-Expose-Headers` names
 
 ### Story 6: Start without a context
 
@@ -197,9 +197,9 @@ The context that it refers to:
 
 **Acceptance criteria:**
 
-- [ ] **AC-6.1** Given a domain without a context When a description is requested as JSON-LD Then it has the same structure, with an `@context` in the document itself that holds only `id`, `type` and the prefixes of the description; all other names are prefixed names or full IRIs, with their values in arrays
-- [ ] **AC-6.2** Given that domain When a description is requested as `application/json` only, or with `.json` or `_format=json` Then the response is `406`, as in feature 001, and no link names JSON
-- [ ] **AC-6.3** Given a configuration of feature 002, unchanged When SPieGeL starts Then it starts, and AC-6.1 holds
+- [x] **AC-6.1** Given a domain without a context When a description is requested as JSON-LD Then it has the same structure, with an `@context` in the document itself that holds only `id`, `type` and the prefixes of the description; all other names are prefixed names or full IRIs, with their values in arrays
+- [x] **AC-6.2** Given that domain When a description is requested as `application/json` only, or with `.json` or `_format=json` Then the response is `406`, as in feature 001, and no link names JSON
+- [x] **AC-6.3** Given a configuration of feature 002, unchanged When SPieGeL starts Then it starts, and AC-6.1 holds
 
 ## Functional Requirements
 

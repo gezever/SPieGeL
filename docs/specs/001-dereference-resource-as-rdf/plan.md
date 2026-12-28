@@ -86,11 +86,11 @@ Measured on 2026-12-17 with the executable jar on a laptop (Apple M5 Pro). The d
 
 Of the first 200 requests after the start, with 10 clients, the 95th percentile was 16.8 ms and the slowest 133 ms. Both requirements are met. The numbers say nothing about a real store or a network.
 
-JSON-LD first took 133 ms at the 95th percentile with 50 clients, because `jakarta.json` looked for its implementation again for every value, in all jars of the executable jar. `DocumentController` now prevents that. Tests do not show this, because they do not run from the executable jar.
+JSON-LD first took 133 ms at the 95th percentile with 50 clients, because `jakarta.json` looked for its implementation again for every value, in all jars of the executable jar. `DocumentController` prevented that, until [feature 003](../003-json-ld-with-a-context/plan.md) no longer needed that library. Tests do not show this, because they do not run from the executable jar.
 
 ## Known limits
 
-- **JSON-LD is slow for a property with thousands of values**, because the library that Jena uses compares every value with all earlier ones. One property with 2,000 values adds 53 ms, with 4,000 values 196 ms and with 8,000 values 748 ms, where Turtle takes 6 to 13 ms. No time-out covers writing, so a few requests for a very large resource can keep the processor busy. The ceiling on the size of a description in feature 002 (NFR-OPS-09) has to take this into account.
+- **JSON-LD is slow for a property with thousands of values**, because the library that Jena uses compares every value with all earlier ones. One property with 2,000 values adds 53 ms, with 4,000 values 196 ms and with 8,000 values 748 ms, where Turtle takes 6 to 13 ms. No time-out covers writing, so a few requests for a very large resource can keep the processor busy. The ceiling on the size of a description in feature 002 (NFR-OPS-09) has to take this into account. *Solved in [feature 003](../003-json-ld-with-a-context/plan.md#measured-performance).*
 
 ## Code review
 

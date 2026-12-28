@@ -119,9 +119,7 @@ final class DocumentController implements EndpointController {
 
     for (MediaType mediaType : acceptable) {
       RdfFormat format = RdfFormat.of(mediaType);
-      Graph graph = description.graph();
-      byte[] body =
-          largeResponses.write(format, graph.size(), () -> write(graph, resource, format));
+      byte[] body = write(description.graph(), resource, format);
       if (body != null) {
         ETag tag = EntityTag.of(described.version(), resource, profile, format);
         // Spring compares the tag with those of the client, but does not know "*".
