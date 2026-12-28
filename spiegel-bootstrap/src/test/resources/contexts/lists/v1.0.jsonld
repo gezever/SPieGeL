@@ -1,0 +1,24 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "id": "@id",
+    "type": { "@id": "@type", "@container": "@set" },
+    "ex": "https://example.org/ns/",
+    "hydra": "http://www.w3.org/ns/hydra/core#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "Dossier": "ex:Dossier",
+    "Collection": "hydra:Collection",
+    "PartialCollectionView": "hydra:PartialCollectionView",
+    "label": { "@id": "rdfs:label", "@container": ["@language", "@set"] },
+    "collection": { "@id": "hydra:collection", "@type": "@id", "@container": "@set" },
+    "memberAssertion": { "@id": "hydra:memberAssertion", "@type": "@id" },
+    "subject": { "@id": "hydra:subject", "@type": "@id" },
+    "property": { "@id": "hydra:property", "@type": "@id" },
+    "member": { "@id": "hydra:member", "@type": "@id", "@container": "@set" },
+    "view": { "@id": "hydra:view", "@type": "@id" },
+    "first": { "@id": "hydra:first", "@type": "@id" },
+    "previous": { "@id": "hydra:previous", "@type": "@id" },
+    "next": { "@id": "hydra:next", "@type": "@id" }
+  }
+}

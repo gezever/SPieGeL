@@ -19,7 +19,7 @@ import org.springframework.web.context.request.NativeWebRequest;
  */
 final class FormatNegotiation implements ContentNegotiationStrategy {
 
-  private static final String PARAMETER = "_format";
+  static final String PARAMETER = "_format";
 
   /** A type before a range of types. Parameters such as {@code profile} do not count. */
   private static final Comparator<MediaType> LEAST_SPECIFIC_FIRST =

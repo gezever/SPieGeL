@@ -85,6 +85,16 @@ final class StubSparqlEndpoint {
     handle("/numbers/ttl", exchange -> sendNumbers(exchange, "text/turtle"));
     handle("/numbers/rdf", exchange -> sendNumbers(exchange, "application/rdf+xml"));
     handle("/busy", this::answerSlowly);
+    handle(
+        "/held",
+        exchange -> {
+          try {
+            gate.await();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          runQuery(exchange);
+        });
     handle("/versioned", this::answerVersion);
     handle("/silent", exchange -> pause());
     handle(
@@ -106,6 +116,11 @@ final class StubSparqlEndpoint {
 
   String url() {
     return base() + "/sparql";
+  }
+
+  /** The data of {@code /sparql}, to add to before the first query. */
+  Model data() {
+    return data;
   }
 
   /** The queries that were run, in order. */
@@ -191,8 +206,8 @@ final class StubSparqlEndpoint {
   }
 
   /**
-   * Makes {@code /busy} and {@code /versioned} keep every query for a description until {@link
-   * #release()}.
+   * Makes {@code /busy}, {@code /held} and {@code /versioned} keep every query for a description
+   * until {@link #release()}.
    */
   void hold() {
     gate = new CountDownLatch(1);

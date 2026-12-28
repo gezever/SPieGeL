@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 import org.apache.jena.datatypes.TypeMapper;
 import org.apache.jena.graph.Graph;
@@ -100,7 +101,7 @@ class JsonLdWriterRandomTest {
 
   private static String assertKept(JsonLdWriter writer, Graph graph, int maxRepeated, String name) {
     JsonLdDocument document =
-        new JsonLdDocument(writer.write(graph, RESOURCE.getURI(), maxRepeated));
+        new JsonLdDocument(writer.write(graph, List.of(RESOURCE.getURI()), maxRepeated));
     assertThat(document.graph(CONTEXT).isIsomorphicWith(graph)).as(name).isTrue();
     return document.toString();
   }

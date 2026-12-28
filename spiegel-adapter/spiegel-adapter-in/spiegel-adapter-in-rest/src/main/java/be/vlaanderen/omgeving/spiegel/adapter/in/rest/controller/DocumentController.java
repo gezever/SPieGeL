@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Document;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdWriter;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.ListParameters;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.ResourceMapper;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
@@ -11,6 +12,7 @@ import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.KnownDescription;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import be.vlaanderen.omgeving.spiegel.model.Description;
+import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
@@ -32,8 +34,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.context.request.ServletWebRequest;
 
 /**
- * Answers the requests for one route of a document endpoint with the description of a resource.
- * {@link EndpointRegistrar} creates and registers it.
+ * Answers the requests for one route of a document endpoint with the description of a resource, or
+ * with a page of one of its lists. {@link EndpointRegistrar} creates and registers it.
  *
  * <p>It writes the description itself, before there is a response. A message converter would be
  * called after the format is chosen, and not every format can express every description (ADR 0030).
@@ -104,15 +106,18 @@ final class DocumentController implements EndpointController {
             endpoint.key(),
             endpoint.largeProperties());
     Profile profile = new Profile(endpoint.defaultProfile());
+    ListPage page = ListParameters.read(request, resource, endpoint.largeProperties());
+    Answer answer = new Answer(request, resource, profile, page, suffix, parameter);
     IfNoneMatch known = IfNoneMatch.of(request);
     ResponseEntity<byte[]> notModified =
-        notModified(
-            request, known, resource, profile, RdfFormat.of(acceptable.getFirst()), negotiated);
+        notModified(answer, known, RdfFormat.of(acceptable.getFirst()));
     if (notModified != null) {
       return notModified;
     }
     DescribedResource described =
-        getResource.getResourceDescription(UserContext.ANONYMOUS, resource, profile);
+        page == null
+            ? getResource.getResourceDescription(UserContext.ANONYMOUS, resource, profile)
+            : getResource.getPage(UserContext.ANONYMOUS, resource, page);
 
     Description description = described.description();
     RequestFilter.logCache(request.getRequest(), described.fromCache());
@@ -120,13 +125,13 @@ final class DocumentController implements EndpointController {
 
     for (MediaType mediaType : acceptable) {
       RdfFormat format = RdfFormat.of(mediaType);
-      byte[] body = write(description.graph(), resource, format);
+      byte[] body = write(description.graph(), answer, format);
       if (body != null) {
-        ETag tag = EntityTag.of(described.version(), resource, profile, format);
+        ETag tag = answer.tag(described.version(), format);
         // Spring compares the tag with those of the client, but does not know "*".
         HttpStatus status = known.isAny() ? HttpStatus.NOT_MODIFIED : HttpStatus.OK;
-        ResponseEntity.BodyBuilder response = response(status, resource, format, tag, negotiated);
-        addLinks(response, resource, description, format);
+        ResponseEntity.BodyBuilder response = response(status, answer, format, tag);
+        addLinks(response, answer, description, format);
         if (known.isAny()) {
           return response.build();
         }
@@ -151,22 +156,21 @@ final class DocumentController implements EndpointController {
    *
    * @return the response, or {@code null} if the description is needed first
    */
-  private ResponseEntity<byte[]> notModified(
-      ServletWebRequest request,
-      IfNoneMatch known,
-      SpResource resource,
-      Profile profile,
-      RdfFormat format,
-      boolean negotiated) {
+  private ResponseEntity<byte[]> notModified(Answer answer, IfNoneMatch known, RdfFormat format) {
     if (known.isEmpty()) {
       return null;
     }
     KnownDescription current =
-        getResource.findKnownDescription(UserContext.ANONYMOUS, resource, profile).orElse(null);
+        (answer.page() == null
+                ? getResource.findKnownDescription(
+                    UserContext.ANONYMOUS, answer.resource(), answer.profile())
+                : getResource.findKnownPage(
+                    UserContext.ANONYMOUS, answer.resource(), answer.page()))
+            .orElse(null);
     if (current == null) {
       return null;
     }
-    ETag tag = EntityTag.of(current.version(), resource, profile, format);
+    ETag tag = answer.tag(current.version(), format);
     if (!known.contains(tag)) {
       return null;
     }
@@ -174,14 +178,13 @@ final class DocumentController implements EndpointController {
         .stored()
         .ifPresent(
             description -> {
-              RequestFilter.logCache(request.getRequest(), true);
-              logIncomplete(request, description);
+              RequestFilter.logCache(answer.request().getRequest(), true);
+              logIncomplete(answer.request(), description);
             });
-    ResponseEntity.BodyBuilder response =
-        response(HttpStatus.NOT_MODIFIED, resource, format, tag, negotiated);
+    ResponseEntity.BodyBuilder response = response(HttpStatus.NOT_MODIFIED, answer, format, tag);
     // Without the description it is not known whether it is complete. A cache replaces the headers
     // of its copy by those of a 304, so all links are left out then, and it keeps the ones it has.
-    current.stored().ifPresent(description -> addLinks(response, resource, description, format));
+    current.stored().ifPresent(description -> addLinks(response, answer, description, format));
     return response.build();
   }
 
@@ -193,14 +196,14 @@ final class DocumentController implements EndpointController {
   }
 
   /** The description in a format, or {@code null} if that format cannot express it. */
-  private byte[] write(Graph description, SpResource resource, RdfFormat format) {
+  private byte[] write(Graph description, Answer answer, RdfFormat format) {
     try {
       int maxRepeated = route.tenant().maxTriples();
       if (format == RdfFormat.JSON_LD) {
-        return jsonLd.write(description, resource.uri(), maxRepeated);
+        return jsonLd.write(description, answer.subjects(), maxRepeated);
       }
       if (format == RdfFormat.JSON) {
-        return jsonLd.writeJson(description, resource.uri(), maxRepeated);
+        return jsonLd.writeJson(description, answer.subjects(), maxRepeated);
       }
       ByteArrayOutputStream body = new ByteArrayOutputStream();
       RDFWriter.source(description).format(format.writer()).output(body);
@@ -214,8 +217,8 @@ final class DocumentController implements EndpointController {
   }
 
   private ResponseEntity.BodyBuilder response(
-      HttpStatus status, SpResource resource, RdfFormat format, ETag tag, boolean negotiated) {
-    String documentUri = resource.documentUri();
+      HttpStatus status, Answer answer, RdfFormat format, ETag tag) {
+    String documentUri = answer.resource().documentUri();
     String fileName = documentUri.substring(documentUri.lastIndexOf('/') + 1) + format.suffix();
     ResponseEntity.BodyBuilder response =
         ResponseEntity.status(status)
@@ -227,24 +230,25 @@ final class DocumentController implements EndpointController {
             .header(
                 HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.inline().filename(fileName).build().toString());
-    if (negotiated) {
-      response
-          .varyBy(HttpHeaders.ACCEPT)
-          .header(HttpHeaders.CONTENT_LOCATION, documentUri + format.suffix());
+    if (answer.isNegotiated()) {
+      response.varyBy(HttpHeaders.ACCEPT).header(HttpHeaders.CONTENT_LOCATION, answer.url(format));
     }
     return response;
   }
 
   private void addLinks(
       ResponseEntity.BodyBuilder response,
-      SpResource resource,
+      Answer answer,
       Description description,
       RdfFormat format) {
     for (RdfFormat alternate : formats) {
       response.header(
           HttpHeaders.LINK,
-          "<%s%s>; rel=\"alternate\"; type=\"%s\""
-              .formatted(resource.documentUri(), alternate.suffix(), alternate.mediaType()));
+          "<%s>; rel=\"alternate\"; type=\"%s\""
+              .formatted(answer.url(alternate), alternate.mediaType()));
+    }
+    if (answer.page() != null) {
+      addPageLinks(response, answer, description);
     }
     if (format == RdfFormat.JSON) {
       response.header(
@@ -254,6 +258,73 @@ final class DocumentController implements EndpointController {
     }
     if (!description.complete()) {
       response.header(HttpHeaders.LINK, "<%s>; rel=\"type\"".formatted(Description.INCOMPLETE));
+    }
+  }
+
+  /** The same links as in the page itself, but in the format in which this one was asked for. */
+  private static void addPageLinks(
+      ResponseEntity.BodyBuilder response, Answer answer, Description description) {
+    ListPage page = answer.page();
+    addPageLink(response, answer, 1, "first");
+    if (page.number() > 1) {
+      addPageLink(response, answer, page.number() - 1, "prev");
+    }
+    if (description.continued().contains(page.list().property())) {
+      addPageLink(response, answer, page.number() + 1, "next");
+    }
+  }
+
+  private static void addPageLink(
+      ResponseEntity.BodyBuilder response, Answer answer, int number, String relation) {
+    response.header(
+        HttpHeaders.LINK, "<%s>; rel=\"%s\"".formatted(answer.pageUrl(number), relation));
+  }
+
+  /**
+   * What a request asks for.
+   *
+   * @param page the page of a list, or {@code null} for the description itself
+   * @param suffix the format in the path, or {@code null}
+   * @param parameter the value of {@code _format}, or {@code null}
+   */
+  private record Answer(
+      ServletWebRequest request,
+      SpResource resource,
+      Profile profile,
+      ListPage page,
+      RdfFormat suffix,
+      String parameter) {
+
+    /** Whether {@code Accept} decides on the format. */
+    boolean isNegotiated() {
+      return suffix == null && parameter == null;
+    }
+
+    ETag tag(String version, RdfFormat format) {
+      return EntityTag.of(version, resource, page == null ? profile.name() : page.uri(), format);
+    }
+
+    /** The URIs of what comes first in JSON-LD. */
+    List<String> subjects() {
+      return page == null ? List.of(resource.uri()) : List.of(page.list().uri(), resource.uri());
+    }
+
+    /** The URL of this description or page in one format. */
+    String url(RdfFormat format) {
+      return page == null
+          ? resource.documentUri() + format.suffix()
+          : ListParameters.withSuffix(resource, page, format.suffix());
+    }
+
+    /** The URL of another page of the same list, with the format as it is in this request. */
+    String pageUrl(int number) {
+      ListPage other = new ListPage(page.list(), number);
+      if (suffix != null) {
+        return ListParameters.withSuffix(resource, other, suffix.suffix());
+      }
+      return parameter == null
+          ? other.uri()
+          : other.uri() + "&" + FormatNegotiation.PARAMETER + "=" + parameter;
     }
   }
 }

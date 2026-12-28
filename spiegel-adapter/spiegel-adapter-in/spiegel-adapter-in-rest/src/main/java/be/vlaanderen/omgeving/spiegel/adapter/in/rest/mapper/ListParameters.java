@@ -33,6 +33,12 @@ public final class ListParameters {
     return new ResourceList(property.iri(), uri, uri + "&" + PAGE + "=");
   }
 
+  /** The URL of a page in one format, with the suffix of that format in the path. */
+  public static String withSuffix(SpResource resource, ListPage page, String suffix) {
+    String documentUri = resource.documentUri();
+    return documentUri + suffix + page.uri().substring(documentUri.length());
+  }
+
   /**
    * Reads which page is asked for. The value of {@code _property} is only compared with the names
    * in the configuration, and goes nowhere else.

@@ -1,0 +1,66 @@
+# Large properties. The path prefix stands for the domain in a request.
+spiegel:
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+    held: { kind: sparql, url: "${stub.base}/held" }
+    failing: { kind: sparql, url: "${stub.base}/failing" }
+    silent: { kind: sparql, url: "${stub.base}/silent", timeout: 200ms }
+    full: { kind: sparql, url: "${stub.base}/held", pool: { size: 1, queue: 0 } }
+    versioned: { kind: sparql, url: "${stub.base}/versioned" }
+  defaults:
+    rate-limits: { document: { burst: 10000 } } # the tests are one client
+    prefixes: { ex: "https://example.org/ns/", skos: "http://www.w3.org/2004/02/skos/core#" }
+    large-properties:
+      - { property: "ex:lid" }
+      - { property: "ex:deel", page-size: 2 }
+      - { property: "skos:member", page-size: 3 }
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      json-ld: { contexts: "classpath:contexts/lists/" }
+      endpoints:
+        thing: { kind: redirect, path: "/id/{concept}/{id}", location: "/doc/{concept}/{id}" }
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "{base}/id/{concept}/{id}" }
+        own: # queries of its own, which fetch some large properties and not others
+          kind: document
+          path: /own/{id}
+          resource: "{base}/id/collectie/{id}"
+          profiles:
+            only:
+              queries:
+                - "CONSTRUCT { ?resource ?p ?o } WHERE { ?resource ?p ?o FILTER (?p != <https://example.org/ns/lid>) }"
+        none:
+          kind: document
+          path: /none/{id}
+          resource: "{base}/id/collectie/{id}"
+          large-properties: []
+        held: { kind: document, path: "/held/{id}", resource: "{base}/id/collectie/{id}", data-source: held }
+        failing: { kind: document, path: "/failing/{id}", resource: "{base}/id/collectie/{id}", data-source: failing }
+        silent: { kind: document, path: "/silent/{id}", resource: "{base}/id/collectie/{id}", data-source: silent }
+        full: { kind: document, path: "/full/{id}", resource: "{base}/id/collectie/{id}", data-source: full }
+    plain: # without a context
+      base: https://data.example.org
+      match: { path-prefix: /plain }
+      default-data-source: store
+    versioned:
+      base: https://data.example.org
+      match: { path-prefix: /versioned }
+      default-data-source: versioned
+      data-version: { interval: 1s, query: "SELECT ?v WHERE { ?s ?p ?v }" }
+      endpoints:
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "{base}/id/{concept}/{id}", data-source: store }
+    limited:
+      base: https://data.example.org
+      match: { path-prefix: /limited }
+      default-data-source: store
+      rate-limits: { document: { per-minute: 1, burst: 3 } }
+    low: # a ceiling that the labels of one page reach
+      base: https://data.example.org
+      match: { path-prefix: /low }
+      default-data-source: store
+      max-triples: 12
+      large-properties:
+        - { property: "ex:lid", page-size: 5 }
+        - { property: "ex:deel", page-size: 2 }

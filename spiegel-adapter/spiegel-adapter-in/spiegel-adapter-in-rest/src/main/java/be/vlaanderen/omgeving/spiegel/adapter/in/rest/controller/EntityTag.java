@@ -1,6 +1,5 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
-import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -9,7 +8,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import org.springframework.http.ETag;
 
-/** Makes the entity tag of a description in a format (ADR 0020). */
+/** Makes the entity tag of a description, or of a page of a list, in a format (ADR 0020). */
 final class EntityTag {
 
   /** Enough to tell all descriptions apart: 96 bits, which make 16 characters. */
@@ -20,14 +19,16 @@ final class EntityTag {
   /**
    * Returns a weak tag, because two nodes can write the same graph in another order. It is a hash,
    * so that it does not show the version.
+   *
+   * @param part what of the resource it is: the name of a profile, or the URI of a page
    */
-  static ETag of(String version, SpResource resource, Profile profile, RdfFormat format) {
+  static ETag of(String version, SpResource resource, String part, RdfFormat format) {
     // The version is the only part that can hold a line break, so it comes last.
     String parts =
         String.join(
             "\n",
             format.mediaType().toString(),
-            profile.name(),
+            part,
             resource.uri(),
             resource.documentUri(),
             version);

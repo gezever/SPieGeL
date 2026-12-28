@@ -104,6 +104,12 @@ From here on, lists work for every declared property, while descriptions are sti
 
 **Proves:** AC-1.1 to AC-1.10, AC-3.1 to AC-3.6, AC-4.1 to AC-4.8, AC-5.7, AC-5.8.
 
+As built:
+
+- In JSON-LD, the links of the first objects are now in the order of their IRIs. This also holds for a description, so that its members come in the order of the list. Before, they had the order in which the data source gave them.
+- The links to other pages in the `Link` header keep the format of the request. Those in the graph never have a format, because every format has the same graph.
+- AC-1.7 has a test of the query against data that gives each value twice, and no end-to-end test, because the stub has no named graphs.
+
 ### 4. The description
 
 The query for the first values, the default query without the members, and the links to the lists.

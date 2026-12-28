@@ -50,6 +50,28 @@ class ListQueriesTest {
   }
 
   @Test
+  @DisplayName("AC-1.7 a value that the data source has twice is one member, on one page")
+  void listsDuplicatesOnce() {
+    for (int i = 0; i < 15; i++) {
+      resource.addProperty(member, data.createResource("https://example.org/m/%02d".formatted(i)));
+    }
+    String link = "<" + MEMBER.iri() + "> ?member .";
+    // As a store does that keeps the triple in two graphs and does not merge them
+    String twice = "{ ?resource " + link + " } UNION { ?resource " + link + " }";
+    List<String> found = new ArrayList<>();
+
+    for (int number = 1; number <= 2; number++) {
+      String query = ListQueries.page(MEMBER, number);
+      String pattern = "WHERE { ?resource " + link;
+      assertThat(query).contains(pattern);
+      Graph answer = run(query.replace(pattern, "WHERE { " + twice));
+      found.addAll(uris(select(answer, MEMBER, number)));
+    }
+
+    assertThat(found).hasSize(15).doesNotHaveDuplicates();
+  }
+
+  @Test
   @DisplayName("AC-2.4 texts and blank nodes are no members")
   void listsOnlyIris() {
     resource
