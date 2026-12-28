@@ -65,6 +65,8 @@
     <!-- Libraries -->
     <archunit.version>1.5.1</archunit.version>
     <jsoup.version>1.22.2</jsoup.version>
+    <playwright.version>1.66.1</playwright.version>
+    <axe-core-playwright.version>4.14.1</axe-core-playwright.version>
 
     <commons-io.version>2.22.0</commons-io.version>
     <jena.version>6.2.0</jena.version>

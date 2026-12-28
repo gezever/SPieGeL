@@ -152,6 +152,12 @@ The profile `browser`: axe on a description, a list and an error page; keyboard,
 
 **Proves:** AC-7.1, AC-7.2, AC-7.4, AC-7.5; and AC-6.3 and AC-7.6 again, in a browser.
 
+As built:
+
+- **The tests are in `spiegel-bootstrap/src/browser-test`**, which only the profile compiles. They open ten pages in both browsers: descriptions with all kinds of values, with text that tries to break out and with very long words, an incomplete one, pages of a list, and errors.
+- **Firefox tries to fetch the next page of a list before anybody asks for it**, because of the header `Link: …; rel="next"` of feature 004. The policy stops that, so that a page of a list does not cost two; a message in the console is all that is left. A `rel="next"` on a link in the page has no such effect. A small server with one of each showed which it was.
+- The policy was also tested the other way round: a script, an `onclick` and an image of another host that get into a page are all stopped.
+
 ### 7. Closing
 
 - **Measure**, as in [feature 004](../004-paged-lists/plan.md#measured-performance): a stored and a not stored description of 1,000 triples as HTML, a list page of 100 members, a `304` and an error page; and the time, size and memory of pages at the ceiling, also with long texts.
