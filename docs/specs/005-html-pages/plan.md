@@ -96,6 +96,14 @@ From a description, a language and names to records: order, links, nesting, othe
 
 **Proves:** the rules behind AC-1.2 to AC-1.7 and AC-2.5.
 
+As built:
+
+- **Blank nodes are ordered by what the description says about them**, and about what is around them, because their labels differ from fetch to fetch. The test with random graphs renames and shuffles them.
+- **Values have four groups:** numbers by size, texts by language and then by name, links by name, and blank nodes. Within a property, the first language of the domain comes first, as in the example of the specification.
+- **An RDF list is shown as a list**, with the rule for lists of feature 003. A chain of `rdf:first` and `rdf:rest` means nothing to a visitor, and a long one would be cut into sections.
+- An IRI that cannot be a link is shown in full next to its label, because it would otherwise not be on the page at all.
+- The random graphs found one error: a linked resource with a list as its label was left out as if it had only a name.
+
 ### 3. The page of a resource
 
 `Format` with HTML first, the template, the texts in two languages, the stylesheet, the security policy, the JSON-LD block, the entity tag and the headers. Existing tests that got Turtle without asking for it now ask for it; no other expectation in them may change.

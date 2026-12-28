@@ -20,7 +20,7 @@ final class Names {
   private final List<Graph> termSources;
   private final List<Map<String, String>> prefixes;
   private final Languages languages;
-  private final Map<Node, Text> resources = new HashMap<>();
+  private final Map<Node, Optional<Text>> resources = new HashMap<>();
   private final Map<Node, Optional<Text>> terms = new HashMap<>();
 
   /**
@@ -36,26 +36,29 @@ final class Names {
   }
 
   /** The label of a resource in the description, or else its IRI. */
-  Text ofResource(Node resource) {
+  Name ofResource(Node resource) {
+    return Name.of(resource, labelOf(resource).orElseGet(() -> Text.plain(resource.getURI())));
+  }
+
+  /** The label of a resource or a blank node in the description. */
+  Optional<Text> labelOf(Node resource) {
     return resources.computeIfAbsent(
-        resource,
-        any ->
-            Labels.find(description, resource, languages)
-                .orElseGet(() -> Text.plain(resource.getURI())));
+        resource, any -> Labels.find(description, resource, languages));
   }
 
   /** The label of a class, also from the other sources, or else its IRI. */
-  Text ofClass(Node type) {
-    return ofTerm(type).orElseGet(() -> Text.plain(type.getURI()));
+  Name ofClass(Node type) {
+    return Name.of(type, findInAll(type).orElseGet(() -> Text.plain(type.getURI())));
   }
 
   /** The label of a property, or else its prefixed name, or else its IRI. */
-  Text ofProperty(Node property) {
-    return ofTerm(property).orElseGet(() -> Text.plain(shorten(property.getURI())));
+  Name ofProperty(Node property) {
+    return Name.of(
+        property, findInAll(property).orElseGet(() -> Text.plain(shorten(property.getURI()))));
   }
 
   /** The label from the first source that has one. */
-  private Optional<Text> ofTerm(Node term) {
+  private Optional<Text> findInAll(Node term) {
     return terms.computeIfAbsent(
         term,
         any ->

@@ -5,12 +5,18 @@ import java.util.List;
 import java.util.Optional;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.sys.JenaSystem;
 import org.apache.jena.vocabulary.DCTerms;
 import org.apache.jena.vocabulary.RDFS;
 import org.apache.jena.vocabulary.SKOS;
 
 /** Finds what a resource is called in a graph. */
 final class Labels {
+
+  static {
+    // Jena cannot start with one of its vocabularies, which would be the case here
+    JenaSystem.init();
+  }
 
   /** The properties that give a name, the best first. */
   static final List<Node> KINDS =

@@ -53,7 +53,7 @@ class NamesTest {
 
     Names names = new Names(description, LabelFiles.NONE, pages(Map.of()));
 
-    assertThat(names.ofResource(uri("x"))).isEqualTo(new Text(text, language));
+    assertThat(names.ofResource(uri("x")).text()).isEqualTo(new Text(text, language));
   }
 
   @Test
@@ -69,12 +69,12 @@ class NamesTest {
             pages(Map.of("ex", "https://example.org/ns/"), own, shared));
 
     assertThat(List.of("a", "b", "c", "d", "e"))
-        .extracting(name -> names.ofProperty(uri(name)).text())
+        .extracting(name -> names.ofProperty(uri(name)).text().text())
         .containsExactly("described a", "found b", "own c", "shared d", "ex:e");
     // A class too, but a link always has a label or the full IRI
-    assertThat(names.ofClass(uri("d")).text()).isEqualTo("shared d");
-    assertThat(names.ofClass(uri("e")).text()).isEqualTo("https://example.org/ns/e");
-    assertThat(names.ofResource(uri("d")).text()).isEqualTo("https://example.org/ns/d");
+    assertThat(names.ofClass(uri("d")).text().text()).isEqualTo("shared d");
+    assertThat(names.ofClass(uri("e")).text().text()).isEqualTo("https://example.org/ns/e");
+    assertThat(names.ofResource(uri("d")).text().text()).isEqualTo("https://example.org/ns/d");
   }
 
   @ParameterizedTest
@@ -104,6 +104,28 @@ class NamesTest {
 
     assertThat(new Names(description, LabelFiles.NONE, pages(prefixes)).shorten(iri))
         .isEqualTo(name);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      quoteCharacter = '`',
+      value = {
+        "https://example.org/a?b=c#d, true",
+        "HTTP://example.org/é, true",
+        "urn:example:a, false",
+        "javascript:alert(1), false",
+        "mailto:a@example.org, false",
+        "https:a, false",
+        "https://example.org/\"onclick=\"x, false",
+        "https://example.org/a b, false"
+      })
+  @DisplayName("AC-2.5 only an http(s) IRI becomes a link, and what is no link shows its IRI")
+  void linksOnlyToWeb(String iri, boolean linked) {
+    Name named = Name.of(NodeFactory.createURI(iri), Text.plain("label"));
+
+    assertThat(named.href()).isEqualTo(linked ? iri : null);
+    assertThat(named.showsIri()).isEqualTo(!linked);
+    assertThat(Name.of(NodeFactory.createURI(iri), Text.plain(iri)).showsIri()).isFalse();
   }
 
   static PageConfiguration pages(Map<String, String> prefixes, Graph... labels) {
