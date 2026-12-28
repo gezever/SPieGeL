@@ -150,6 +150,7 @@ public record SpiegelProperties(
    * @param defaultDataSource the data source of endpoints that name none
    * @param profiles the profile {@code default}, to replace the queries that SPieGeL ships
    * @param endpoints the endpoints by name; without any, the tenant gets the default endpoints
+   * @param jsonLd the contexts for JSON-LD; optional
    */
   public record Tenant(
       @NotNull(message = REQUIRED) URI base,
@@ -157,6 +158,7 @@ public record SpiegelProperties(
       String defaultDataSource,
       Map<String, @Valid Profile> profiles,
       Map<String, @Valid Endpoint> endpoints,
+      @Valid JsonLd jsonLd,
       @Positive(message = POSITIVE) Integer maxTriples,
       Duration maxAge,
       Duration cacheLifetime,
@@ -169,6 +171,15 @@ public record SpiegelProperties(
       endpoints = copy(endpoints);
     }
   }
+
+  /**
+   * The contexts that give JSON-LD its short names (ADR 0017).
+   *
+   * @param contexts the folder with a file for every published version, such as {@code
+   *     v1.0.jsonld}; it starts with {@code file:} or {@code classpath:}
+   * @param version the version to which descriptions refer; the highest if there is none
+   */
+  public record JsonLd(@NotBlank(message = REQUIRED) String contexts, String version) {}
 
   /**
    * @param host the host name in the request

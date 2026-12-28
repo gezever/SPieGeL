@@ -238,7 +238,7 @@ These bounds are for unusual data and queries. SPieGeL's default queries never r
 A context is a JSON-LD 1.1 file with one object under `@context`. It may hold:
 
 - `@version`, which is `1.1`;
-- `id` and `type` as names for `@id` and `@type`, both required;
+- `id` and `type` as names for `@id` and `@type`, both required and written as in the example, so that `type` is always an array;
 - prefixes: a name with an IRI that ends in `/`, `#` or another character that separates;
 - terms for classes and datatypes: a name with any other IRI or prefixed name;
 - terms for predicates: a name with an object, each for one kind of value:

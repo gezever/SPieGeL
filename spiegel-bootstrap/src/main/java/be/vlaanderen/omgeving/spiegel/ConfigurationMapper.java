@@ -7,6 +7,7 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Account;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataSource;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Endpoint;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.EndpointKind;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.JsonLd;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Match;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Profile;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
@@ -17,10 +18,12 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterC
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.Credentials;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -31,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -221,6 +225,7 @@ final class ConfigurationMapper {
         base(where, tenant.base()),
         match(where, tenant.match()),
         settings.maxAge(tenant),
+        contexts(where, tenant.jsonLd()),
         List.copyOf(endpoints.values()));
   }
 
@@ -271,6 +276,30 @@ final class ConfigurationMapper {
     }
   }
 
+  /** The contexts of a tenant, or {@code null} if it has none or they cannot be used. */
+  private JsonLdContexts contexts(String where, JsonLd jsonLd) {
+    if (jsonLd == null || jsonLd.contexts() == null || jsonLd.contexts().isBlank()) {
+      return null;
+    }
+    String location = jsonLd.contexts();
+    if (!ContextFiles.isLocation(location)) {
+      violations.add(
+          where
+              + ": the location '"
+              + location
+              + "' of the contexts does not start with file: or classpath:");
+      return null;
+    }
+    Consumer<String> inContexts =
+        violation -> violations.add(where + ": the contexts in '" + location + "': " + violation);
+    try {
+      return JsonLdContexts.read(ContextFiles.read(location), jsonLd.version(), inContexts);
+    } catch (IOException e) {
+      inContexts.accept(e.getMessage());
+      return null;
+    }
+  }
+
   private void checkEndpointsDoNotConflict(
       String where, Map<String, EndpointConfiguration> endpoints) {
     List<String> names = List.copyOf(endpoints.keySet());
@@ -307,6 +336,7 @@ final class ConfigurationMapper {
         endpoint.path() == null || endpoint.path().isBlank()
             ? null
             : valid(where, () -> PathTemplate.parse(endpoint.path()));
+    checkPathIsFree(where, path);
     if (endpoint.kind() == EndpointKind.REDIRECT) {
       UriTemplate location = template(where, "location", endpoint.location(), path);
       if (location != null && !location.text().matches("(\\{base})?/.*|https?://.*")) {
@@ -344,6 +374,21 @@ final class ConfigurationMapper {
     return path == null || resource == null
         ? null
         : new EndpointConfiguration.Document(key, path, resource, defaultProfile);
+  }
+
+  private void checkPathIsFree(String where, PathTemplate path) {
+    PathTemplate contexts = JsonLdContexts.PATH;
+    if (path == null) {
+      return;
+    }
+    if (path.isBelow(JsonLdContexts.FOLDER)) {
+      violations.add(
+          "%s: the path '%s' belongs to SPieGeL, for JSON-LD contexts".formatted(where, path));
+    } else if (path.conflictsWith(contexts)) {
+      violations.add(
+          "%s: the path '%s' can match the same path as %s, where SPieGeL has its JSON-LD contexts"
+              .formatted(where, path, contexts));
+    }
   }
 
   private static Map<String, List<String>> queries(Tenant tenant, Endpoint endpoint) {

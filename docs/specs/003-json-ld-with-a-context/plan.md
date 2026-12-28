@@ -1,6 +1,6 @@
 # Implementation plan: Feature 003
 
-**Status:** To be carried out
+**Status:** Being carried out; step 1 is done
 **Date:** 2026-12-28
 **Specification:** [JSON-LD that a web developer can use](spec.md)
 
@@ -66,6 +66,15 @@ spiegel:
 The settings, the files, the reader, the checks between versions, and the paths under `/context/` that endpoints may no longer have.
 
 **Proves:** AC-4.3 to AC-4.5, AC-6.3 as far as starting goes.
+
+As built:
+
+- A name in a context has letters, digits, `_`, `-` and `.`, and starts with a letter, a digit or `_`. An IRI needs `//` after its scheme, or the scheme `urn`, `mailto` or `tel`; anything else counts as a prefixed name whose prefix has to be defined. A typing error in a prefix is thus found.
+- A name that is in the file twice is refused. JSON readers usually take the last one without a warning.
+- The start names every faulty file, and for each file the first thing that is wrong with it.
+- Hidden files in the folder are skipped, because Kubernetes puts some next to the files of a ConfigMap. Every other file has to be a version.
+- An endpoint is also refused if its path is as specific as `/context/{file}` and can match the same, such as `/{id}/context`.
+- The reader does not use Jena's vocabulary classes. The configuration is read before Jena has started, and they fail then.
 
 ### 2. The writer
 
