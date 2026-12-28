@@ -27,4 +27,4 @@ See ADR 0030 (`docs/adr/0030-coding-conventions.md`):
 
 ## Public repository
 
-This repository is public (`github.com/milieuinfo/SPieGeL`, MIT). Do not commit internal host names, cluster names, credentials, internal ticket numbers or details of security findings in the predecessor platform. Keep internal analysis material outside this repository.
+This repository is public (`github.com/milieuinfo/SPieGeL`, EUPL 1.2). Do not commit internal host names, cluster names, credentials, internal ticket numbers or details of security findings in the predecessor platform. Keep internal analysis material outside this repository.

@@ -4,7 +4,7 @@ site_url: https://milieuinfo.github.io/SPieGeL/
 repo_url: https://github.com/milieuinfo/SPieGeL
 repo_name: milieuinfo/SPieGeL
 edit_uri: edit/main/docs/
-copyright: © 2026 Vlaamse Overheid, Departement Omgeving · MIT licence
+copyright: © 2026 Vlaamse Overheid, Departement Omgeving · EUPL 1.2
 
 strict: true
 

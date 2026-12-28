@@ -18,4 +18,4 @@
 
 ## Licence
 
-[MIT](https://github.com/milieuinfo/SPieGeL/blob/main/LICENSE) © 2026 Vlaamse Overheid, Departement Omgeving.
+[European Union Public Licence 1.2](https://github.com/milieuinfo/SPieGeL/blob/main/LICENSE) © 2026 Vlaamse Overheid, Departement Omgeving.
