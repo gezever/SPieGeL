@@ -42,6 +42,13 @@ public final class JsonLdWriter {
   /** Below this number of nested objects, there is only an {@code id}. */
   private static final int MAX_DEPTH = 10;
 
+  /**
+   * The number of characters in the values of nodes that are written more than once, from which
+   * that stops. The number of triples says little about the size when a node has a long text. It is
+   * the same on every node, whatever its memory, so that they all give the same document.
+   */
+  private static final long MAX_REPEATED_TEXT = 4L * 1024 * 1024;
+
   private static final JsonMapper JSON = JsonMapper.shared();
 
   private final JsonLdContext context;
@@ -72,7 +79,8 @@ public final class JsonLdWriter {
    *
    * @param description the description, which nobody may change meanwhile
    * @param resource the URI of the resource that it describes
-   * @param maxRepeated the number of triples from which nodes are no longer written more than once
+   * @param maxRepeated the number of triples from which nodes are no longer written more than once.
+   *     Long text can end that sooner
    * @return the document, in UTF-8
    * @throws JenaException if JSON-LD cannot express the description
    */
@@ -118,6 +126,7 @@ public final class JsonLdWriter {
     private final Deque<Node> path = new ArrayDeque<>();
     private final Queue<Node> cutOff = new ArrayDeque<>();
     private int repeated;
+    private long repeatedText;
 
     Document(Graph graph, String resource, int maxRepeated, boolean contextIsLinked) {
       this.graph = graph;
@@ -153,6 +162,7 @@ public final class JsonLdWriter {
       written.clear();
       labels.clear();
       repeated = 0;
+      repeatedText = 0;
       try (JsonGenerator generator = JSON.createGenerator(output)) {
         json = generator;
         json.writeStartObject();
@@ -277,20 +287,27 @@ public final class JsonLdWriter {
       return node.equals(resource)
           || path.contains(node)
           || depth > MAX_DEPTH
-          || (written.containsKey(node) && (lists.isIn(node) || repeated > maxRepeated));
+          || (written.containsKey(node) && (lists.isIn(node) || isRepeatedEnough()));
+    }
+
+    private boolean isRepeatedEnough() {
+      return repeated > maxRepeated || repeatedText > MAX_REPEATED_TEXT;
     }
 
     private void writeInFull(Node node, int depth) {
       Map<Node, List<Node>> values = new LinkedHashMap<>();
       int size = 0;
+      long text = 0;
       for (Triple triple : graph.find(node, Node.ANY, Node.ANY).toList()) {
         values
             .computeIfAbsent(triple.getPredicate(), any -> new ArrayList<>())
             .add(triple.getObject());
         size++;
+        text += length(triple.getObject());
       }
       if (written.merge(node, 1, Integer::sum) > 1) {
         repeated += size;
+        repeatedText += text;
       }
       path.push(node);
       json.writeStartObject();
@@ -439,6 +456,13 @@ public final class JsonLdWriter {
         }
       }
       json.writeEndObject();
+    }
+
+    private static int length(Node value) {
+      if (value.isLiteral()) {
+        return value.getLiteralLexicalForm().length();
+      }
+      return value.isURI() ? value.getURI().length() : 0;
     }
 
     private static boolean isResource(Node node) {

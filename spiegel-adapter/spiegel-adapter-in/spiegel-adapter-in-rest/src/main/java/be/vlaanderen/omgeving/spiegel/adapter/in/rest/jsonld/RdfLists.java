@@ -17,12 +17,14 @@ import org.apache.jena.vocabulary.RDF;
 /**
  * The lists in a graph that JSON-LD can write as {@code @list}, which has no place for the identity
  * of the list. A list therefore has exactly one node that refers to it, by a property that is not
- * itself part of a list. Without that last rule, a list could contain itself.
+ * itself part of a list. Without that last rule, a list could contain itself. That property is not
+ * {@code rdf:type} either, because {@code @type} only holds names.
  */
 final class RdfLists {
 
   private static final Node FIRST = RDF.first.asNode();
   private static final Node REST = RDF.rest.asNode();
+  private static final Node TYPE = RDF.type.asNode();
   private static final Node NIL = RDF.nil.asNode();
 
   private final Graph graph;
@@ -56,7 +58,10 @@ final class RdfLists {
   private void readList(Triple triple) {
     Node start = triple.getObject();
     Node predicate = triple.getPredicate();
-    if (!start.isBlank() || predicate.equals(FIRST) || predicate.equals(REST)) {
+    if (!start.isBlank()
+        || predicate.equals(FIRST)
+        || predicate.equals(REST)
+        || predicate.equals(TYPE)) {
       return;
     }
     List<Node> found = new ArrayList<>();

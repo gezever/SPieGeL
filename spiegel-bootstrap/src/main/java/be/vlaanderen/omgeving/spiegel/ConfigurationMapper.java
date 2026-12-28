@@ -389,6 +389,10 @@ final class ConfigurationMapper {
       violations.add(
           "%s: the path '%s' can match the same path as %s, where SPieGeL has its JSON-LD contexts"
               .formatted(where, path, contexts));
+    } else if (JsonLdContexts.areHiddenBy(path)) {
+      violations.add(
+          "%s: the path '%s' would get requests for JSON-LD contexts, such as /context/v1.0.jsonld"
+              .formatted(where, path));
     }
   }
 

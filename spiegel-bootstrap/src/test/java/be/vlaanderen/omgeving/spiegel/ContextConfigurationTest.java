@@ -2,12 +2,14 @@ package be.vlaanderen.omgeving.spiegel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -116,6 +118,38 @@ class ContextConfigurationTest {
   }
 
   @Test
+  @DisplayName("AC-4.5 a link to a file that does not exist is refused, and not skipped")
+  void refusesDanglingLink(CapturedOutput output) throws IOException {
+    write("v1.0.jsonld", CONTEXT);
+    Files.createSymbolicLink(contexts.resolve("v1.1.jsonld"), Path.of("none.jsonld"));
+
+    assertRefused(
+        "contexts: '%s'".formatted(contexts.toUri()), output, "v1.1.jsonld: cannot be read");
+  }
+
+  @Test
+  @DisplayName("AC-4.5 a file that SPieGeL may not read is refused, and not skipped")
+  void refusesFileWithoutPermission(CapturedOutput output) throws IOException {
+    write("v1.0.jsonld", CONTEXT);
+    write("v1.1.jsonld", CONTEXT);
+    Path file = contexts.resolve("v1.1.jsonld");
+    Files.setPosixFilePermissions(file, Set.of());
+    assumeFalse(Files.isReadable(file), "root may read every file");
+
+    assertRefused(
+        "contexts: '%s'".formatted(contexts.toUri()), output, "v1.1.jsonld: cannot be read");
+  }
+
+  @Test
+  @DisplayName("A folder among the contexts is skipped")
+  void skipsFolder() throws IOException {
+    write("v1.0.jsonld", CONTEXT);
+    Files.writeString(Files.createDirectory(contexts.resolve("old")).resolve("x.txt"), "x");
+
+    assertThat(start("contexts: '%s'".formatted(contexts.toUri())).files()).hasSize(1);
+  }
+
+  @Test
   @DisplayName("AC-4.5 an empty folder, or one that does not exist, is refused")
   void refusesEmptyFolder(CapturedOutput output) {
     assertRefused("contexts: '%s'".formatted(contexts.toUri()), output, "there is no context");
@@ -147,7 +181,10 @@ class ContextConfigurationTest {
     "/context/{id}, belongs to SPieGeL",
     "/context/a/{id}, belongs to SPieGeL",
     "'/context/{*id}', belongs to SPieGeL",
-    "/{id}/context, can match the same path as /context/{file}"
+    "/{id}/context, can match the same path as /context/{file}",
+    "/{id}/v1.0, would get requests for JSON-LD contexts",
+    "/{id}/v2.13.jsonld, would get requests for JSON-LD contexts",
+    "/{id:[a-z]+}/v1.0, would get requests for JSON-LD contexts"
   })
   @DisplayName("FR-4 an endpoint cannot take the path of the contexts, also without any context")
   void refusesReservedPath(String path, String reason, CapturedOutput output) {
@@ -159,7 +196,17 @@ class ContextConfigurationTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {"/{concept}/{id}", "/{*id}", "/{id}/list", "/context", "/contexts/{id}", "/{id}"})
+      strings = {
+        "/{concept}/{id}",
+        "/{*id}",
+        "/{id}/list",
+        "/{id}/v1",
+        "/{id:[0-9]+}/v1.0",
+        "/{id}/v1.0/list",
+        "/context",
+        "/contexts/{id}",
+        "/{id}"
+      })
   @DisplayName("FR-4 a wider or another path is allowed")
   void allowsOtherPath(String path) throws IOException {
     String variable = path.contains("id") ? "{id}" : "1";

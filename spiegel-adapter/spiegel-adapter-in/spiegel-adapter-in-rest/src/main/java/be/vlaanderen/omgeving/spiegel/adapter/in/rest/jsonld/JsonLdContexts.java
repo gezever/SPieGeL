@@ -35,6 +35,26 @@ public record JsonLdContexts(
     return version + EXTENSION;
   }
 
+  /**
+   * Whether an endpoint with this path would get the requests for a context. Spring prefers the
+   * longest of two paths with the same number of variables, so <code>/{id}/v1.0</code> with the
+   * suffix {@code .jsonld} comes before {@link #PATH}.
+   */
+  public static boolean areHiddenBy(PathTemplate path) {
+    return path.matchesPlain(FOLDER, last -> isFileName(last) || isFileName(last + EXTENSION));
+  }
+
+  private static boolean isFileName(String name) {
+    return versionOf(name) != null;
+  }
+
+  /** The version in the name of a file, or {@code null} if it is not the name of a context. */
+  private static ContextVersion versionOf(String name) {
+    return name.endsWith(EXTENSION)
+        ? ContextVersion.parse(name.substring(0, name.length() - EXTENSION.length()))
+        : null;
+  }
+
   /** Makes the writer for the descriptions of a tenant, with the context in use. */
   public JsonLdWriter writer(URI base) {
     return new JsonLdWriter(current, base + "/" + FOLDER + "/" + fileName(inUse));
@@ -55,10 +75,7 @@ public record JsonLdContexts(
     new TreeMap<>(files)
         .forEach(
             (name, text) -> {
-              ContextVersion version =
-                  name.endsWith(EXTENSION)
-                      ? ContextVersion.parse(name.substring(0, name.length() - EXTENSION.length()))
-                      : null;
+              ContextVersion version = versionOf(name);
               if (version == null) {
                 violations.accept(
                     name + ": the name is not that of a version, such as v1.0" + EXTENSION);

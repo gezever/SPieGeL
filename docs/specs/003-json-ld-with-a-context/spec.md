@@ -225,7 +225,7 @@ The context that it refers to:
     - of the resource itself, in any other object;
     - of a node inside itself, where the data goes in a circle;
     - below ten levels of nesting;
-    - from the moment that the nodes that are written more than once add more triples than the domain's ceiling;
+    - from the moment that the nodes that are written more than once add more triples than the domain's ceiling, or more than 4 MB of text;
     - of a node with an RDF list in it, after the first time, because a list cannot be recognised as the same one;
 - give a node that is somewhere written with only its `id`, and nowhere in full, an object of its own in `@graph`, so that nothing is lost;
 - give a blank node an `id` only if it is written more than once, or somewhere with only its `id`;
@@ -256,7 +256,7 @@ Each kind can have `"@set"` as (extra) container, and should, unless the propert
 
 - put a value under the term for its predicate and its kind, and otherwise under the prefixed name or full IRI (AC-2.3);
 - refuse two terms for the same predicate and kind, because the choice would be arbitrary. A term for text with languages takes text without one too, so it excludes a term for that;
-- refuse a prefix that is also a common scheme, such as `urn` or `mailto`, because it would change the meaning of every such IRI;
+- refuse a prefix that is also a common scheme, such as `urn` or `mailto`, because it would change the meaning of every such IRI. The name `_` is refused too, because `_:` starts a blank node;
 - refuse everything else that JSON-LD allows in a context, such as `@vocab`, `@base`, a default language, `@reverse` or contexts within terms. Each could change the shape or the meaning of the document in a way that this spec does not describe.
 
 The names in the context are the contract with clients. Prefixed names and full IRIs are not: a predicate that gets a term moves to its short name.
@@ -265,7 +265,7 @@ The names in the context are the contract with clients. Prefixed names and full 
 
 **Must:**
 
-- serve the contexts of a domain at `{base}/context/v{major}.{minor}.jsonld`, from memory. This path is SPieGeL's own on every host: an endpoint whose path starts with `/context/` is refused at the start, and a wider one never gets such a request;
+- serve the contexts of a domain at `{base}/context/v{major}.{minor}.jsonld`, from memory. This path is SPieGeL's own on every host: an endpoint whose path starts with `/context/` is refused at the start, as is one that would get these requests, such as `/{id}/v1.0`, and a wider one never gets such a request;
 - treat each file as final. **Every change is a new version:** a new minor version only adds terms and prefixes, a new major version may change or remove them;
 - keep all versions in the configuration, numbered without gaps from `v1.0`;
 - let the configuration say which version is in use;
@@ -331,7 +331,8 @@ These are medians for writing alone. Framing by the library is ruled out, and it
 | Several values for a term without `@set` | array, and one warning in the log |
 | Predicate without a term | prefixed name or full IRI |
 | IRI in the data that looks like a prefixed name | that prefix is switched off in the document |
-| Endpoint with a path under `/context/` | service refuses to start |
+| Context file that cannot be read | service refuses to start; names the file |
+| Endpoint with a path under `/context/`, or one that would get the requests for a context | service refuses to start |
 | Data in a circle, or very deep | `id` only, with an object of its own for what is left |
 
 ## Questions and answers
