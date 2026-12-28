@@ -55,4 +55,9 @@ final class Labels {
     String language = literal.getLiteralLanguage();
     return new Text(literal.getLiteralLexicalForm(), language.isEmpty() ? null : language);
   }
+
+  /** Whether a graph has no label of a term at all. */
+  static boolean isMissing(Graph graph, Node term) {
+    return KINDS.stream().noneMatch(kind -> graph.contains(term, kind, Node.ANY));
+  }
 }

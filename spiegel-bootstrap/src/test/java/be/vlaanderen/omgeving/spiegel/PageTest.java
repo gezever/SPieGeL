@@ -139,8 +139,14 @@ class PageTest {
   @Test
   @DisplayName("AC-1.6 an incomplete description says so at the top")
   void saysThatDataIsMissing() {
-    assertThat(page("/low/doc/pagina/bedrijf").select("main > .notice").text())
+    Document incomplete = page("/low/doc/pagina/bedrijf");
+    assertThat(incomplete.select("main > .notice").text())
         .startsWith("Op deze pagina ontbreken gegevens");
+    // Also if its name is among what is missing
+    for (String name : List.of("bedrijf", "vormen")) {
+      Document page = page("/low/doc/pagina/" + name);
+      assertThat(page.select("h1").text()).isIn("Voorbeeldbedrijf", "Vormen");
+    }
     assertThat(page(COMPANY).select(".notice")).isEmpty();
   }
 

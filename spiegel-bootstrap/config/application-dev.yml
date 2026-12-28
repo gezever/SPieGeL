@@ -11,10 +11,14 @@ spiegel:
       url: http://localhost:3030/missing/sparql
   tenants:
     example:
+      name:                          # on every page in HTML
+        nl: Voorbeelddomein
+        en: Example domain
       base: http://localhost:8080
       default-data-source: fuseki
       json-ld:
         contexts: file:local/contexts/ # below this folder, where SPieGeL starts
+      labels: file:local/labels/     # for properties and classes, on the pages in HTML
       max-triples: 50                # low, to see an incomplete description: /doc/installatie/3
       page-size: 10                  # low, to see several pages: /doc/collectie/emissies
       prefixes:

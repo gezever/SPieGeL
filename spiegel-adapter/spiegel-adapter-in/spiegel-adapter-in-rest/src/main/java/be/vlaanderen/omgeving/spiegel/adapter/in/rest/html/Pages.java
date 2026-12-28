@@ -10,6 +10,7 @@ import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.nio.charset.StandardCharsets;
 import java.util.SequencedSet;
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -55,14 +56,20 @@ public class Pages {
       TenantConfiguration tenant, SpResource resource, Description description, Links links) {
     Graph graph = description.graph();
     OwnStatements own = new OwnStatements(graph, resource);
-    FoundLabels labels = find(resource, DescriptionLayout.unnamedTerms(graph, own));
+    Node thing = NodeFactory.createURI(resource.uri());
+    SequencedSet<String> terms = DescriptionLayout.unnamedTerms(graph, own);
+    if (!description.complete() && Labels.isMissing(graph, thing)) {
+      // Its name can be among what was left out
+      terms.addFirst(resource.uri());
+    }
+    FoundLabels labels = find(resource, terms);
     Names names = new Names(graph, labels.labels(), tenant.pages());
     DescriptionLayout layout =
         new DescriptionLayout(
             graph, resource, own, description.continued(), names, tenant.pages().languages());
     DescriptionPage page =
         new DescriptionPage(
-            names.ofResource(NodeFactory.createURI(resource.uri())),
+            names.ofTerm(thing),
             !description.complete(),
             layout.properties(),
             layout.sections(),

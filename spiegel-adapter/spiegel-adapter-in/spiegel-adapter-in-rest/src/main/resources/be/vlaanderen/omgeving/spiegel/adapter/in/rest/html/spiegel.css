@@ -138,6 +138,10 @@ ul {
   list-style: none;
 }
 
+.pages {
+  margin-top: 1rem;
+}
+
 @media (max-width: 40rem) {
   dl > div {
     display: block;

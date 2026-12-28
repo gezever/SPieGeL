@@ -109,10 +109,7 @@ final class DescriptionLayout {
     }
     SequencedSet<String> terms = new LinkedHashSet<>(properties);
     terms.addAll(classes);
-    terms.removeIf(
-        term ->
-            Labels.KINDS.stream()
-                .anyMatch(kind -> graph.contains(NodeFactory.createURI(term), kind, Node.ANY)));
+    terms.removeIf(term -> !Labels.isMissing(graph, NodeFactory.createURI(term)));
     return terms;
   }
 
