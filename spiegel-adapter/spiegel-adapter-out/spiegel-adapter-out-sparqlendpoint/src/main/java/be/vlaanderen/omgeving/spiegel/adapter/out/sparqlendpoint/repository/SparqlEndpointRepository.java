@@ -46,8 +46,9 @@ public class SparqlEndpointRepository implements ResourceRepository {
 
   private static final Pattern VARIABLE = Pattern.compile("[?$]" + RESOURCE + "(?!\\w)");
 
+  /** Turtle first, because N-Triples has no prefixes, and those of the query are for the client. */
   private static final String ACCEPT =
-      "application/n-triples, text/turtle;q=0.8, application/rdf+xml;q=0.5";
+      "text/turtle, application/n-triples;q=0.8, application/rdf+xml;q=0.5";
 
   /** No JSON-LD: its contexts would make SPieGeL fetch URLs that the data chooses (NFR-SEC-06). */
   private static final Set<Lang> LANGUAGES = Set.of(Lang.NTRIPLES, Lang.TURTLE, Lang.RDFXML);

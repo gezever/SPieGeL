@@ -63,7 +63,10 @@ class DataVersionStartTest {
     store.queries().clear();
 
     try (var spiegel = start("/versioned", "1h")) {
-      assertThat(http(spiegel).get("/doc/x/1", "If-None-Match", tag).statusCode()).isEqualTo(304);
+      var notModified = http(spiegel).get("/doc/x/1", "If-None-Match", tag);
+      assertThat(notModified.statusCode()).isEqualTo(304);
+      // Whether the description is complete is not known, and a cache would take Link over
+      assertThat(notModified.headers().allValues("Link")).isEmpty();
       assertThat(store.requestCount()).isZero();
       assertThat(Http.header(http(spiegel).get("/doc/x/1"), "ETag")).isEqualTo(tag);
     }

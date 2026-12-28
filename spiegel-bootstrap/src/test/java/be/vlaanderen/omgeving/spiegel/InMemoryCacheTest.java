@@ -10,8 +10,10 @@ import be.vlaanderen.omgeving.spiegel.model.Description;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import org.apache.jena.datatypes.BaseDatatype;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.GraphMemFactory;
+import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,6 +55,55 @@ class InMemoryCacheTest {
     InMemoryCache byLength = new InMemoryCache(1_060);
     store(byLength, "", 100, description(1, "x".repeat(40_000)));
     assertHoldsAtMost(byLength, "", 100, 10);
+  }
+
+  @Test
+  @DisplayName("AC-2.11 long IRIs, datatypes and predicates count, each only once")
+  void weighsLongTerms() {
+    String iri = "https://example.org/" + "x".repeat(40_000);
+    Node shortIri = NodeFactory.createURI("https://example.org/a");
+    for (int position = 0; position < 4; position++) {
+      InMemoryCache cache = new InMemoryCache(1_060);
+      for (int i = 0; i < 100; i++) {
+        Node longIri = NodeFactory.createURI(iri);
+        Graph graph = GraphMemFactory.createDefaultGraph();
+        graph.add(
+            position == 0 ? longIri : shortIri,
+            position == 1 ? longIri : shortIri,
+            switch (position) {
+              case 2 -> longIri;
+              case 3 -> NodeFactory.createLiteralDT("1", new BaseDatatype(iri));
+              default -> shortIri;
+            });
+        cache.store(key("", i), entry(graph), LIFETIME);
+      }
+      assertHoldsAtMost(cache, "", 100, 10);
+    }
+
+    // One subject with 1,000 triples: about 1,100, and not 100,000
+    InMemoryCache cache = new InMemoryCache(1_200);
+    Graph graph = GraphMemFactory.createDefaultGraph();
+    Node subject = NodeFactory.createURI(iri);
+    for (int i = 0; i < 1_000; i++) {
+      graph.add(subject, shortIri, NodeFactory.createLiteralString("" + i));
+    }
+    cache.store(key("", 1), entry(graph), LIFETIME);
+    assertHoldsAtMost(cache, "", 2, 1);
+  }
+
+  @Test
+  @DisplayName("AC-2.11 the prefixes of a description count")
+  void weighsPrefixes() {
+    InMemoryCache cache = new InMemoryCache(1_060);
+    for (int i = 0; i < 100; i++) {
+      Graph graph = GraphMemFactory.createDefaultGraph();
+      for (int prefix = 0; prefix < 100; prefix++) {
+        graph.getPrefixMapping().setNsPrefix("p" + prefix, "https://example.org/" + prefix + "/");
+      }
+      cache.store(key("", i), entry(graph), LIFETIME);
+    }
+
+    assertHoldsAtMost(cache, "", 100, 10);
   }
 
   @Test
@@ -114,6 +165,10 @@ class InMemoryCacheTest {
           NodeFactory.createURI("https://example.org/ns/text"),
           NodeFactory.createLiteralString(text));
     }
+    return entry(graph);
+  }
+
+  private static CacheEntry entry(Graph graph) {
     return new CacheEntry(Optional.of(new Description(graph, true)), "1");
   }
 }

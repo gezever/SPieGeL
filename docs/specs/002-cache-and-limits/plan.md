@@ -24,7 +24,7 @@ Choices 1, 2, 5, 8, 9, 11, 12 and 15 to 17 rest on a throwaway program that was 
 2. **The first adapter is Caffeine, in `spiegel-bootstrap`**, behind the port. Spring Boot manages its version. Spring's own cache abstraction is not used: `@Cacheable` would put the rules of the cache in annotations outside the core, and has no lifetime per entry.
 3. **The key** holds the endpoint, which includes the domain; the URIs of the resource and of its document; the profile; the access level; and the version. A caller with roles does not use the cache until it is decided where the access level comes from ([open question 44](../../analysis/06-open-questions.md#architecture-and-operations)). In phase 1 there is no such caller.
 4. **A stored description is a read-only wrapper** around Jena's graph in memory, made after the links and the mark have been added.
-5. **An entry weighs its triples plus 5**, and a literal counts once more for every 400 characters. A triple takes about 400 bytes in memory and an entry without triples more than 1 kB with its key, so 500,000 triples are roughly 200 to 350 MB. Without the extra weight, a million unknown resources or a few large geometries would pass the bound unnoticed.
+5. **An entry weighs its triples plus 5**, and a literal counts once more for every 400 characters. (After the [review](#code-review), so does every other term, and each prefix counts as a triple.) A triple takes about 400 bytes in memory and an entry without triples more than 1 kB with its key, so 500,000 triples are roughly 200 to 350 MB. Without the extra weight, a million unknown resources or a few large geometries would pass the bound unnoticed.
 
 ### Versions and entity tags
 
@@ -103,7 +103,7 @@ As built:
 
 - The ceiling goes to the SPARQL adapter with the queries of each endpoint, and is no longer in `TenantSettings`.
 - `BoundedGraph` counts the triples and stops the parser. Once it is full, the remaining queries are not sent.
-- SPieGeL sends every query as a form (`POST`), and asks for N-Triples, Turtle or RDF/XML. It no longer accepts JSON-LD from a data source, because a context could make it fetch any URL (NFR-SEC-06).
+- SPieGeL sends every query as a form (`POST`), and asks for Turtle, N-Triples or RDF/XML. Turtle comes first, because it keeps the prefixes of the query. It no longer accepts JSON-LD from a data source, because a context could make it fetch any URL (NFR-SEC-06).
 - The log entry of an incomplete description has the fields `spiegel.endpoint` and `spiegel.ceiling_reached`.
 
 ### 3. Bounded queries
@@ -160,7 +160,7 @@ As built:
 - A `304` that needs no description does not look whether the resource still exists. A client only has the tag if it did exist in this version.
 - For `*` the description is needed, because only then is it certain that the resource exists.
 - The tag has 96 bits of a hash, which also covers the profile.
-- A `304` for an incomplete description that is no longer stored has no `Link` with the mark, because SPieGeL does not know then. The client has it from the `200`.
+- A `304` for a description that is no longer stored has no `Link` at all, because SPieGeL does not know then whether it is complete. A cache replaces the headers of its copy by those of a `304`, so with the other links alone it would lose the mark.
 - The log entry of a `304` without a stored description has no `spiegel.cache_hit`: neither the cache nor a data source gave the answer.
 
 ### 7. Limits per client
@@ -192,7 +192,6 @@ As built:
 - The default ceiling stays at 10,000 triples. JSON-LD is only slow for a property with thousands of values, and choice 19 bounds what that costs others. A lower ceiling would leave out data in every format.
 - A client that goes away before it has its response no longer gives a warning in the log.
 - The tests also pass on Java 21.
-- The review in a fresh session is still to be done.
 
 ## Measured performance
 
@@ -252,6 +251,16 @@ The last was run three times. SPieGeL survived, and answered a small stored desc
 | Can several requests write the same graph? | Yes: 200 times on 16 threads, without an error |
 | What does a graph cost in memory? | About 400 bytes per triple, and 5 kB for a graph of 10 triples |
 | Can Caffeine also merge simultaneous fetches? | Yes, but it logs every failed one with a stack trace. Hence choice 1 |
+
+## Code review
+
+A review in a fresh session on 2026-12-28 reported three findings. All three were right, and are solved with a test:
+
+- SPieGeL asked data sources for N-Triples first, which has no prefixes. Descriptions in Turtle and RDF/XML had lost those that they had in feature 001. The stub store always answered in N-Triples, so no test showed it. It now answers in the format that is asked for.
+- A `304` for a description that was no longer stored had the links of a complete one, so that a cache could lose the mark of an incomplete description.
+- The cache counted the length of literals, but not that of IRIs and datatypes.
+
+With the prefixes back, stored descriptions of 1,000 triples were measured again: 4.8 ms in Turtle, 8.6 ms in RDF/XML and 10.3 ms in JSON-LD at the 95th percentile.
 
 ## Known limits
 

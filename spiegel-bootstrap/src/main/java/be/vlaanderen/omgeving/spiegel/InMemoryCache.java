@@ -8,8 +8,13 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 
@@ -54,12 +59,41 @@ final class InMemoryCache implements CachePort {
     long weight = ENTRY + (key.resourceUri().length() + key.documentUri().length()) / TEXT;
     Optional<Description> description = value.entry().description();
     if (description.isPresent()) {
-      Iterator<Triple> triples = description.get().graph().find();
+      Graph graph = description.get().graph();
+      weight += graph.getPrefixMapping().numPrefixes();
+      // Triples share their terms, for example the subject, and each is in memory once
+      Set<Node> counted = Collections.newSetFromMap(new IdentityHashMap<>());
+      Iterator<Triple> triples = graph.find();
       while (triples.hasNext()) {
-        Node object = triples.next().getObject();
-        weight += 1 + (object.isLiteral() ? object.getLiteralLexicalForm().length() / TEXT : 0);
+        Triple triple = triples.next();
+        weight += 1;
+        for (Node term : List.of(triple.getSubject(), triple.getPredicate(), triple.getObject())) {
+          long text = textOf(term) / TEXT;
+          if (text > 0 && counted.add(term)) {
+            weight += text;
+          }
+        }
       }
     }
     return (int) Math.min(weight, Integer.MAX_VALUE);
+  }
+
+  /** The length of all text in a term. */
+  private static long textOf(Node term) {
+    if (term.isURI()) {
+      return term.getURI().length();
+    }
+    if (term.isLiteral()) {
+      return (long) term.getLiteralLexicalForm().length()
+          + term.getLiteralDatatypeURI().length()
+          + term.getLiteralLanguage().length();
+    }
+    if (term.isTripleTerm()) {
+      Triple triple = term.getTriple();
+      return textOf(triple.getSubject())
+          + textOf(triple.getPredicate())
+          + textOf(triple.getObject());
+    }
+    return 0;
   }
 }

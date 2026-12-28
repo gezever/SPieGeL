@@ -111,8 +111,8 @@ final class DocumentController implements EndpointController {
         ETag tag = EntityTag.of(described.version(), resource, profile, format);
         // Spring compares the tag with those of the client, but does not know "*".
         HttpStatus status = known.isAny() ? HttpStatus.NOT_MODIFIED : HttpStatus.OK;
-        ResponseEntity.BodyBuilder response =
-            response(status, resource, format, tag, negotiated, description.complete());
+        ResponseEntity.BodyBuilder response = response(status, resource, format, tag, negotiated);
+        addLinks(response, resource, description);
         if (known.isAny()) {
           return response.build();
         }
@@ -159,8 +159,12 @@ final class DocumentController implements EndpointController {
               RequestFilter.logCache(request.getRequest(), true);
               logIncomplete(request, description);
             });
-    boolean complete = current.stored().map(Description::complete).orElse(true);
-    return response(HttpStatus.NOT_MODIFIED, resource, format, tag, negotiated, complete).build();
+    ResponseEntity.BodyBuilder response =
+        response(HttpStatus.NOT_MODIFIED, resource, format, tag, negotiated);
+    // Without the description it is not known whether it is complete. A cache replaces the headers
+    // of its copy by those of a 304, so all links are left out then, and it keeps the ones it has.
+    current.stored().ifPresent(description -> addLinks(response, resource, description));
+    return response.build();
   }
 
   private void logIncomplete(ServletWebRequest request, Description description) {
@@ -194,12 +198,7 @@ final class DocumentController implements EndpointController {
   }
 
   private ResponseEntity.BodyBuilder response(
-      HttpStatus status,
-      SpResource resource,
-      RdfFormat format,
-      ETag tag,
-      boolean negotiated,
-      boolean complete) {
+      HttpStatus status, SpResource resource, RdfFormat format, ETag tag, boolean negotiated) {
     String documentUri = resource.documentUri();
     String fileName = documentUri.substring(documentUri.lastIndexOf('/') + 1) + format.suffix();
     ResponseEntity.BodyBuilder response =
@@ -212,20 +211,24 @@ final class DocumentController implements EndpointController {
             .header(
                 HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.inline().filename(fileName).build().toString());
-    for (RdfFormat alternate : RdfFormat.values()) {
-      response.header(
-          HttpHeaders.LINK,
-          "<%s%s>; rel=\"alternate\"; type=\"%s\""
-              .formatted(documentUri, alternate.suffix(), alternate.mediaType()));
-    }
-    if (!complete) {
-      response.header(HttpHeaders.LINK, "<%s>; rel=\"type\"".formatted(Description.INCOMPLETE));
-    }
     if (negotiated) {
       response
           .varyBy(HttpHeaders.ACCEPT)
           .header(HttpHeaders.CONTENT_LOCATION, documentUri + format.suffix());
     }
     return response;
+  }
+
+  private static void addLinks(
+      ResponseEntity.BodyBuilder response, SpResource resource, Description description) {
+    for (RdfFormat alternate : RdfFormat.values()) {
+      response.header(
+          HttpHeaders.LINK,
+          "<%s%s>; rel=\"alternate\"; type=\"%s\""
+              .formatted(resource.documentUri(), alternate.suffix(), alternate.mediaType()));
+    }
+    if (!description.complete()) {
+      response.header(HttpHeaders.LINK, "<%s>; rel=\"type\"".formatted(Description.INCOMPLETE));
+    }
   }
 }

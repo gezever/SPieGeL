@@ -13,12 +13,12 @@ Request: optional `If-None-Match`, with one or more entity tags or `*`. A value 
 | Status | Condition | Headers and body |
 |---|---|---|
 | 200 | no tag, or none that matches | as in feature 001, with `ETag: W/"…"` and `Cache-Control: public, max-age=300, must-revalidate` |
-| 304 | a tag matches | no body; `ETag`, `Cache-Control`, `Vary`, `Content-Location` and `Link` as the `200` would have |
+| 304 | a tag matches | no body; `ETag`, `Cache-Control`, `Vary` and `Content-Location` as the `200` would have; `Link` too, or not at all |
 
 - Each format and each URL has a tag of its own. The tag is opaque: only compare it.
 - The tag changes when the data, the configuration or SPieGeL itself changes. For a domain without a data version it also changes when SPieGeL no longer has the description stored.
 - `max-age` is configured per domain.
-- A `304` does not say that a description is incomplete unless SPieGeL has it stored. The `200` that the client got the tag from did.
+- A `304` without `Link` says nothing about the links or about whether the description is complete. Those of the `200` that the client got the tag from still hold.
 
 ### An incomplete description
 

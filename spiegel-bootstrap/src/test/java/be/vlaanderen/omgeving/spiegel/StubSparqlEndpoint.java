@@ -12,6 +12,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -23,8 +24,9 @@ import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.query.QueryParseException;
 import org.apache.jena.rdf.model.Model;
-import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
+import org.apache.jena.riot.RDFLanguages;
+import org.springframework.http.MediaType;
 
 /**
  * A data source for tests, on a free port of this machine. At {@code /sparql} it runs queries on
@@ -292,18 +294,27 @@ final class StubSparqlEndpoint {
   private void runQuery(HttpExchange exchange) throws IOException {
     String query = query(exchange);
     queries.add(query);
+    MediaType type = preferred(exchange);
     ByteArrayOutputStream result = new ByteArrayOutputStream();
     try (QueryExecution execution = QueryExecutionFactory.create(query, data)) {
       Model description =
           execution.getQuery().isDescribeType()
               ? execution.execDescribe()
               : execution.execConstruct();
-      RDFDataMgr.write(result, description, Lang.NTRIPLES);
+      RDFDataMgr.write(result, description, RDFLanguages.contentTypeToLang(type.toString()));
     } catch (QueryParseException e) {
       answer(exchange, 400, "text/plain", (SECRET + query).getBytes());
       return;
     }
-    answer(exchange, 200, "application/n-triples", result.toByteArray());
+    answer(exchange, 200, type.toString(), result.toByteArray());
+  }
+
+  /** The format that the client likes best, as a real store would choose it. */
+  private static MediaType preferred(HttpExchange exchange) {
+    return MediaType.parseMediaTypes(exchange.getRequestHeaders().getFirst("Accept")).stream()
+        .max(Comparator.comparingDouble(MediaType::getQualityValue))
+        .map(MediaType::removeQualityValue)
+        .orElseThrow();
   }
 
   private static void answer(HttpExchange exchange, int status, String type, byte[] body)
