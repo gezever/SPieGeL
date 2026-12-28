@@ -7,6 +7,7 @@ import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
+import java.util.SequencedSet;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.NodeFactory;
 import org.springframework.http.HttpHeaders;
@@ -44,34 +45,50 @@ public class Pages {
     return headers;
   }
 
-  /**
-   * Makes the page of a description.
-   *
-   * @param page the page of a list, or {@code null} for the description itself
-   */
+  /** Makes the page of a description. */
   public RenderedPage describe(
-      TenantConfiguration tenant,
-      SpResource resource,
-      ListPage page,
-      Description description,
-      Links links) {
+      TenantConfiguration tenant, SpResource resource, Description description, Links links) {
     Graph graph = description.graph();
-    OwnStatements own = new OwnStatements(graph, resource, page);
-    FoundLabels labels =
-        getLabels.getLabels(
-            UserContext.ANONYMOUS, resource.endpoint(), DescriptionLayout.unnamedTerms(graph, own));
+    OwnStatements own = new OwnStatements(graph, resource);
+    FoundLabels labels = find(resource, DescriptionLayout.unnamedTerms(graph, own));
     Names names = new Names(graph, labels.labels(), tenant.pages());
     DescriptionLayout layout =
         new DescriptionLayout(
             graph, resource, own, description.continued(), names, tenant.pages().languages());
-    Frame frame = Frame.of(tenant);
-    DescriptionPage content =
+    DescriptionPage page =
         new DescriptionPage(
             names.ofResource(NodeFactory.createURI(resource.uri())),
             !description.complete(),
             layout.properties(),
             layout.sections(),
             links);
-    return new RenderedPage(renderer.render("description", frame, content), labels.complete());
+    return render("description", tenant, page, labels);
+  }
+
+  /**
+   * Makes a page of a list.
+   *
+   * @param description the description of that page
+   */
+  public RenderedPage list(
+      TenantConfiguration tenant,
+      SpResource resource,
+      ListPage page,
+      Description description,
+      Links links) {
+    ListLayout layout = new ListLayout(description.graph(), resource, page);
+    FoundLabels labels = find(resource, layout.unnamedTerms());
+    Names names = new Names(description.graph(), labels.labels(), tenant.pages());
+    ValueOrder order = new ValueOrder(tenant.pages().languages());
+    return render("list", tenant, layout.content(names, order, links), labels);
+  }
+
+  private FoundLabels find(SpResource resource, SequencedSet<String> terms) {
+    return getLabels.getLabels(UserContext.ANONYMOUS, resource.endpoint(), terms);
+  }
+
+  private RenderedPage render(
+      String template, TenantConfiguration tenant, Record page, FoundLabels labels) {
+    return new RenderedPage(renderer.render(template, Frame.of(tenant), page), labels.complete());
   }
 }

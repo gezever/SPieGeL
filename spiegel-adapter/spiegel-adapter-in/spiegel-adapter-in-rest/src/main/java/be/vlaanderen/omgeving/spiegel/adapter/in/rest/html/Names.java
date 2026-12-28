@@ -46,9 +46,9 @@ final class Names {
         resource, any -> Labels.find(description, resource, languages));
   }
 
-  /** The label of a class, also from the other sources, or else its IRI. */
-  Name ofClass(Node type) {
-    return Name.of(type, findInAll(type).orElseGet(() -> Text.plain(type.getURI())));
+  /** The label of a class or other term, also from the other sources, or else its IRI. */
+  Name ofTerm(Node term) {
+    return Name.of(term, findInAll(term).orElseGet(() -> Text.plain(term.getURI())));
   }
 
   /** The label of a property, or else its prefixed name, or else its IRI. */

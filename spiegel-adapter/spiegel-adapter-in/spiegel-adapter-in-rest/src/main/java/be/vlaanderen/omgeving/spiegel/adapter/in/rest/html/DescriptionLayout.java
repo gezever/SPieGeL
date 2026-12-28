@@ -222,7 +222,7 @@ final class DescriptionLayout {
     values.stream()
         .filter(Node::isURI)
         .filter(value -> classes || lists.members(value) == null)
-        .map(value -> classes ? names.ofClass(value) : names.ofResource(value))
+        .map(value -> classes ? names.ofTerm(value) : names.ofResource(value))
         .sorted(order.names())
         .map(Value::of)
         .forEach(result::add);

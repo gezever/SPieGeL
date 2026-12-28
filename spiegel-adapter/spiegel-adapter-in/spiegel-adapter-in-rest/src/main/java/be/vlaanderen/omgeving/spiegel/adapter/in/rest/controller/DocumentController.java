@@ -246,15 +246,14 @@ final class DocumentController implements EndpointController {
                     new Links.Format(
                         format.label(), answer.url(format), format.mediaType().toString()))
             .toList();
-    return pages.describe(
-        route.tenant(),
-        answer.resource(),
-        answer.page(),
-        description,
+    Links links =
         Links.of(
             answer.canonicalUrl(),
             others,
-            jsonLd == null ? null : new String(jsonLd, StandardCharsets.UTF_8)));
+            jsonLd == null ? null : new String(jsonLd, StandardCharsets.UTF_8));
+    return answer.page() == null
+        ? pages.describe(route.tenant(), answer.resource(), description, links)
+        : pages.list(route.tenant(), answer.resource(), answer.page(), description, links);
   }
 
   /**

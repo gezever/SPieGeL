@@ -254,7 +254,7 @@ class DescriptionLayoutTest {
     Graph graph = NamesTest.graph("ex:x ex:q 1 ; ex:p 1 ; a ex:A , ex:B . ex:q rdfs:label 'q' .");
 
     assertThat(
-            DescriptionLayout.unnamedTerms(graph, new OwnStatements(graph, RESOURCE, null)).stream()
+            DescriptionLayout.unnamedTerms(graph, new OwnStatements(graph, RESOURCE)).stream()
                 .map(iri -> iri.replaceAll(".*[/#]", ""))
                 .collect(Collectors.joining(" ")))
         .isEqualTo("type label p A B");
@@ -279,7 +279,7 @@ class DescriptionLayoutTest {
     Names names =
         new Names(graph, LabelFiles.NONE, NamesTest.pages(Map.of("ex", "https://example.org/ns/")));
     return new DescriptionLayout(
-        graph, RESOURCE, new OwnStatements(graph, RESOURCE, null), continued, names, LANGUAGES);
+        graph, RESOURCE, new OwnStatements(graph, RESOURCE), continued, names, LANGUAGES);
   }
 
   static Node uri(String name) {

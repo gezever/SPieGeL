@@ -126,6 +126,12 @@ The link from the description, the list page with its pager, and its canonical U
 
 **Proves:** AC-4.1 to AC-4.4.
 
+As built:
+
+- **The name of the resource is asked for** with those of the property and the classes, because the description of a list page does not have it.
+- **A list of one page has no links to pages**, and the first page no link to itself.
+- The title has the property and the number of the page, so that open tabs can be told apart.
+
 ### 5. Error pages
 
 The choice between a page and JSON in the three places where errors are made, a text per kind of problem, and `Vary`.

@@ -72,8 +72,8 @@ class NamesTest {
         .extracting(name -> names.ofProperty(uri(name)).text().text())
         .containsExactly("described a", "found b", "own c", "shared d", "ex:e");
     // A class too, but a link always has a label or the full IRI
-    assertThat(names.ofClass(uri("d")).text().text()).isEqualTo("shared d");
-    assertThat(names.ofClass(uri("e")).text().text()).isEqualTo("https://example.org/ns/e");
+    assertThat(names.ofTerm(uri("d")).text().text()).isEqualTo("shared d");
+    assertThat(names.ofTerm(uri("e")).text().text()).isEqualTo("https://example.org/ns/e");
     assertThat(names.ofResource(uri("d")).text().text()).isEqualTo("https://example.org/ns/d");
   }
 
