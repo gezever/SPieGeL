@@ -116,6 +116,12 @@ The query for the first values, the default query without the members, and the l
 
 **Proves:** AC-2.1 to AC-2.7, AC-5.1, AC-5.3; and AC-5.2 again, by comparing the queries that are sent with those of feature 003.
 
+As built:
+
+- **The query for the first values sorts directly**, without the subquery of choice 1. It has no offset, and the trial showed that Virtuoso accepts that and that Fuseki is faster with it.
+- An endpoint has SPieGeL's default queries if neither it nor its tenant has a profile that replaces them.
+- For the rare characters of step 2, one more query can be needed for the first values too. That is the only exception to AC-2.7.
+
 ### 5. Closing
 
 - **Measure**, with the result in this plan, as in [feature 002](../002-cache-and-limits/plan.md#measured-performance): a page of 100 members, stored and not stored, in Turtle, JSON-LD and JSON; a `304`; and a description with large properties. Then the first, a middle and the last page of 100,000 members on Fuseki.
@@ -152,7 +158,7 @@ With this query, the time hardly depends on the page: the store sorts the whole 
 - **The time for a page grows with the length of the list.** A list of a million members can take several seconds and reach the time-out, on every page that is not stored. A cursor is the way out, and changes only the URIs that clients follow.
 - **A harvester that goes through a long list makes the store sort it once per page.** The pool and the limit per client bound that.
 - **A store can have a limit on the size of a result**, such as `ResultSetMaxRows` in Virtuoso, which public endpoints often set. Whether it also cuts off the sorted subquery has not been tried. It would end a list too soon, without an error. This has to be checked for each domain that declares a large property.
-- **A description that reaches the ceiling can lack the link to a list**, because the other queries are stopped. It has its mark, and the list can still be requested.
+- **A description that reaches the ceiling can lack the link to a list**, because the other queries are stopped. If the labels of the first members alone take more than twice the ceiling, members can be missing as well. It has its mark, and the list can still be requested.
 - **Which stores the domains use, and which properties are large in them**, has not been checked.
 
 ## Not in this plan

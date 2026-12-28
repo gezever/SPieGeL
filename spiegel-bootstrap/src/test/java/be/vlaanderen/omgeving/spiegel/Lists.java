@@ -32,11 +32,16 @@ final class Lists {
     collection(data, "bewaard", LID, 200);
     collection(data, "precies", LID, 100);
     collection(data, "klein", DEEL, 5);
+    collection(data, "enkel", DEEL, 2);
 
     // Several large properties, one of them with few values
     collection(data, "veel", LID, 3);
     collection(data, "veel", DEEL, 5);
     collection(data, "veel", SKOS.member.getURI(), 4);
+
+    // The same, for the levels of the configuration: the cache is shared
+    collection(data, "niveau", DEEL, 5);
+    collection(data, "niveau", SKOS.member.getURI(), 4);
 
     // Values that are no resources, and a large property of something else
     Resource mixed = collection(data, "gemengd", DEEL, 3);
@@ -51,6 +56,15 @@ final class Lists {
 
     // Only values of a large property
     data.createResource(ID + "collectie/kaal").addProperty(part, member(data, 1));
+  }
+
+  /** A resource with 50,000 members, which have no labels. */
+  static void addHugeTo(Model data) {
+    Resource huge = data.createResource(ID + "collectie/reus").addProperty(RDFS.label, "reus");
+    Property member = data.createProperty(LID);
+    for (int i = 0; i < 50_000; i++) {
+      huge.addProperty(member, data.createResource(ID + "stuk/" + i));
+    }
   }
 
   private static Resource manyParts(Model data, Resource resource) {

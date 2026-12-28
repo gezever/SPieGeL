@@ -10,12 +10,16 @@ import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ParameterizedSparqlString;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFLanguages;
@@ -26,7 +30,9 @@ import org.apache.jena.riot.system.ErrorHandlerFactory;
  * Describes resources with queries on one SPARQL endpoint, over the SPARQL 1.1 Protocol.
  *
  * <p>A query is sent as configured, with only {@code ?resource} filled in, so that the syntax of
- * one kind of store works too (ADR 0011). SPieGeL does not parse it.
+ * one kind of store works too (ADR 0011). SPieGeL does not parse it. Only its own default query is
+ * changed for an endpoint with large properties, whose first values then come from another query
+ * (ADR 0015).
  */
 public class SparqlEndpointRepository implements ResourceRepository {
 
@@ -70,15 +76,81 @@ public class SparqlEndpointRepository implements ResourceRepository {
   @Override
   public Optional<Description> findByResource(
       UserContext userContext, SpResource resource, Profile profile) {
+    DescriptionQueries configured = configuration.queries().get(resource.endpoint());
+    List<LargeProperty> large = configured.largeProperties();
+    boolean leavesOutMembers = configured.shipped() && !large.isEmpty();
     // All queries are filled in before the first is sent, so that a faulty one costs nothing.
     List<String> queries = queries(resource, profile);
-    BoundedGraph graph =
-        new BoundedGraph(configuration.queries().get(resource.endpoint()).maxTriples());
-    pool.run(
-        queries.stream().<Runnable>map(query -> () -> read(query, resource, graph)).toList(),
-        graph::isOverflown);
-    Description description = graph.toDescription();
+    BoundedGraph graph = new BoundedGraph(configured.maxTriples());
+    List<Runnable> tasks = new ArrayList<>();
+    queries.forEach(query -> tasks.add(() -> read(query, resource, graph)));
+    // Apart from the rest, to take out the members too many
+    BoundedGraph first = new BoundedGraph(2 * configured.maxTriples());
+    if (leavesOutMembers) {
+      String query = fillIn(ListQueries.firstMembers(large), resource.uri());
+      tasks.add(() -> read(query, resource, first));
+    }
+    pool.run(tasks, graph::isOverflown);
+    Set<String> continued;
+    if (!leavesOutMembers) {
+      continued = withLinks(graph.graph(), resource, large);
+    } else if (graph.isOverflown()) {
+      // The other query has been stopped, and can still be writing
+      continued = Set.of();
+    } else {
+      continued = addFirstMembers(graph, first, resource, large);
+    }
+    Description description = graph.toDescription(continued);
     return description.graph().isEmpty() ? Optional.empty() : Optional.of(description);
+  }
+
+  /**
+   * Adds the first page of each list to a description.
+   *
+   * @return the IRIs of the properties that have more members
+   */
+  private Set<String> addFirstMembers(
+      BoundedGraph description,
+      BoundedGraph answer,
+      SpResource resource,
+      List<LargeProperty> properties) {
+    Graph found = answer.graph();
+    found.getPrefixMapping().getNsPrefixMap().forEach(description::prefix);
+    Set<String> continued = new HashSet<>();
+    List<MemberSelection> selections = new ArrayList<>();
+    for (LargeProperty property : properties) {
+      MemberSelection selection = select(found, resource, property, 1);
+      selections.add(selection);
+      if (selection.hasMore()) {
+        continued.add(property.iri());
+      }
+    }
+    for (MemberSelection selection : selections) {
+      description.addAll(selection.links());
+    }
+    description.addAll(MemberSelection.labels(found, resource.uri(), properties, selections));
+    if (answer.isOverflown()) {
+      // It is not defined what is missing. A list that is known to exist gets its link, but another
+      // query to find the rest would cost more than an incomplete description is worth
+      description.markOverflown();
+      continued.addAll(withLinks(found, resource, properties));
+    }
+    return continued;
+  }
+
+  /** The IRIs of the properties for which the resource has a link in a graph. */
+  private static Set<String> withLinks(
+      Graph graph, SpResource resource, List<LargeProperty> properties) {
+    Node subject = NodeFactory.createURI(resource.uri());
+    return properties.stream()
+        .map(LargeProperty::iri)
+        .filter(
+            property ->
+                graph
+                    .find(subject, NodeFactory.createURI(property), Node.ANY)
+                    .filterKeep(triple -> triple.getObject().isURI())
+                    .hasNext())
+        .collect(Collectors.toSet());
   }
 
   @Override
@@ -136,8 +208,13 @@ public class SparqlEndpointRepository implements ResourceRepository {
   }
 
   private List<String> queries(SpResource resource, Profile profile) {
-    List<String> templates =
-        configuration.queries().get(resource.endpoint()).byProfile().get(profile.name());
+    DescriptionQueries configured = configuration.queries().get(resource.endpoint());
+    List<LargeProperty> large = configured.largeProperties();
+    List<String> templates = configured.byProfile().get(profile.name());
+    if (configured.shipped() && !large.isEmpty()) {
+      templates =
+          templates.stream().map(query -> ListQueries.withoutMembers(query, large)).toList();
+    }
     List<String> queries = new ArrayList<>();
     for (String template : templates) {
       try {

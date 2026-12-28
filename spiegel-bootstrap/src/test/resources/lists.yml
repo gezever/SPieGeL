@@ -31,6 +31,11 @@ spiegel:
             only:
               queries:
                 - "CONSTRUCT { ?resource ?p ?o } WHERE { ?resource ?p ?o FILTER (?p != <https://example.org/ns/lid>) }"
+        other: # its own list replaces that of the defaults
+          kind: document
+          path: /other/{id}
+          resource: "{base}/id/collectie/{id}"
+          large-properties: [{ property: "ex:deel", page-size: 4 }]
         none:
           kind: document
           path: /none/{id}

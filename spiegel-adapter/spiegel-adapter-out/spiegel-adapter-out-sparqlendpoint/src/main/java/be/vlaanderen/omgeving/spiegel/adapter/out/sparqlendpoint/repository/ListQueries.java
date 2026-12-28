@@ -1,6 +1,8 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Makes the queries for the values of large properties (ADR 0015). In all of them, {@code
@@ -28,7 +30,59 @@ final class ListQueries {
       PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
       """;
 
+  /** The part of the shipped query that gives the values of the resource itself. */
+  private static final String OWN_VALUES =
+      """
+          ?resource ?property ?value .
+          BIND (?resource AS ?subject)
+      """;
+
   private ListQueries() {}
+
+  /**
+   * The shipped query for a description, without the members of the lists. Other values of the same
+   * properties stay, and so do the properties of nested blank nodes.
+   */
+  static String withoutMembers(String shipped, List<LargeProperty> properties) {
+    if (!shipped.contains(OWN_VALUES)) {
+      throw new IllegalArgumentException("Not the shipped query");
+    }
+    String iris =
+        properties.stream()
+            .map(property -> "<" + property.iri() + ">")
+            .collect(Collectors.joining(", "));
+    String filter = "    FILTER (!isIRI(?value) || ?property NOT IN (" + iris + "))\n";
+    return shipped.replace(OWN_VALUES, OWN_VALUES.replaceFirst("(?m)^ *BIND", filter + "$0"));
+  }
+
+  /**
+   * The first members of each list and the one after them, with their labels and types. Without an
+   * offset, Virtuoso can sort them directly, and Fuseki is faster that way.
+   */
+  static String firstMembers(List<LargeProperty> properties) {
+    String lists =
+        properties.stream()
+            .map(
+                property ->
+                    """
+                      {
+                        {
+                          SELECT DISTINCT ?member
+                          WHERE { ?resource <%1$s> ?member . FILTER isIRI(?member) }
+                          ORDER BY STR(?member)
+                          LIMIT %2$d
+                        }
+                        BIND (<%1$s> AS ?property)
+                      }
+                    """
+                        .formatted(property.iri(), property.pageSize() + 1))
+            .collect(Collectors.joining("  UNION\n"));
+    return prefixes(properties)
+        + "CONSTRUCT { ?resource ?property ?member . ?member ?presentation ?text . }\nWHERE {\n"
+        + lists
+        + LABELS
+        + "}\n";
+  }
 
   /** The members of a page and the one after them, with their labels and types. */
   static String page(LargeProperty property, int number) {
@@ -51,7 +105,7 @@ final class ListQueries {
   private static String page(
       LargeProperty property, int number, int limit, String template, String labels) {
     long offset = (number - 1L) * property.pageSize();
-    return prefixes(property)
+    return prefixes(List.of(property))
         + """
         CONSTRUCT { ?resource <%1$s> ?member . %2$s }
         WHERE {
@@ -71,10 +125,13 @@ final class ListQueries {
             .formatted(property.iri(), template, limit, offset, labels);
   }
 
-  private static String prefixes(LargeProperty property) {
-    String line = "PREFIX %s: <%s>\n".formatted(property.prefix(), property.namespace());
-    // The labels need the usual meaning of these names, whatever the tenant calls so
-    boolean isTaken = PREFIXES.contains("PREFIX " + property.prefix() + ": ");
-    return isTaken ? PREFIXES : PREFIXES + line;
+  /** With the names of the properties too, because a store can give them to the client. */
+  private static String prefixes(List<LargeProperty> properties) {
+    return properties.stream()
+        // The labels need the usual meaning of these names, whatever the tenant calls so
+        .filter(property -> !PREFIXES.contains("PREFIX " + property.prefix() + ": "))
+        .map(property -> "PREFIX %s: <%s>\n".formatted(property.prefix(), property.namespace()))
+        .distinct()
+        .collect(Collectors.joining("", PREFIXES, ""));
   }
 }
