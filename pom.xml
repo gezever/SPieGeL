@@ -45,6 +45,8 @@
   </modules>
 
   <properties>
+    <!-- Only spiegel-bootstrap runs, also if Maven builds the modules it needs (-am) -->
+    <spring-boot.run.skip>true</spring-boot.run.skip>
     <java.version>21</java.version>
     <maven.compiler.source>21</maven.compiler.source>
     <maven.compiler.target>21</maven.compiler.target>
@@ -58,12 +60,12 @@
     <require.maven.version>3.9</require.maven.version>
 
     <fmt.version>2.29</fmt.version>
-    <google-java-format.version>1.33.0</google-java-format.version>
+    <google-java-format.version>1.35.0</google-java-format.version>
 
     <!-- Libraries -->
     <archunit.version>1.5.1</archunit.version>
 
-    <commons.rdf.version>0.5.0</commons.rdf.version>
+    <commons-io.version>2.22.0</commons-io.version>
     <jena.version>6.2.0</jena.version>
   </properties>
 
@@ -73,25 +75,18 @@
         <groupId>org.apache.jena</groupId>
         <artifactId>jena-arq</artifactId>
         <version>${jena.version}</version>
-        <exclusions>
-          <exclusion>
-            <groupId>commons-io</groupId>
-            <artifactId>commons-io</artifactId>
-          </exclusion>
-        </exclusions>
+      </dependency>
+      <!-- Jena's own dependencies ask for different versions; this is the one of Jena itself -->
+      <dependency>
+        <groupId>commons-io</groupId>
+        <artifactId>commons-io</artifactId>
+        <version>${commons-io.version}</version>
       </dependency>
 
-      <!-- Apache Commons RDF -->
       <dependency>
-        <groupId>org.apache.commons</groupId>
-        <artifactId>commons-rdf-api</artifactId>
-        <version>${commons.rdf.version}</version>
-      </dependency>
-      <!-- Apache Commons RDF and at least one of its implementations: -->
-      <dependency>
-        <groupId>org.apache.commons</groupId>
-        <artifactId>commons-rdf-simple</artifactId>
-        <version>${commons.rdf.version}</version>
+        <groupId>org.apache.jena</groupId>
+        <artifactId>jena-core</artifactId>
+        <version>${jena.version}</version>
       </dependency>
       <dependency>
         <groupId>com.tngtech.archunit</groupId>

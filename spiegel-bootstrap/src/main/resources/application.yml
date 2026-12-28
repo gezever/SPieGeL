@@ -1,19 +1,37 @@
 spring:
   application:
     name: spiegel
-  mvc:
-    problemdetails:
+  threads:
+    virtual:
+      # A request that waits for a slow data source does not hold up the others
       enabled: true
-    contentnegotiation:
-      favor-parameter: true
-      parameter-name: _format
-      media-types:
-        ttl: text/turtle
-        nt: application/n-triples
-        rdf: application/rdf+xml
-        jsonld: application/ld+json
-        rj: application/rdf+json
-        html: text/html
+  web:
+    resources:
+      # Only configured endpoints answer, so nothing is served from the classpath
+      add-mappings: false
+
+server:
+  # Tomcat reads the X-Forwarded-* headers, but only from the proxies that are configured here as a
+  # regular expression. Spring Boot's default trusts every private address; SPieGeL trusts none.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      host-header: X-Forwarded-Host
+      internal-proxies: ""
+
+logging:
+  structured:
+    format:
+      # One JSON object per line, in the Elastic Common Schema (NFR-OPS-05)
+      console: ecs
+  level:
+    # Every request already has its own log entry
+    org.springframework.web.servlet.PageNotFound: error
+    # Jena quotes an answer that it cannot read; the log entry of the request says what went wrong
+    org.apache.jena.riot: "off"
+    # Tomcat quotes a request that it refuses, with the query values that may not be logged (ADR 0018)
+    org.apache.coyote: warn
+    org.apache.tomcat.util.http: warn
 
 management:
   endpoints:
@@ -25,7 +43,3 @@ management:
     health:
       probes:
         enabled: true
-
-spiegel:
-  baseUrl: https://data.omgeving.vlaanderen.be
-  sparqlEndpointUrl: https://data-ontwikkel.omgeving.vlaanderen.be/sparql
