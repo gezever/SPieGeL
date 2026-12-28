@@ -101,7 +101,8 @@ final class DocumentController implements EndpointController {
             endpoint.resource().expand(base, requested.variables()),
             base + requested.path(),
             requested.variables(),
-            endpoint.key());
+            endpoint.key(),
+            endpoint.largeProperties());
     Profile profile = new Profile(endpoint.defaultProfile());
     IfNoneMatch known = IfNoneMatch.of(request);
     ResponseEntity<byte[]> notModified =

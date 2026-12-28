@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,7 +22,8 @@ class ResourceMapperTest {
   })
   @DisplayName("ADR 0031, decision 11: a URI is split so that its parts make up the same URI")
   void splitsUri(String uri, String namespace, String pad, String localid) {
-    SpResource resource = ResourceMapper.toResource(uri, "https://x/doc", Map.of(), "endpoint");
+    SpResource resource =
+        ResourceMapper.toResource(uri, "https://x/doc", Map.of(), "endpoint", List.of());
 
     assertThat(resource)
         .extracting(SpResource::namespace, SpResource::pad, SpResource::localid, SpResource::uri)

@@ -1,5 +1,6 @@
 package be.vlaanderen.omgeving.spiegel.model;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -23,6 +24,8 @@ import java.util.Objects;
  *     percent-encoded; may be empty
  * @param endpoint the key of the endpoint that describes the resource. The core passes it on
  *     without interpreting it
+ * @param lists the paged lists that the resource can have, one for each large property of the
+ *     endpoint, whether or not it has values for them
  */
 public record SpResource(
     String namespace,
@@ -30,7 +33,8 @@ public record SpResource(
     String localid,
     String documentUri,
     Map<String, String> variables,
-    String endpoint) {
+    String endpoint,
+    List<ResourceList> lists) {
 
   public SpResource {
     Objects.requireNonNull(namespace, "namespace");
@@ -39,6 +43,7 @@ public record SpResource(
     Objects.requireNonNull(documentUri, "documentUri");
     Objects.requireNonNull(endpoint, "endpoint");
     variables = Map.copyOf(variables);
+    lists = List.copyOf(lists);
   }
 
   /** The URI of the resource. */

@@ -20,7 +20,7 @@ Choices 1 to 4 rest on a trial that was run on 2026-12-28 with a list of 100,000
 ### The queries
 
 1. **The members are sorted in a subquery, and the limit and offset are outside it.** Virtuoso refuses to sort more than 10,000 rows for a limit with an offset, which a plain query reaches at page 100. In this form it gives every page. It costs Fuseki the advantage that it has on the first page of a plain query, 0.5 s instead of 0.06 s for 100,000 members. One form for all stores is worth that; the page is stored afterwards.
-2. **They are sorted with `ORDER BY STR(?member)`.** Both stores then use the order of the code points. `ORDER BY ?member` gave the same order, but was slower on Virtuoso.
+2. **They are sorted with `ORDER BY STR(?member)`.** In the trial, both stores then used the order of the code points. `ORDER BY ?member` gave the same order, but was slower on Virtuoso.
 3. **One query fetches the first values of all large properties**, as a `UNION` of one such subquery per property. It runs next to the query for the description, in the pool as it is.
 4. **The default query leaves the members out** with a filter on its first part: the value is not an IRI, or the property is not a large one. The other parts are about blank nodes and stay as they are. Without large properties, SPieGeL sends the query as it ships it, to the letter.
 5. **The queries are made at the start**, from the configured IRIs, which are checked as IRIs there. For a request, SPieGeL only fills in the resource, as a term, and the offset, which it has calculated itself (NFR-SEC-04).
@@ -90,6 +90,11 @@ As built:
 The query for a page, the member too many, the second query at the ceiling, and the service with its key. Unit tests for what has many cases: the order of unusual characters, a list that ends exactly at a page, a member with two reasons to be there, and an answer that is cut off.
 
 **Proves:** the rules behind Stories 1 and 4, not yet end to end.
+
+As built:
+
+- **Not every store sorts by code point.** Jena, and so Fuseki, compares the halves of UTF-16; the trial had no characters that show the difference. A member could then be on two pages and another on none. When the two orders disagree about which member is the one too many, SPieGeL asks for exactly the members of the page. That takes an IRI with an emoji or another character outside the basic plane, next to one from U+E000 on, so it hardly ever costs a query.
+- The members too many of a page and of the first values are taken out by one class, `MemberSelection`.
 
 ### 3. Serve the pages
 

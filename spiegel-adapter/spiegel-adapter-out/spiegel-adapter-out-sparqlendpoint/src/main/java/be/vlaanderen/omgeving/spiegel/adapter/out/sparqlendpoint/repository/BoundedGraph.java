@@ -56,6 +56,25 @@ final class BoundedGraph extends StreamRDFWrapper {
     }
   }
 
+  /**
+   * Adds triples, as far as there is room.
+   *
+   * @return whether there was room for all
+   */
+  synchronized boolean addAll(Iterable<Triple> triples) {
+    try {
+      triples.forEach(this::triple);
+      return true;
+    } catch (CeilingReachedException e) {
+      return false;
+    }
+  }
+
+  /** What has been read. Nobody may read into it any more. */
+  synchronized Graph graph() {
+    return graph;
+  }
+
   /** Whether there were more triples than the ceiling allows. */
   synchronized boolean isOverflown() {
     return overflown;

@@ -111,7 +111,8 @@ class SparqlEndpointConnectionTest {
             "42",
             "https://data.example.org/doc/organisatie/42",
             Map.of(),
-            "example.description");
+            "example.description",
+            List.of());
     return repository.findByResource(UserContext.ANONYMOUS, resource, new Profile("default"));
   }
 }

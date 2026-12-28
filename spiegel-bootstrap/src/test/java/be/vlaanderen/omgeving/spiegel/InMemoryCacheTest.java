@@ -154,7 +154,7 @@ class InMemoryCacheTest {
 
   private static CacheKey key(String prefix, int number) {
     String uri = prefix + number;
-    return new CacheKey("example.doc", uri, uri, "default", AccessLevel.PUBLIC, "");
+    return new CacheKey("example.doc", uri, uri, "default", null, AccessLevel.PUBLIC, "");
   }
 
   private static CacheEntry description(int triples, String text) {

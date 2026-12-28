@@ -1,8 +1,11 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.model.Description;
+import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
@@ -12,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ParameterizedSparqlString;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFLanguages;
@@ -75,6 +79,60 @@ public class SparqlEndpointRepository implements ResourceRepository {
         graph::isOverflown);
     Description description = graph.toDescription();
     return description.graph().isEmpty() ? Optional.empty() : Optional.of(description);
+  }
+
+  @Override
+  public Optional<Description> findPage(
+      UserContext userContext, SpResource resource, ListPage page) {
+    DescriptionQueries queries = configuration.queries().get(resource.endpoint());
+    LargeProperty property =
+        queries.largeProperties().stream()
+            .filter(large -> large.iri().equals(page.list().property()))
+            .findFirst()
+            .orElseThrow();
+    // Room for the member too many as well. What the page holds in the end is bounded below.
+    BoundedGraph answer = new BoundedGraph(2 * queries.maxTriples());
+    run(ListQueries.page(property, page.number()), resource, answer);
+    // It is not defined what is missing above the ceiling, but a page has to hold the right members
+    Graph members =
+        answer.isOverflown()
+            ? members(property, page.number(), property.pageSize() + 1, resource)
+            : answer.graph();
+    MemberSelection selection = select(members, resource, property, page.number());
+    if (selection.links().isEmpty()) {
+      return Optional.empty();
+    }
+    BoundedGraph result = new BoundedGraph(queries.maxTriples());
+    answer.graph().getPrefixMapping().getNsPrefixMap().forEach(result::prefix);
+    result.addAll(selection.links());
+    boolean complete =
+        result.addAll(
+                MemberSelection.labels(
+                    answer.graph(), resource.uri(), List.of(property), List.of(selection)))
+            && !answer.isOverflown();
+    return Optional.of(
+        new Description(
+            result.graph(), complete, selection.hasMore() ? Set.of(property.iri()) : Set.of()));
+  }
+
+  private MemberSelection select(
+      Graph answer, SpResource resource, LargeProperty property, int page) {
+    return MemberSelection.of(
+        answer,
+        resource.uri(),
+        property,
+        () -> members(property, page, property.pageSize(), resource));
+  }
+
+  private Graph members(LargeProperty property, int page, int limit, SpResource resource) {
+    BoundedGraph members = new BoundedGraph(limit);
+    run(ListQueries.members(property, page, limit), resource, members);
+    return members.graph();
+  }
+
+  private void run(String template, SpResource resource, BoundedGraph answer) {
+    String query = fillIn(template, resource.uri());
+    pool.run(List.of(() -> read(query, resource, answer)), answer::isOverflown);
   }
 
   private List<String> queries(SpResource resource, Profile profile) {
