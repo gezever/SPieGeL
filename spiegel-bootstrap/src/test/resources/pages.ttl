@@ -42,3 +42,11 @@ p:vormen a ex:Vormen ;
   ex:niets [] ;
   ex:tekst "Eerste regel\n  Tweede regel"@nl , "\u0645\u0631\u062D\u0628\u0627"@ar--rtl .
 _:g ex:naam "gedeeld" .
+
+# What makes a narrow screen scroll sideways, if nothing is done about it
+p:lang a ex:Lang ;
+  rdfs:label "Hottentottententententoonstellingskaartjesverkoopstersopleidingsinstituut"@nl ;
+  ex:tekst "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ;
+  ex:zie <https://example.org/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/lang/> , <urn:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx> ;
+  ex:adres [ ex:adres [ ex:adres [ ex:adres [ ex:zie <https://example.org/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy> ] ] ] ] ;
+  <https://example.org/ns/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz> "x"^^<https://example.org/types/tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt> .

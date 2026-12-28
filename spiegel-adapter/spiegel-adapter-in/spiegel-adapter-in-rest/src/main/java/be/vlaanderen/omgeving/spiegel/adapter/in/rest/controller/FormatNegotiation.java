@@ -2,7 +2,6 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -55,7 +54,20 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
                       ProblemType.NOT_ACCEPTABLE,
                       "The value of _format is not one of " + extensions() + "."));
     }
-    List<MediaType> ranges = accept(request);
+    String[] headers = request.getHeaderValues(HttpHeaders.ACCEPT);
+    return accepted(headers == null ? List.of() : List.of(headers)).stream()
+        .map(Format::mediaType)
+        .toList();
+  }
+
+  /**
+   * The formats that a client accepts, the best first.
+   *
+   * @param headers its {@code Accept} headers; without one, it accepts everything
+   * @throws ProblemException if it accepts none, or if the headers cannot be read
+   */
+  List<Format> accepted(List<String> headers) {
+    List<MediaType> ranges = parse(headers);
     Map<Format, Double> qualities = new EnumMap<>(Format.class);
     for (Format format : formats) {
       ranges.stream()
@@ -72,7 +84,7 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
     // The map has SPieGeL's order, and sorting keeps that between equals.
     return qualities.entrySet().stream()
         .sorted(Map.Entry.<Format, Double>comparingByValue().reversed())
-        .map(entry -> entry.getKey().mediaType())
+        .map(Map.Entry::getKey)
         .toList();
   }
 
@@ -93,11 +105,9 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
     }
   }
 
-  private static List<MediaType> accept(NativeWebRequest request) {
-    String[] headers = request.getHeaderValues(HttpHeaders.ACCEPT);
+  private static List<MediaType> parse(List<String> headers) {
     try {
-      List<MediaType> ranges =
-          headers == null ? List.of() : MediaType.parseMediaTypes(Arrays.asList(headers));
+      List<MediaType> ranges = MediaType.parseMediaTypes(headers);
       return ranges.isEmpty() ? List.of(MediaType.ALL) : ranges;
     } catch (IllegalArgumentException e) {
       throw new ProblemException(

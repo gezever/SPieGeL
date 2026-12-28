@@ -14,9 +14,15 @@ import java.util.List;
 public record Frame(String language, Text tenant, String stylesheet, String icon) {
 
   /** The frame of an answer that belongs to no tenant. */
-  static final Frame WITHOUT_TENANT = new Frame("en", null, null, null);
+  private static final Frame WITHOUT_TENANT = new Frame("en", null, null, null);
 
+  /**
+   * @param tenant the tenant of the page, or {@code null} if there is none
+   */
   static Frame of(TenantConfiguration tenant) {
+    if (tenant == null) {
+      return WITHOUT_TENANT;
+    }
     String language = tenant.pages().languages().spoken();
     return new Frame(
         language,

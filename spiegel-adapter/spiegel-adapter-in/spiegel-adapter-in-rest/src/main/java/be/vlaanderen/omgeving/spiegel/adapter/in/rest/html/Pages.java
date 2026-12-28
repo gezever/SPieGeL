@@ -7,10 +7,12 @@ import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
+import java.nio.charset.StandardCharsets;
 import java.util.SequencedSet;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.NodeFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 /** Makes the pages for people out of descriptions (ADR 0027). */
@@ -25,6 +27,9 @@ public class Pages {
       "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none';"
           + " frame-ancestors 'none'";
 
+  public static final MediaType CONTENT_TYPE =
+      new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8);
+
   private final GetLabelsUseCase getLabels;
   private final PageRenderer renderer;
 
@@ -33,14 +38,14 @@ public class Pages {
     this.renderer = renderer;
   }
 
-  /** The headers that only pages have. */
+  /**
+   * The headers that only pages have.
+   *
+   * @param tenant the tenant of the page, or {@code null} if there is none
+   */
   public static HttpHeaders headers(TenantConfiguration tenant) {
-    return headers(Frame.of(tenant).language());
-  }
-
-  static HttpHeaders headers(String language) {
     HttpHeaders headers = new HttpHeaders();
-    headers.set(HttpHeaders.CONTENT_LANGUAGE, language);
+    headers.set(HttpHeaders.CONTENT_LANGUAGE, Frame.of(tenant).language());
     headers.set("Content-Security-Policy", SECURITY_POLICY);
     return headers;
   }
@@ -81,6 +86,15 @@ public class Pages {
     Names names = new Names(description.graph(), labels.labels(), tenant.pages());
     ValueOrder order = new ValueOrder(tenant.pages().languages());
     return render("list", tenant, layout.content(names, order, links), labels);
+  }
+
+  /**
+   * Makes the page of an error.
+   *
+   * @param tenant the tenant of the request, or {@code null} if there is none
+   */
+  public byte[] error(TenantConfiguration tenant, ErrorPage page) {
+    return renderer.render("error", Frame.of(tenant), page);
   }
 
   private FoundLabels find(SpResource resource, SequencedSet<String> terms) {

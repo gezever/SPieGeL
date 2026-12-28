@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${frame.language}">
+<head>
+<th:block th:replace="~{spiegel/frame :: head(#{${'error.' + page.kind + '.title'}})}"></th:block>
+</head>
+<body>
+<th:block th:replace="~{spiegel/frame :: top}"></th:block>
+<main id="content" tabindex="-1">
+<h1 th:text="#{${'error.' + page.kind + '.title'}}"></h1>
+<p th:text="#{${'error.' + page.kind + '.text'}}"></p>
+<p th:if="${page.seconds == null}" th:text="#{${'error.' + page.kind + '.again'}}"></p>
+<p th:if="${page.seconds != null}" th:text="#{error.wait(${page.seconds})}"></p>
+<p><th:block th:text="#{error.identifier}"></th:block> <span class="uri" th:text="${page.identifier}"></span></p>
+</main>
+</body>
+</html>

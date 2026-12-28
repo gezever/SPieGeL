@@ -138,6 +138,14 @@ The choice between a page and JSON in the three places where errors are made, a 
 
 **Proves:** AC-5.1 to AC-5.5.
 
+As built:
+
+- **A URL with two formats, or with one that does not exist, names none**, so that `Accept` decides about the form of that error. The error for an unknown `_format` therefore also has `Vary: Accept` now.
+- **The page does not show the `detail` of a problem**, because that is in English and about parameters. Each kind of problem has a title, an explanation and an advice in both languages, and a test checks that none is missing.
+- **If the page of an error cannot be made, the error is JSON**, with the status of the first error.
+- **A request line that Tomcat cannot read gives JSON**, because Tomcat stops before it reads `Accept`. Browsers do not send such lines. An encoding that is wrong, such as `%zz`, gives a page.
+- Spring creates the valve for Tomcat now, so that it can use the same class.
+
 ### 6. In real browsers
 
 The profile `browser`: axe on a description, a list and an error page; keyboard, 320 pixels and no JavaScript; what the browser asks for and what the policy blocks; and data that tries to break out. In Chromium and Firefox.

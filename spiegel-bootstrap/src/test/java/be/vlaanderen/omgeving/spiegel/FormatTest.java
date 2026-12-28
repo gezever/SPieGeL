@@ -208,7 +208,8 @@ class FormatTest {
       assertThat(response.body())
           .contains(
               "\"detail\":\"The value of _format is not one of html, ttl, jsonld, nt, rdf and rj.\"");
-      assertThat(header(response, "Vary")).isNull();
+      // The error itself has the form that Accept asks for
+      assertThat(header(response, "Vary")).isEqualTo("Accept");
     }
   }
 
@@ -223,7 +224,7 @@ class FormatTest {
   void refusesContradiction(String path) throws Exception {
     // Java's HTTP client refuses to send a broken percent-encoding
     if (path.contains("%zz")) {
-      assertThat(http.raw(path))
+      assertThat(http.rawRequest("GET " + path + " HTTP/1.1", "Accept: text/turtle"))
           .startsWith("HTTP/1.1 400")
           .contains(
               "https://w3id.org/spiegel/problem/invalid-request",

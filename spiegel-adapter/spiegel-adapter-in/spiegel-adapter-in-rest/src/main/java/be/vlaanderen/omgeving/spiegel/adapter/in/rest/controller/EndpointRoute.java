@@ -71,7 +71,8 @@ record EndpointRoute(TenantConfiguration tenant, PathTemplate path, Format forma
     }
   }
 
-  private static Format suffixOf(String path) {
+  /** The format in whose suffix a path ends, or {@code null}. */
+  static Format suffixOf(String path) {
     for (Format format : Format.values()) {
       if (path.endsWith(format.suffix())) {
         return format;

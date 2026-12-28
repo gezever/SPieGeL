@@ -1,7 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
-import java.nio.charset.StandardCharsets;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Pages;
 import java.util.Arrays;
 import java.util.List;
 import org.apache.jena.riot.RDFFormat;
@@ -53,6 +53,14 @@ enum Format {
     throw new IllegalArgumentException("No format for " + mediaType);
   }
 
+  /** The format with a value of {@code _format}, or {@code null}. */
+  static Format ofExtension(String extension) {
+    return Arrays.stream(values())
+        .filter(format -> format.extension.equals(extension))
+        .findFirst()
+        .orElse(null);
+  }
+
   /** The name of this format, for people. */
   String label() {
     return label;
@@ -74,7 +82,7 @@ enum Format {
 
   /** The media type as it is in a response. */
   MediaType contentType() {
-    return this == HTML ? new MediaType(mediaType, StandardCharsets.UTF_8) : mediaType;
+    return this == HTML ? Pages.CONTENT_TYPE : mediaType;
   }
 
   /** Whether this is the document that JSON-LD cannot always express. */

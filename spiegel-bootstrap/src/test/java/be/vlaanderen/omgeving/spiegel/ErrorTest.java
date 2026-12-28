@@ -64,9 +64,8 @@ class ErrorTest {
   @LocalServerPort private int port;
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"text/turtle", "text/html", "application/json", "image/png", "text/turtle;q=abc"})
-  @DisplayName("AC-4.1 an error is problem+json, whatever the client accepts")
+  @ValueSource(strings = {"text/turtle", "application/json", "image/png", "text/turtle;q=abc"})
+  @DisplayName("AC-4.1 an error is problem+json, unless the client would have got a page")
   void answersProblem(String accept) {
     assertProblem(new Http(port).get("/nothing", "Accept", accept), 404, "not-found");
   }
@@ -140,7 +139,7 @@ class ErrorTest {
   @ValueSource(strings = {"/id/a/<b>", "/id/a/%zz"})
   @DisplayName("AC-4.1, AC-4.7 a path that Tomcat itself refuses gives a problem, logged once")
   void answersProblemForUnreadablePath(String path, CapturedOutput output) throws IOException {
-    String response = new Http(port).raw(path);
+    String response = new Http(port).rawRequest("GET " + path + " HTTP/1.1", "Accept: text/turtle");
 
     assertThat(response)
         .startsWith("HTTP/1.1 400")
@@ -175,7 +174,11 @@ class ErrorTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"GET / HTTP/2.5", "GET / HTTP/1.1\r\nTransfer-Encoding: foo"})
+  @ValueSource(
+      strings = {
+        "GET / HTTP/2.5\r\nAccept: text/turtle",
+        "GET / HTTP/1.1\r\nAccept: text/turtle\r\nTransfer-Encoding: foo"
+      })
   @DisplayName("AC-4.1 a request in an unknown version or encoding is the client's error")
   void blamesClientForUnknownProtocol(String request) throws IOException {
     assertThat(new Http(port).rawRequest(request))
