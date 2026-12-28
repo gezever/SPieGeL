@@ -138,7 +138,7 @@ A `sparql` endpoint is by default at `/sparql`; a tenant can have several ([ADR 
 
 The interactive components (incoming relations, the hierarchy, the collection table) request more data after the page has loaded. A map of the resource's own geometries does not: its data is already in the page.
 
-They request **paged lists**, which are Linked Data resources in their own right ([ADR 0015](../../adr/0015-paged-lists-as-resources.md)): `?_property=…` for the values of a property of the subject, `?_inverse=…` for the resources that refer to it through one predicate, and `?_inverse` alone for the overview of incoming predicates with a bounded count each. A component asks for JSON-LD with SPieGeL's fixed `@context`; a harvester can ask for the same list in Turtle. Each page is described with Hydra and links to the next one, so no total is needed.
+They request **paged lists**, which are Linked Data resources in their own right ([ADR 0015](../../adr/0015-paged-lists-as-resources.md)): `?_property=…` for the values of a property of the subject, `?_inverse=…` for the resources that refer to it through one predicate, and `?_inverse` alone for the overview of incoming predicates with a bounded count each. A component asks for JSON-LD, with the names of the domain's own context; a harvester can ask for the same list in Turtle. Each page is described with Hydra and links to the next one, so no total is needed.
 
 A list follows the same steps as dereferencing: tenant, identity, rate limit, cache under the data version with the access level in the key, and bounded queries with `LIMIT N+1`. Its queries are SPieGeL's default templates or the tenant's own queries, known to the SPARQL adapter. Nothing is queried through `/sparql` from the browser.
 

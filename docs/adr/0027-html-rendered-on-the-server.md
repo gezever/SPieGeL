@@ -41,7 +41,7 @@ The one real advantage of a one-page application is that the global header and f
 - Every page pays for the global header, which the predecessor's site does not load. SPieGeL accepts that cost and reduces it as in decision 5. A one-page application, or partial navigation, can still be added later on top of pages rendered on the server; the reverse, making a one-page application crawlable afterwards, is much harder.
 - The Speculation Rules header and the back/forward cache become requirements of feature 005, and CSP must allow the external rules file.
 - The same advice raised points that this record does not decide. Two of them differ from earlier decisions and stay open until they are discussed:
-    - **keyset instead of offset pagination** for paged lists, which [ADR 0015](0015-paged-lists-as-resources.md) (decision 7) solves with offsets and mentions a cursor only as a later way out;
+    - **keyset instead of offset pagination** for paged lists, which [ADR 0015](0015-paged-lists-as-resources.md) (decision 7) solves with offsets and mentions a cursor only as a later way out. *Answered on 2026-12-28, with [feature 004](../specs/004-paged-lists/spec.md#questions-and-answers): offsets;*
     - **crawlable list pages**, while [ADR 0019](0019-findability.md) excludes `?_page`, `?_property` and `?_inverse` in `robots.txt` and lists only entry points in the sitemap.
 
   How an HTTP cache in front of SPieGeL handles negotiated responses is [open question 43](../analysis/06-open-questions.md#architecture-and-operations). Whether to reuse an existing identifier for the profile widget, and login in the header, belong to access levels in phase 2 (FR-AC-01).

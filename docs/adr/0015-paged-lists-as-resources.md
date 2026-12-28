@@ -55,3 +55,14 @@ The [Hydra](https://www.hydra-cg.com/spec/latest/core/) vocabulary describes a p
 - Hydra is a Community Group draft that hardly moves. SPieGeL uses only its stable core terms.
 
 *Amended on 2026-12-17:* incoming relations can be part of a description, if the queries of the endpoint's profile fetch them ([ADR 0032](0032-configured-queries-define-a-description.md)). The default queries do not. The lists of this decision do not change, and remain the way to go through a large number of incoming relations.
+
+*Amended on 2026-12-28*, with the answers to the questions of [feature 004](../specs/004-paged-lists/spec.md#questions-and-answers):
+
+- **A description links to its list with `hydra:collection`** (decision 5), which leads from a resource to a collection. `hydra:view` leads from a collection to its pages. `hydra:memberAssertion` says which resource and property a list belongs to.
+- **Only values that are IRIs are paged.** Texts, numbers and blank nodes stay in the description, because Hydra's members are resources, and a blank node has no identity from one query to the next.
+- **A page also holds the triples of the data itself,** so that a client that merges the pages has the data without knowing Hydra.
+- **A member has its labels in all languages** (decision 6), as in every RDF format. HTML chooses one.
+- **SPieGeL ships no large properties** (decision 4). A deployment declares them, for all domains or for one. Otherwise every description would cost an extra query.
+- **There is no fixed context for lists** (decision 10). They use the context of the domain, as decision 7 of [ADR 0017](0017-framed-json-ld-with-a-frozen-context.md) says, because a page also holds the domain's own classes and labels.
+- **Page numbers stay** (decision 7), after a trial with 100,000 members on Virtuoso and Fuseki. The members have to be sorted in a subquery, with the limit and offset outside it, because Virtuoso otherwise refuses more than 10,000 rows.
+- **`_inverse` and counts** (decisions 3 and 8) come later, with the exploration of FR-HTML-05.

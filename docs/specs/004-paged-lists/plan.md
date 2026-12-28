@@ -1,0 +1,143 @@
+# Implementation plan: Feature 004
+
+**Status:** Approved on 2026-12-28
+**Date:** 2026-12-28
+**Specification:** [Page through large properties](spec.md)
+
+The specification says *what* to build; this plan says in which order, what has been decided on the way, and which test proves what. It does not spell out code.
+
+## Way of working
+
+As in [feature 001](../001-dereference-resource-as-rdf/plan.md#way-of-working): a branch, `004-paged-lists`, and at least one commit per step; failing tests first; each criterion proven end to end against the stub store, with its number in `@DisplayName`; `mvn verify` green without Docker.
+
+- The **stub store** runs the queries with Jena, so it sorts and skips as a real store does. It gets a resource with 250 members, one with exactly 200, one with several large properties, and one whose large property also has texts and blank nodes.
+- **What the stub cannot show is tried by hand** in step 5: Virtuoso, which has limits that Jena does not have.
+
+## Design choices
+
+Choices 1 to 4 rest on a trial that was run on 2026-12-28 with a list of 100,000 members, on Virtuoso 7.20.3243 and on Fuseki 6.2.0. [What it showed](#what-was-tried) is below. What outlives this plan is in [ADR 0015](../../adr/0015-paged-lists-as-resources.md), as amended.
+
+### The queries
+
+1. **The members are sorted in a subquery, and the limit and offset are outside it.** Virtuoso refuses to sort more than 10,000 rows for a limit with an offset, which a plain query reaches at page 100. In this form it gives every page. It costs Fuseki the advantage that it has on the first page of a plain query, 0.5 s instead of 0.06 s for 100,000 members. One form for all stores is worth that; the page is stored afterwards.
+2. **They are sorted with `ORDER BY STR(?member)`.** Both stores then use the order of the code points. `ORDER BY ?member` gave the same order, but was slower on Virtuoso.
+3. **One query fetches the first values of all large properties**, as a `UNION` of one such subquery per property. It runs next to the query for the description, in the pool as it is.
+4. **The default query leaves the members out** with a filter on its first part: the value is not an IRI, or the property is not a large one. The other parts are about blank nodes and stay as they are. Without large properties, SPieGeL sends the query as it ships it, to the letter.
+5. **The queries are made at the start**, from the configured IRIs, which are checked as IRIs there. For a request, SPieGeL only fills in the resource, as a term, and the offset, which it has calculated itself (NFR-SEC-04).
+6. **The one member too many is found by SPieGeL**, as the greatest of the answer. It compares code points, because Java's own order of strings differs from that of the stores for some rare characters. It takes the member out together with its labels, unless something else in the answer refers to it. The first values are therefore read into a graph of their own, and added to the description after that.
+7. **A page never loses a member to the ceiling, only labels.** The order in which a store sends triples is not defined, so an answer that is cut off says nothing about the next page. When that happens, SPieGeL asks once more, for the members alone, and fills the remaining room with the labels it already had. That needs a page size below the ceiling, which the start checks.
+
+### The core
+
+8. **A page is stored and fetched by the service that exists.** `GetResourceService` already fetches once, stores what was not found, and follows the version of the data. The key gets the property and the number of the page; everything else holds for a page as it does for a description.
+9. **`Description` also says of which properties there is more** than its graph holds. The SPARQL adapter fills that in, because only it knows whether an endpoint has queries of its own: for the default queries and for a page it follows from choice 6, and for own queries from the presence of a value that is an IRI (AC-2.6).
+10. **The web adapter makes the URIs of lists, and the core adds the triples with them.** The core knows no query parameters. `SpResource` therefore gets the lists of its endpoint: for each large property its IRI, the URI of the list, and the beginning of the URIs of its pages. The Hydra triples join the other ones that the core adds, on top of the ceiling.
+11. **The core gives the graph the prefix `hydra`**, unless the answer uses that name for something else. Turtle and JSON-LD without a context need it for readable names.
+
+### Serving
+
+12. **The document controller answers lists too**, because they have the same path. Reading `_property` and `_page` is a class of its own, which gives a list, a problem, or nothing. After that, the format, the entity tag, `304` and the headers go the same way for both.
+13. **`_page` is written as a number without a sign or leading zeros**, so that each page has one URI. A number that is too large to calculate with gives `404` without a query: no list is that long.
+14. **The JSON-LD writer gets a list of objects to put first**, instead of one resource: for a page the list and then the resource. Each has only its `id` in all other places, as the resource has now. In those first objects, links are sorted by IRI, which AC-3.2 asks for.
+15. **The links in the headers follow the request** (AC-3.5), and those in the RDF do not. A `304` has them only when the page is stored, as with the other links.
+
+### Settings
+
+```yaml
+spiegel:
+  defaults:
+    page-size: 100                    # the default; at most 1,000
+    prefixes:
+      skos: http://www.w3.org/2004/02/skos/core#
+    large-properties:
+      - property: skos:member
+  tenants:
+    example:
+      prefixes:
+        org: http://www.w3.org/ns/org#
+      large-properties:               # replaces those of the defaults
+        - property: skos:member
+        - property: org:hasMember
+          page-size: 50
+      endpoints:
+        description:
+          kind: document
+          path: /doc/{concept}/{id}
+          resource: "{base}/id/{concept}/{id}"
+          large-properties: []        # none for this endpoint
+```
+
+- `page-size`, `prefixes` and `large-properties` exist under `defaults` and on a tenant; `large-properties` also on an endpoint.
+- **A name has only letters, digits, `_`, `-` and `.`** after the prefix, and only letters, digits and `-` in it. It then never has to be encoded in a URL. A property with another name needs a prefix that covers more of its IRI.
+- **An absent list and an empty one differ:** the first takes the list of the level above, the second turns paging off. A test holds Spring to that.
+
+## Steps
+
+### 1. The settings
+
+The settings, the levels, and the checks at the start: unknown prefixes, names, IRIs, doubles, page sizes against the maximum and the ceiling, and prefixes against the JSON-LD context. The log names the terms for lists that a context lacks. The large properties become part of the configuration version. Nothing uses them yet.
+
+**Proves:** AC-5.2, AC-5.4 to AC-5.6.
+
+### 2. A page, from the data source to the core
+
+The query for a page, the member too many, the second query at the ceiling, and the service with its key. Unit tests for what has many cases: the order of unusual characters, a list that ends exactly at a page, a member with two reasons to be there, and an answer that is cut off.
+
+**Proves:** the rules behind Stories 1 and 4, not yet end to end.
+
+### 3. Serve the pages
+
+The parameters, the URIs, the triples in Hydra, the headers, the entity tags, and the writer with several first objects.
+
+From here on, lists work for every declared property, while descriptions are still as they were.
+
+**Proves:** AC-1.1 to AC-1.10, AC-3.1 to AC-3.6, AC-4.1 to AC-4.8, AC-5.7, AC-5.8.
+
+### 4. The description
+
+The query for the first values, the default query without the members, and the links to the lists.
+
+**Proves:** AC-2.1 to AC-2.7, AC-5.1, AC-5.3; and AC-5.2 again, by comparing the queries that are sent with those of feature 003.
+
+### 5. Closing
+
+- **Measure**, with the result in this plan, as in [feature 002](../002-cache-and-limits/plan.md#measured-performance): a page of 100 members, stored and not stored, in Turtle, JSON-LD and JSON; a `304`; and a description with large properties. Then the first, a middle and the last page of 100,000 members on Fuseki.
+- **By hand:** every story against Fuseki, and Stories 1 and 2 against Virtuoso with the list of the trial, past page 100.
+- Run the tests on Java 21 as well.
+- The development configuration and dataset get a collection with a large property and a small page size, and the local context a version `v1.1` with the terms for lists.
+- Documentation: the fragment for lists in [JSON-LD contexts](../../json-ld-contexts.md), with how to find `member` and `next`; the recommended large properties for `spiegel.defaults`; the mark of an incomplete page in the [vocabulary](../../vocabulary.md); the API contract, the README, the glossary and the module structure.
+- Tick the criteria, and run a code review in a fresh session.
+
+**Proves:** the non-functional requirements.
+
+## What was tried
+
+One resource with 100,000 IRIs as values of `skos:member`, in random order and some with unusual characters, plus one text and one blank node. Each member had two labels and a type. Both stores ran in Docker on a laptop (Apple M5 Pro), with their default settings. The times are medians of three to five requests, so they give an order of magnitude and no more.
+
+| Question | Virtuoso | Fuseki |
+|---|---|---|
+| Plain query with `LIMIT 101`, first page | 0.06 s | 0.06 s |
+| Plain query, page 100 and beyond | **refused**: "Sorted TOP clause specifies more then 10001 rows to sort. Only 10000 are allowed" | 0.5 s |
+| Sorted in a subquery, first page, with labels | 0.13 s | 0.5 s |
+| Sorted in a subquery, last page, with labels | 0.14 s | 0.6 s |
+| All pages together, sorted in a subquery | each member exactly once, by code point | the same |
+| First values of three properties in one query | 0.14 s | 0.5 s |
+| Default query without the members | 6 ms, still with the text and the blank node | 0.14 s, the same |
+| That query for a small resource, against the shipped one | 1 ms, was 1 ms | 5 ms, was 3 ms |
+| A cursor instead of an offset, halfway | 0.06 s | 0.06 s |
+
+With this query, the time hardly depends on the page: the store sorts the whole list each time. It depends on the length of the list.
+
+**Page numbers therefore stay**, as the specification proposed. The cursor was faster, but the difference only matters for lists of this size, and it gives no way back.
+
+## Known limits
+
+- **The time for a page grows with the length of the list.** A list of a million members can take several seconds and reach the time-out, on every page that is not stored. A cursor is the way out, and changes only the URIs that clients follow.
+- **A harvester that goes through a long list makes the store sort it once per page.** The pool and the limit per client bound that.
+- **A store can have a limit on the size of a result**, such as `ResultSetMaxRows` in Virtuoso, which public endpoints often set. Whether it also cuts off the sorted subquery has not been tried. It would end a list too soon, without an error. This has to be checked for each domain that declares a large property.
+- **A description that reaches the ceiling can lack the link to a list**, because the other queries are stopped. It has its mark, and the list can still be requested.
+- **Which stores the domains use, and which properties are large in them**, has not been checked.
+
+## Not in this plan
+
+What the specification lists as a non-goal.
