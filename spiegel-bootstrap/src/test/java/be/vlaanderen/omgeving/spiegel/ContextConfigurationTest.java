@@ -181,6 +181,8 @@ class ContextConfigurationTest {
     "/context/{id}, belongs to SPieGeL",
     "/context/a/{id}, belongs to SPieGeL",
     "'/context/{*id}', belongs to SPieGeL",
+    "/assets/{id}, belongs to SPieGeL",
+    "/{id}/assets, can match the same path as /assets/{file}",
     "/{id}/context, can match the same path as /context/{file}",
     "/{id}/v1.0, would get requests for JSON-LD contexts",
     "/{id}/v2.13.jsonld, would get requests for JSON-LD contexts",

@@ -64,6 +64,7 @@
 
     <!-- Libraries -->
     <archunit.version>1.5.1</archunit.version>
+    <jsoup.version>1.22.2</jsoup.version>
 
     <commons-io.version>2.22.0</commons-io.version>
     <jena.version>6.2.0</jena.version>
@@ -92,6 +93,12 @@
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit-junit5</artifactId>
         <version>${archunit.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jsoup</groupId>
+        <artifactId>jsoup</artifactId>
+        <version>${jsoup.version}</version>
+        <scope>test</scope>
       </dependency>
     </dependencies>
   </dependencyManagement>

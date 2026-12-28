@@ -20,6 +20,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterC
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Assets;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.LabelFiles;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Languages;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Text;
@@ -605,21 +606,29 @@ final class ConfigurationMapper {
   }
 
   private void checkPathIsFree(String where, PathTemplate path) {
-    PathTemplate contexts = JsonLdContexts.PATH;
     if (path == null) {
       return;
     }
-    if (path.isBelow(JsonLdContexts.FOLDER)) {
-      violations.add(
-          "%s: the path '%s' belongs to SPieGeL, for JSON-LD contexts".formatted(where, path));
-    } else if (path.conflictsWith(contexts)) {
-      violations.add(
-          "%s: the path '%s' can match the same path as %s, where SPieGeL has its JSON-LD contexts"
-              .formatted(where, path, contexts));
-    } else if (JsonLdContexts.areHiddenBy(path)) {
+    checkPathIsFree(where, path, JsonLdContexts.FOLDER, JsonLdContexts.PATH, "JSON-LD contexts");
+    checkPathIsFree(where, path, Assets.FOLDER, Assets.PATH, "the files of its pages");
+    if (!path.isBelow(JsonLdContexts.FOLDER)
+        && !path.conflictsWith(JsonLdContexts.PATH)
+        && JsonLdContexts.areHiddenBy(path)) {
       violations.add(
           "%s: the path '%s' would get requests for JSON-LD contexts, such as /context/v1.0.jsonld"
               .formatted(where, path));
+    }
+  }
+
+  /** Whether an endpoint leaves alone what SPieGeL has for itself, below a first segment. */
+  private void checkPathIsFree(
+      String where, PathTemplate path, String folder, PathTemplate own, String what) {
+    if (path.isBelow(folder)) {
+      violations.add("%s: the path '%s' belongs to SPieGeL, for %s".formatted(where, path, what));
+    } else if (path.conflictsWith(own)) {
+      violations.add(
+          "%s: the path '%s' can match the same path as %s, where SPieGeL has %s"
+              .formatted(where, path, own, what));
     }
   }
 

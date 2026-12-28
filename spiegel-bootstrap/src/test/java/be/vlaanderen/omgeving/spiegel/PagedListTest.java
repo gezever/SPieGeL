@@ -327,7 +327,7 @@ class PagedListTest {
     assertThat(header(response, "Vary")).contains("Accept");
     assertThat(links(response))
         .filteredOn(link -> link.contains("alternate"))
-        .hasSize(6)
+        .hasSize(7)
         .contains("<" + page.formatted("json") + ">; rel=\"alternate\"; type=\"application/json\"");
     var suffixed = http.get("/doc/collectie/klein.ttl?_property=ex:deel&_page=2");
     assertThat(header(suffixed, "Content-Location")).isNull();

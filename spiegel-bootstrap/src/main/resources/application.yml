@@ -5,6 +5,11 @@ spring:
     virtual:
       # A request that waits for a slow data source does not hold up the others
       enabled: true
+  messages:
+    # The language of the machine must not show on a page
+    fallback-to-system-locale: false
+  thymeleaf:
+    enable-spring-el-compiler: true
   web:
     resources:
       # Only configured endpoints answer, so nothing is served from the classpath

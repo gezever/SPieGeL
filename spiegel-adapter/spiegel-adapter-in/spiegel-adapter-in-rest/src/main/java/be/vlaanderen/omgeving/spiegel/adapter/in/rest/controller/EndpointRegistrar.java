@@ -5,6 +5,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConf
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Redirect;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Pages;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdWriter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.TenantFinder;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
@@ -34,8 +35,12 @@ class EndpointRegistrar implements SmartInitializingSingleton {
   private static final Method CONTEXT =
       ClassUtils.getMethod(ContextController.class, "context", HttpServletRequest.class);
 
+  private static final Method ASSET =
+      ClassUtils.getMethod(AssetController.class, "asset", HttpServletRequest.class);
+
   private final RestAdapterConfiguration configuration;
   private final GetResourceUseCase getResource;
+  private final Pages pages;
   private final LargeResponses largeResponses;
   private final TenantFinder tenants;
   private final RequestMappingHandlerMapping mapping;
@@ -43,11 +48,13 @@ class EndpointRegistrar implements SmartInitializingSingleton {
   EndpointRegistrar(
       RestAdapterConfiguration configuration,
       GetResourceUseCase getResource,
+      Pages pages,
       LargeResponses largeResponses,
       TenantFinder tenants,
       @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mapping) {
     this.configuration = configuration;
     this.getResource = getResource;
+    this.pages = pages;
     this.largeResponses = largeResponses;
     this.tenants = tenants;
     this.mapping = mapping;
@@ -58,6 +65,8 @@ class EndpointRegistrar implements SmartInitializingSingleton {
     for (TenantConfiguration tenant : configuration.tenants()) {
       ContextController contexts = new ContextController(tenant);
       register(tenant, contexts.pattern(), contexts, CONTEXT);
+      AssetController assets = new AssetController(tenant);
+      register(tenant, assets.pattern(), assets, ASSET);
       JsonLdWriter jsonLd =
           tenant.contexts() == null ? new JsonLdWriter() : tenant.contexts().writer(tenant.base());
       for (EndpointConfiguration endpoint : tenant.endpoints()) {
@@ -83,7 +92,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
           register(
               tenant,
               route.pattern(),
-              new DocumentController(route, document, getResource, largeResponses, jsonLd),
+              new DocumentController(route, document, getResource, pages, largeResponses, jsonLd),
               DESCRIBE);
         }
       }
@@ -112,7 +121,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
     List<EndpointRoute> routes = new ArrayList<>();
     routes.add(new EndpointRoute(tenant, endpoint.path(), null));
     if (!endpoint.path().endsInSeveralSegments()) {
-      for (RdfFormat format : RdfFormat.values()) {
+      for (Format format : Format.values()) {
         routes.add(new EndpointRoute(tenant, endpoint.path(), format));
       }
     }

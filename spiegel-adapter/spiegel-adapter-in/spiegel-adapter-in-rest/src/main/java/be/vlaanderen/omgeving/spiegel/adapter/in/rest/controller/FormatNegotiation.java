@@ -27,17 +27,17 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
               range -> range.isWildcardType() ? 0 : range.isWildcardSubtype() ? 1 : 2)
           .thenComparingDouble(MediaType::getQualityValue);
 
-  private final List<RdfFormat> formats;
+  private final List<Format> formats;
 
   /**
    * @param formats the formats of the tenant, in the order of preference
    */
-  FormatNegotiation(List<RdfFormat> formats) {
+  FormatNegotiation(List<Format> formats) {
     this.formats = formats;
   }
 
   /**
-   * @return media types of {@link RdfFormat}; at least one
+   * @return media types of {@link Format}; at least one
    * @throws ProblemException if the client accepts none of the formats, or if its request cannot be
    *     read
    */
@@ -56,8 +56,8 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
                       "The value of _format is not one of " + extensions() + "."));
     }
     List<MediaType> ranges = accept(request);
-    Map<RdfFormat, Double> qualities = new EnumMap<>(RdfFormat.class);
-    for (RdfFormat format : formats) {
+    Map<Format, Double> qualities = new EnumMap<>(Format.class);
+    for (Format format : formats) {
       ranges.stream()
           .filter(range -> range.includes(format.mediaType()))
           .max(LEAST_SPECIFIC_FIRST)
@@ -71,13 +71,13 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
     }
     // The map has SPieGeL's order, and sorting keeps that between equals.
     return qualities.entrySet().stream()
-        .sorted(Map.Entry.<RdfFormat, Double>comparingByValue().reversed())
+        .sorted(Map.Entry.<Format, Double>comparingByValue().reversed())
         .map(entry -> entry.getKey().mediaType())
         .toList();
   }
 
   private String extensions() {
-    List<String> extensions = formats.stream().map(RdfFormat::extension).toList();
+    List<String> extensions = formats.stream().map(Format::extension).toList();
     return String.join(", ", extensions.subList(0, extensions.size() - 1))
         + " and "
         + extensions.getLast();

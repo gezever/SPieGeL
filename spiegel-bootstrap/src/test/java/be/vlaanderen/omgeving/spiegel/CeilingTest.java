@@ -147,14 +147,14 @@ class CeilingTest {
                 RDF.type,
                 ResourceFactory.createResource(INCOMPLETE)))
         .isTrue();
-    assertThat(response.headers().allValues("Link")).hasSize(6).contains(MARK);
+    assertThat(response.headers().allValues("Link")).hasSize(7).contains(MARK);
   }
 
   private static void assertComplete(HttpResponse<String> response, int triples) {
     assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
     assertThat(read(response, "nt").size()).isEqualTo(triples + LINKS);
     assertThat(response.body()).doesNotContain(INCOMPLETE);
-    assertThat(response.headers().allValues("Link")).hasSize(5).doesNotContain(MARK);
+    assertThat(response.headers().allValues("Link")).hasSize(6).doesNotContain(MARK);
   }
 
   private static Model read(HttpResponse<String> response, String format) {

@@ -136,7 +136,7 @@ class RateLimitTest {
   @DisplayName("AC-5.7 what matches no domain or endpoint does not count, nor does the health")
   void ignoresOtherRequests(String client, String method, String host, String path, int status) {
     for (int i = 0; i < 12; i++) {
-      var response = http.send(method, host, path, "X-Forwarded-For", client);
+      var response = http.exchange(method, host, path, "X-Forwarded-For", client);
       assertThat(response.statusCode()).isEqualTo(status);
     }
 

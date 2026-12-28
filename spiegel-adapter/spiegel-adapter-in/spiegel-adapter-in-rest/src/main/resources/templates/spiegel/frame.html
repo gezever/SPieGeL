@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* What every page has. The name of the resource or the error comes before that of the tenant. */-->
+<th:block th:fragment="head(title)">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title th:text="${frame.tenant == null} ? ${title} : ${title + ' - ' + frame.tenant.text}"></title>
+<link rel="stylesheet" th:if="${frame.stylesheet != null}" th:href="${frame.stylesheet}">
+<link rel="icon" th:if="${frame.icon != null}" type="image/svg+xml" th:href="${frame.icon}">
+</th:block>
+<th:block th:fragment="top">
+<a class="skip" href="#content" th:text="#{page.skip}"></a>
+<header th:if="${frame.tenant != null}"><p th:lang="${frame.tenant.language}" th:text="${frame.tenant.text}"></p></header>
+</th:block>
+<!--/* The same data elsewhere, in the head and at the end of the page. */-->
+<th:block th:fragment="links(links)">
+<link rel="canonical" th:href="${links.canonical}">
+<link th:each="format : ${links.formats}" rel="alternate" th:type="${format.type}" th:href="${format.url}">
+<script type="application/ld+json" th:if="${links.jsonLd != null}" th:utext="${links.jsonLd}"></script>
+</th:block>
+<section class="formats" th:fragment="formats(links)">
+<h2 th:text="#{page.formats}"></h2>
+<ul><li th:each="format : ${links.formats}"><a rel="alternate" th:type="${format.type}" th:href="${format.url}" th:text="${format.label}"></a></li></ul>
+</section>
+</body>
+</html>

@@ -110,6 +110,16 @@ As built:
 
 **Proves:** AC-1.1 to AC-1.7, AC-2.1 to AC-2.7, AC-3.1 to AC-3.7, AC-6.1 to AC-6.4, AC-7.3, AC-7.6, AC-8.1 to AC-8.4.
 
+As built:
+
+- **Tests ask for Turtle unless they say otherwise.** Their helper adds `Accept: text/turtle`, and has `browse` for what a browser sends. The expectations that changed are those about the first format, the list of formats, and `*/*`.
+- **The stylesheet and the icon have a path without a host** in the page, so that `'self'` in the security policy also holds behind another host name, as in a test environment.
+- **An asset that this node does not have gives a `404` that nobody may keep.** During a roll-out, a page of a new node can ask an old one for its stylesheet.
+- **A condition and a fragment are never on the same element** in the templates, because Thymeleaf inserts the fragment first. The first version failed on that.
+- **Text of several lines keeps its lines**, and text with a direction gets it as `dir`.
+- The log has `spiegel.labels_missing` for a page without the labels of its properties.
+- An existing test of the cache failed now and then on a busy machine, because the cache makes room in the background. It now allows for that, in a commit of its own.
+
 ### 4. The pages of a list
 
 The link from the description, the list page with its pager, and its canonical URL.

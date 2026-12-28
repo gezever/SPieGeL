@@ -1,0 +1,44 @@
+# Invented data for the tests of the pages, added to data.ttl
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX ex: <https://example.org/ns/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX p: <https://data.example.org/id/pagina/>
+
+p:bedrijf a ex:Fabriek ;
+  rdfs:label "Voorbeeldbedrijf"@nl , "Example company"@en ;
+  dct:created "2026-01-15"^^xsd:date ;
+  ex:naam "Een naam zonder taal" ;
+  ex:oppervlakte 1250 , 90.5 ;
+  ex:vorm "POINT (4 51)"^^<http://www.opengis.net/ont/geosparql#wktLiteral> ;
+  ex:exploiteert p:oven , p:zuivering , p:naamloos , p:leeg ;
+  ex:adres [ ex:straat "Voorbeeldstraat" ; ex:gemeente [ rdfs:label "Voorbeeldgemeente"@nl ] ] ;
+  ex:contact <mailto:info@example.org> , <javascript:alert(1)> ;
+  ex:zie <https://elsewhere.example/a?b=1&c=2> .
+
+p:oven rdfs:label "Combustion plant"@en , "Four"@fr ; skos:prefLabel "Oven"@en ; a ex:Installatie .
+p:zuivering rdfs:label "Zuivering"@nl , "Treatment"@en .
+p:leeg rdfs:label "" .
+
+ex:exploiteert rdfs:label "exploiteert"@nl , "operates"@en .
+ex:Installatie rdfs:label "Installatie"@nl .
+
+# Text that tries to break out of where it is written
+p:kwaad a ex:Kwaad ;
+  rdfs:label "</title></h1><script>alert(1)</script>"@nl ;
+  ex:naam "\" onclick=\"alert(1)" , "</script><!-- <script>" , "&lt;b&gt;"@en , "'${7*7}[[${7*7}]]" ;
+  ex:zie <https://example.org/?q='onclick='alert(1)&amp;> .
+
+p:uitspraak rdfs:label "Uitspraak"@nl ; ex:bron <<( p:oven ex:naam "x" )>> .
+p:hash rdfs:label "Cijfer"@nl ; <https://example.org/ns/123> "not in RDF/XML" .
+
+# Every kind of value that the others do not have
+p:vormen a ex:Vormen ;
+  rdfs:label "Vormen"@nl ;
+  ex:lijst ( "een" p:oven ) , () ;
+  ex:gedeeld _:g ;
+  ex:ook _:g ;
+  ex:niets [] ;
+  ex:tekst "Eerste regel\n  Tweede regel"@nl , "\u0645\u0631\u062D\u0628\u0627"@ar--rtl .
+_:g ex:naam "gedeeld" .

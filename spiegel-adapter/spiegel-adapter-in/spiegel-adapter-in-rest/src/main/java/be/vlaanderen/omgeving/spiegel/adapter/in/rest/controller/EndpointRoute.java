@@ -15,7 +15,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
  *
  * @param format the format of this route, or {@code null} for the route without a suffix
  */
-record EndpointRoute(TenantConfiguration tenant, PathTemplate path, RdfFormat format) {
+record EndpointRoute(TenantConfiguration tenant, PathTemplate path, Format format) {
 
   private static final List<String> METHODS = List.of("GET", "HEAD");
 
@@ -26,7 +26,7 @@ record EndpointRoute(TenantConfiguration tenant, PathTemplate path, RdfFormat fo
    * @param variables the values of the variables, as sent
    * @param format the format of the suffix, or {@code null} if there was none
    */
-  record Requested(String path, Map<String, String> variables, RdfFormat format) {}
+  record Requested(String path, Map<String, String> variables, Format format) {}
 
   /** The pattern to register with Spring MVC. */
   String pattern() {
@@ -45,7 +45,7 @@ record EndpointRoute(TenantConfiguration tenant, PathTemplate path, RdfFormat fo
     if (sent.contains(";")) {
       throw notFound();
     }
-    RdfFormat suffix = path.endsInSeveralSegments() ? suffixOf(sent) : format;
+    Format suffix = path.endsInSeveralSegments() ? suffixOf(sent) : format;
     if (suffix != null) {
       // A suffix that is sent percent-encoded matches the route, but is not one.
       if (!sent.endsWith(suffix.suffix())) {
@@ -71,8 +71,8 @@ record EndpointRoute(TenantConfiguration tenant, PathTemplate path, RdfFormat fo
     }
   }
 
-  private static RdfFormat suffixOf(String path) {
-    for (RdfFormat format : RdfFormat.values()) {
+  private static Format suffixOf(String path) {
+    for (Format format : Format.values()) {
       if (path.endsWith(format.suffix())) {
         return format;
       }
