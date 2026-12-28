@@ -1,13 +1,18 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
+import java.util.Arrays;
+import java.util.List;
 import org.apache.jena.riot.RDFFormat;
 import org.springframework.http.MediaType;
 
-/** The RDF formats in which SPieGeL describes a resource, in its order of preference (FR-3). */
+/** The formats in which SPieGeL describes a resource, in its order of preference. */
 enum RdfFormat {
   TURTLE("Turtle", "ttl", "text/turtle", RDFFormat.TURTLE_PRETTY),
   // Without a writer, because Jena does not write it
   JSON_LD("JSON-LD", "jsonld", "application/ld+json", null),
+  // The same document, for clients that do not know JSON-LD
+  JSON("JSON", "json", "application/json", null),
   N_TRIPLES("N-Triples", "nt", "application/n-triples", RDFFormat.NTRIPLES),
   // Plain, because the pretty writer is slow for a large description
   RDF_XML("RDF/XML", "rdf", "application/rdf+xml", RDFFormat.RDFXML_PLAIN),
@@ -23,6 +28,16 @@ enum RdfFormat {
     this.extension = extension;
     this.mediaType = MediaType.parseMediaType(mediaType);
     this.writer = writer;
+  }
+
+  /**
+   * The formats that a tenant offers, in the order of preference. JSON needs a context: without
+   * one, its names would be those of whoever made the data.
+   */
+  static List<RdfFormat> of(TenantConfiguration tenant) {
+    return Arrays.stream(values())
+        .filter(format -> format != JSON || tenant.contexts() != null)
+        .toList();
   }
 
   /** The format of a media type that {@link FormatNegotiation} has chosen. */
@@ -54,7 +69,10 @@ enum RdfFormat {
     return mediaType;
   }
 
-  /** The format for Jena's writer, or {@code null} for JSON-LD, which SPieGeL writes itself. */
+  /**
+   * The format for Jena's writer, or {@code null} for JSON-LD and JSON, which SPieGeL writes
+   * itself.
+   */
   RDFFormat writer() {
     return writer;
   }

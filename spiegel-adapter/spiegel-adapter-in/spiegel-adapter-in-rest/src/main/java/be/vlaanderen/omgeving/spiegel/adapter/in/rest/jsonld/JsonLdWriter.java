@@ -77,7 +77,22 @@ public final class JsonLdWriter {
    * @throws JenaException if JSON-LD cannot express the description
    */
   public byte[] write(Graph description, String resource, int maxRepeated) {
-    return new Document(description, resource, maxRepeated).write();
+    return new Document(description, resource, maxRepeated, false).write();
+  }
+
+  /**
+   * Writes a description as JSON: the same document, but without the URL of the context. The
+   * response has to refer to {@link #contextUrl()} then.
+   *
+   * @see #write(Graph, String, int)
+   */
+  public byte[] writeJson(Graph description, String resource, int maxRepeated) {
+    return new Document(description, resource, maxRepeated, true).write();
+  }
+
+  /** Where clients find the context, or {@code null} if there is none. */
+  public String contextUrl() {
+    return contextUrl;
   }
 
   /** One document that is being written. */
@@ -88,6 +103,7 @@ public final class JsonLdWriter {
     private final Graph graph;
     private final Node resource;
     private final int maxRepeated;
+    private final boolean contextIsLinked;
     private final JsonLdContext names;
     private final PrefixedNames prefixedNames;
     private final RdfLists lists;
@@ -103,10 +119,11 @@ public final class JsonLdWriter {
     private final Queue<Node> cutOff = new ArrayDeque<>();
     private int repeated;
 
-    Document(Graph graph, String resource, int maxRepeated) {
+    Document(Graph graph, String resource, int maxRepeated, boolean contextIsLinked) {
       this.graph = graph;
       this.resource = NodeFactory.createURI(resource);
       this.maxRepeated = maxRepeated;
+      this.contextIsLinked = contextIsLinked;
       names =
           context != null
               ? context
@@ -148,20 +165,29 @@ public final class JsonLdWriter {
     }
 
     private void writeContext() {
-      json.writeName("@context");
       Set<String> switchedOff = prefixedNames.switchedOff();
       if (context == null) {
+        json.writeName("@context");
         writeOwnContext(switchedOff);
       } else if (switchedOff.isEmpty()) {
-        json.writeString(contextUrl);
+        if (!contextIsLinked) {
+          json.writeStringProperty("@context", contextUrl);
+        }
+      } else if (contextIsLinked) {
+        json.writeName("@context");
+        writeSwitchedOff(switchedOff);
       } else {
-        json.writeStartArray();
+        json.writeArrayPropertyStart("@context");
         json.writeString(contextUrl);
-        json.writeStartObject();
-        switchedOff.forEach(json::writeNullProperty);
-        json.writeEndObject();
+        writeSwitchedOff(switchedOff);
         json.writeEndArray();
       }
+    }
+
+    private void writeSwitchedOff(Set<String> prefixes) {
+      json.writeStartObject();
+      prefixes.forEach(json::writeNullProperty);
+      json.writeEndObject();
     }
 
     private void writeOwnContext(Set<String> switchedOff) {

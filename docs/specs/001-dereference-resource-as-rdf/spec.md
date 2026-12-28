@@ -101,12 +101,12 @@ The decisions behind this feature are recorded in the ADRs; this spec states wha
 - [x] **AC-3.3** Given a description exists When a client requests `/doc/organisatie/42?_format=nt` with `Accept: text/turtle` Then the response is in N-Triples
 - [x] **AC-3.4** Given a request with no `Accept` header, or with `Accept: */*` When the description is returned Then it is in Turtle
 - [x] **AC-3.5** Given `Accept: application/ld+json;q=0.5, text/turtle;q=0.9` When the description is returned Then it is in Turtle
-- [x] **AC-3.6** Given `Accept: application/rdf+xml, application/ld+json` with equal quality When the description is returned Then it is in JSON-LD, following SPieGeL's order of preference: Turtle, JSON-LD, N-Triples, RDF/XML, RDF/JSON
+- [x] **AC-3.6** Given `Accept: application/rdf+xml, application/ld+json` with equal quality When the description is returned Then it is in JSON-LD, following SPieGeL's order of preference: Turtle, JSON-LD, N-Triples, RDF/XML, RDF/JSON. *Since [feature 003](../003-json-ld-with-a-context/spec.md), JSON comes after JSON-LD*
 - [x] **AC-3.7** Given a request negotiated by `Accept` When the response is `200` Then it has `Vary: Accept` and `Content-Location` set to the format-specific URL, such as `/doc/organisatie/42.ttl`
 - [x] **AC-3.8** Given a request for a format-specific URL (suffix or `_format`) When the response is `200` Then it has no `Vary: Accept` and no `Content-Location`
-- [x] **AC-3.9** Given any `200` response for a description When its headers are read Then it has a `Link` header with `rel="alternate"` and the matching `type` for each of the five formats, pointing to their suffix URLs
+- [x] **AC-3.9** Given any `200` response for a description When its headers are read Then it has a `Link` header with `rel="alternate"` and the matching `type` for each of the five formats, pointing to their suffix URLs. *Since [feature 003](../003-json-ld-with-a-context/spec.md), a domain with a JSON-LD context has a sixth: JSON*
 - [x] **AC-3.10** Given any URL of this feature When a client sends `HEAD` instead of `GET` Then the status and headers are the same as for `GET`, and the body is empty
-- [x] **AC-3.11** Given `Accept: text/html` only, or `Accept: application/json` only When a description is requested Then the response is `406` with problem type `not-acceptable`; RDF/JSON is not offered as `application/json`
+- [x] **AC-3.11** Given `Accept: text/html` only, or `Accept: application/json` only When a description is requested Then the response is `406` with problem type `not-acceptable`; RDF/JSON is not offered as `application/json`. *Since [feature 003](../003-json-ld-with-a-context/spec.md), a domain with a JSON-LD context answers `application/json` with `200`*
 - [x] **AC-3.12** Given `_format=xyz` When a description is requested Then the response is `406` with problem type `not-acceptable`
 - [x] **AC-3.13** Given a suffix and a `_format` that disagree, such as `/doc/organisatie/42.ttl?_format=nt` When the request is answered Then the response is `400` with problem type `invalid-request`
 - [x] **AC-3.14** Given a description with a predicate that cannot be written as RDF/XML, such as `<https://example.org/ns/eigenschap/123>` When a client requests it with the suffix `.rdf`, with `_format=rdf`, or with `Accept: application/rdf+xml` only Then the response is `406` with problem type `not-acceptable` and a `detail` saying that the description cannot be expressed in RDF/XML, and no part of an RDF/XML body is sent
@@ -194,7 +194,7 @@ Endpoints come from the domain's configuration (FR-EP-01, FR-URI-01, [ADR 0031](
 
 **Must:**
 - offer Turtle (`text/turtle`, `.ttl`), N-Triples (`application/n-triples`, `.nt`), RDF/XML (`application/rdf+xml`, `.rdf`), JSON-LD (`application/ld+json`, `.jsonld`) and RDF/JSON (`application/rdf+json`, `.rj`) for every description (FR-CN-01);
-- recognise a format suffix before matching the URI template of a document or redirect endpoint, so that a value in such a template cannot end in a format suffix. Endpoints of other kinds, such as a later static `/context/v3.jsonld`, are matched on the path as sent;
+- recognise a format suffix before matching the URI template of a document or redirect endpoint, so that a value in such a template cannot end in a format suffix, which since [feature 003](../003-json-ld-with-a-context/spec.md) includes `.json`. Endpoints of other kinds, such as a later static `/context/v3.jsonld`, are matched on the path as sent;
 - choose the format, in this order: a format suffix, then `_format`, then `Accept` weighed against SPieGeL's preference (Turtle, JSON-LD, N-Triples, RDF/XML, RDF/JSON) (FR-CN-02, FR-CN-08);
 - serve Turtle when there is no `Accept` header or only `*/*`, until HTML exists (feature 005);
 - send `Vary: Accept` and `Content-Location` on a response negotiated by `Accept`, and neither on a format-specific URL (FR-CN-06, FR-CN-07);

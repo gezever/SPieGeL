@@ -1,6 +1,6 @@
 # Implementation plan: Feature 003
 
-**Status:** Being carried out; steps 1 to 3 are done
+**Status:** Being carried out; steps 1 to 4 are done
 **Date:** 2026-12-28
 **Specification:** [JSON-LD that a web developer can use](spec.md)
 
@@ -114,6 +114,13 @@ The sixth format, the formats per domain, and the `Link` header for the context.
 
 **Proves:** AC-5.1 to AC-5.5, AC-6.2.
 
+As built:
+
+- For AC-5.2, Titanium itself fetches the JSON and follows the `Link` header, so the test does not depend on what we think a processor does.
+- Without a prefix to switch off, a document in JSON has no `@context` at all.
+- A suffix `.json` on a domain without a context gives `406` with a detail of its own, before the data source is asked. The message for an unknown `_format` names the formats of that domain.
+- A `304` has the link to the context when it has the other links, so a cache does not lose it.
+
 ### 5. Closing
 
 - Remove what choice 16 names, and update the known limits of features 001 and 002.
@@ -139,6 +146,7 @@ The sixth format, the formats per domain, and the `Link` header for the context.
 
 ## Known limits
 
+- **An identifier that ends in `.json`** can no longer be described under its own URL, on any domain: the ending is now a format suffix, as `.ttl` and the others already were. Whether any domain has such identifiers has not been checked.
 - **RDF/JSON loses a statement about a statement** (RDF 1.2) without a warning: Jena writes an empty object for it. That was so before this feature, and is not solved here.
 - **What a repeated node looks like can depend on the data** in extreme cases: below ten levels, beyond the bound on repeating, and with a list in it. It is then a link with only an `id`, a form that a client has to expect anyway.
 - **Text with a base direction** (RDF 1.2) keeps it in the JSON, but not every JSON-LD processor makes RDF of it, because JSON-LD 1.1 has no standard way for that. Whether any domain has such text has not been checked.
