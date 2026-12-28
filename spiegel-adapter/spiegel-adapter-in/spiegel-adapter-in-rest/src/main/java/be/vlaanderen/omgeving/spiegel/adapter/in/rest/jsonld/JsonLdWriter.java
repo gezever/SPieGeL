@@ -31,7 +31,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Writes descriptions as JSON-LD, in one shape for all of them (FR-2 and FR-3 of feature 003): the
- * resource first, as a tree, and then what is left. The names come from the context of a tenant.
+ * resource first, as a tree, and then what is left. For a page of a list, the list comes before the
+ * resource. The names come from the context of a tenant.
  *
  * <p>It does not use a JSON-LD library, because framing with one is slow and leaves out other
  * subjects (ADR 0017). It can be used by several requests at the same time.
@@ -50,6 +51,10 @@ public final class JsonLdWriter {
   private static final long MAX_REPEATED_TEXT = 4L * 1024 * 1024;
 
   private static final JsonMapper JSON = JsonMapper.shared();
+
+  /** Other values keep their order, before the links. */
+  private static final Comparator<Node> LINKS_BY_IRI =
+      Comparator.comparing(node -> node.isURI() ? node.getURI() : "");
 
   private final JsonLdContext context;
   private final String contextUrl;
@@ -78,24 +83,26 @@ public final class JsonLdWriter {
    * Writes a description.
    *
    * @param description the description, which nobody may change meanwhile
-   * @param resource the URI of the resource that it describes
+   * @param first the URIs of what comes first, in this order: the resource that it describes, or a
+   *     list and its resource. In other places they have only an {@code id}, and their links are
+   *     ordered by IRI
    * @param maxRepeated the number of triples from which nodes are no longer written more than once.
    *     Long text can end that sooner
    * @return the document, in UTF-8
    * @throws JenaException if JSON-LD cannot express the description
    */
-  public byte[] write(Graph description, String resource, int maxRepeated) {
-    return new Document(description, resource, maxRepeated, false).write();
+  public byte[] write(Graph description, List<String> first, int maxRepeated) {
+    return new Document(description, first, maxRepeated, false).write();
   }
 
   /**
    * Writes a description as JSON: the same document, but without the URL of the context. The
    * response has to refer to {@link #contextUrl()} then.
    *
-   * @see #write(Graph, String, int)
+   * @see #write(Graph, List, int)
    */
-  public byte[] writeJson(Graph description, String resource, int maxRepeated) {
-    return new Document(description, resource, maxRepeated, true).write();
+  public byte[] writeJson(Graph description, List<String> first, int maxRepeated) {
+    return new Document(description, first, maxRepeated, true).write();
   }
 
   /** Where clients find the context, or {@code null} if there is none. */
@@ -109,7 +116,7 @@ public final class JsonLdWriter {
     private static final Node TYPE = RDF.type.asNode();
 
     private final Graph graph;
-    private final Node resource;
+    private final Set<Node> first;
     private final int maxRepeated;
     private final boolean contextIsLinked;
     private final JsonLdContext names;
@@ -128,9 +135,10 @@ public final class JsonLdWriter {
     private int repeated;
     private long repeatedText;
 
-    Document(Graph graph, String resource, int maxRepeated, boolean contextIsLinked) {
+    Document(Graph graph, List<String> first, int maxRepeated, boolean contextIsLinked) {
       this.graph = graph;
-      this.resource = NodeFactory.createURI(resource);
+      this.first = new LinkedHashSet<>();
+      first.forEach(uri -> this.first.add(NodeFactory.createURI(uri)));
       this.maxRepeated = maxRepeated;
       this.contextIsLinked = contextIsLinked;
       names =
@@ -221,9 +229,9 @@ public final class JsonLdWriter {
       json.writeEndObject();
     }
 
-    /** The resource, then every subject that is not nested in it, so that nothing is lost. */
+    /** What comes first, then every subject that is not nested in it, so that nothing is lost. */
     private void writeObjects() {
-      writeInFull(resource, 0);
+      first.forEach(node -> writeInFull(node, 0));
       List<Node> resources = new ArrayList<>();
       List<Node> blankNodes = new ArrayList<>();
       Set<Node> subjects = new LinkedHashSet<>();
@@ -284,7 +292,7 @@ public final class JsonLdWriter {
     }
 
     private boolean mustBeCut(Node node, int depth) {
-      return node.equals(resource)
+      return first.contains(node)
           || path.contains(node)
           || depth > MAX_DEPTH
           || (written.containsKey(node) && (lists.isIn(node) || isRepeatedEnough()));
@@ -308,6 +316,9 @@ public final class JsonLdWriter {
       if (written.merge(node, 1, Integer::sum) > 1) {
         repeated += size;
         repeatedText += text;
+      }
+      if (first.contains(node)) {
+        values.values().forEach(objects -> objects.sort(LINKS_BY_IRI));
       }
       path.push(node);
       json.writeStartObject();

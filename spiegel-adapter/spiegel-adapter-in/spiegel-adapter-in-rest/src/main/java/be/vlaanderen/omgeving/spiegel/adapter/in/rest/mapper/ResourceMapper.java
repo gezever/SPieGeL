@@ -1,6 +1,8 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PagedProperty;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
+import java.util.List;
 import java.util.Map;
 
 /** Creates the core's structured identifier of a resource from its URI. */
@@ -15,9 +17,14 @@ public final class ResourceMapper {
    * @param documentUri the URI of the document that describes the resource
    * @param variables the values read from the request
    * @param endpoint the key of the endpoint
+   * @param largeProperties the properties of the endpoint that have a list
    */
   public static SpResource toResource(
-      String uri, String documentUri, Map<String, String> variables, String endpoint) {
+      String uri,
+      String documentUri,
+      Map<String, String> variables,
+      String endpoint,
+      List<PagedProperty> largeProperties) {
     int pathStart = uri.indexOf('/', uri.indexOf("://") + 3);
     int pathEnd = pathStart;
     while (pathEnd < uri.length() && uri.charAt(pathEnd) != '?' && uri.charAt(pathEnd) != '#') {
@@ -30,6 +37,9 @@ public final class ResourceMapper {
         uri.substring(lastSlash + 1),
         documentUri,
         variables,
-        endpoint);
+        endpoint,
+        largeProperties.stream()
+            .map(property -> ListParameters.list(documentUri, property))
+            .toList());
   }
 }

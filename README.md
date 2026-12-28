@@ -6,7 +6,7 @@
 
 ## Status
 
-Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). There is no HTML, SPARQL endpoint or access control yet.
+Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). There is no HTML, SPARQL endpoint or access control yet.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 
@@ -43,10 +43,12 @@ This also starts an Apache Jena Fuseki on port 3030 with a small, invented datas
 ```shell
 curl -iL http://localhost:8080/id/organisatie/42           # 303 to /doc/, and the description in Turtle
 curl http://localhost:8080/doc/organisatie/42.json         # plain JSON, by suffix
-curl http://localhost:8080/context/v1.0.jsonld             # what the names in it stand for
+curl http://localhost:8080/context/v1.1.jsonld             # what the names in it stand for
 curl 'http://localhost:8080/doc/organisatie/42?_format=nt' # or by parameter
 curl -H 'Accept: application/rdf+xml' http://localhost:8080/doc/organisatie/42
 curl http://localhost:8080/doc/installatie/1               # an endpoint with queries of its own
+curl http://localhost:8080/doc/collectie/emissies          # the first members of a collection, and a link to its list
+curl -i 'http://localhost:8080/doc/collectie/emissies?_property=skos:member&_page=2'   # a page of that list
 curl -i http://localhost:8080/doc/installatie/3            # incomplete, because it has too many triples
 curl -i --etag-save tag http://localhost:8080/doc/organisatie/42      # keep the entity tag in a file
 curl -i --etag-compare tag http://localhost:8080/doc/organisatie/42   # 304, because nothing has changed
@@ -101,6 +103,34 @@ spiegel:
 - **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default. Without it, all visitors count as one client for the limits, and SPieGeL logs a warning.
 - The log is JSON, one object per line. Set `logging.structured.format.console` to an empty value for plain text.
 - `/admin/health` reports the health of the application.
+
+### Large properties
+
+A resource can have thousands of values for one property, such as the members of a collection. Declare such a property, and its description holds only the first ones, with a link to a list of all values in pages:
+
+```yaml
+spiegel:
+  defaults:                             # for every tenant; a tenant can set each of them itself
+    page-size: 100                      # the default; at most 1,000, and below max-triples
+    prefixes:
+      dcat: http://www.w3.org/ns/dcat#
+      skos: http://www.w3.org/2004/02/skos/core#
+    large-properties:                   # none by default; these are a good start
+      - property: skos:hasTopConcept
+      - property: skos:narrower
+      - property: skos:member
+      - property: dcat:dataset
+        page-size: 50                   # optional, for this property alone
+```
+
+- `GET /doc/collectie/dossier?_property=skos:member&_page=2` is the second page of a list, in the same formats as a description. Clients follow the links from the description and from page to page ([API contract](docs/specs/004-paged-lists/contracts/api.md)).
+- **The most specific level that has `large-properties` replaces the others.** An endpoint can have them too, and `large-properties: []` turns them off there. The prefixes of a tenant are added to the defaults instead.
+- **The names are part of public URLs.** Changing a prefix, or removing a property, breaks the links to its lists.
+- Only values that are IRIs are in a list. Text, numbers and blank nodes stay in the description.
+- **An endpoint with queries of its own** still returns what these queries select, and gets the link. Leave the property out of them, or limit it.
+- **A store sorts the whole list for each page** that SPieGeL has not stored. That took half a second for 100,000 members on Fuseki, so give the data source a `timeout` that fits its longest list.
+- **A store has to sort by character code**, as Fuseki and Virtuoso do. SPieGeL tries this when it starts, and does not start if members would be missing from lists. If the store does not answer then, SPieGeL starts with a warning.
+- For a tenant with a JSON-LD context, [add the terms for lists](docs/json-ld-contexts.md#terms-for-lists).
 
 ### The cache and the limits
 

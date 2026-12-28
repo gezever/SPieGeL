@@ -100,7 +100,10 @@ class SparqlEndpointConnectionTest {
                 Map.of(
                     "example.description",
                     new DescriptionQueries(
-                        Map.of("default", List.of("CONSTRUCT WHERE { ?resource ?p ?o }")), 10))));
+                        Map.of("default", List.of("CONSTRUCT WHERE { ?resource ?p ?o }")),
+                        false,
+                        10,
+                        List.of()))));
     var resource =
         new SpResource(
             "https://data.example.org/id/",
@@ -108,7 +111,8 @@ class SparqlEndpointConnectionTest {
             "42",
             "https://data.example.org/doc/organisatie/42",
             Map.of(),
-            "example.description");
+            "example.description",
+            List.of());
     return repository.findByResource(UserContext.ANONYMOUS, resource, new Profile("default"));
   }
 }

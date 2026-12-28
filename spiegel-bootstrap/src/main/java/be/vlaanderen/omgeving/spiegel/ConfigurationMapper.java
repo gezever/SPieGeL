@@ -13,6 +13,7 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Profile;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PagedProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
@@ -21,12 +22,15 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.Credentials;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.model.Hydra;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -36,7 +40,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Translates the configuration in YAML to that of the adapters. It fills in the defaults and checks
@@ -56,9 +62,20 @@ final class ConfigurationMapper {
 
   private static final Pattern PATH_PREFIX = Pattern.compile("(/[A-Za-z0-9._~-]+)+");
 
+  /** A name that never has to be encoded in a URL. Spring drops other characters from a key. */
+  private static final Pattern PREFIXED_NAME =
+      Pattern.compile("([A-Za-z][A-Za-z0-9-]*):([A-Za-z0-9_][A-Za-z0-9_.-]*)");
+
+  /** An absolute IRI, without the characters that could end one in a query. */
+  private static final Pattern IRI =
+      Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*:[^\\x00-\\x20<>\"{}|^`\\\\]+");
+
+  private static final int MAX_PAGE_SIZE = 1000;
+
   private final SpiegelProperties properties;
   private final TenantSettingsResolver settings;
   private final List<String> violations = new ArrayList<>();
+  private final List<String> warnings = new ArrayList<>();
   private final Map<String, Map<String, DescriptionQueries>> queriesByDataSource = new HashMap<>();
 
   private ConfigurationMapper(SpiegelProperties properties) {
@@ -74,6 +91,7 @@ final class ConfigurationMapper {
    * @param cacheSize the number of triples that the cache may hold, per node
    * @param violations what is wrong with the configuration; when there are any, the other parts are
    *     incomplete and must not be used
+   * @param warnings what is allowed, but probably not meant
    */
   record Result(
       RestAdapterConfiguration rest,
@@ -81,7 +99,8 @@ final class ConfigurationMapper {
       Map<String, TenantSettings> settings,
       int nodes,
       long cacheSize,
-      List<String> violations) {}
+      List<String> violations,
+      List<String> warnings) {}
 
   static Result map(SpiegelProperties properties) {
     return new ConfigurationMapper(properties).map();
@@ -135,7 +154,8 @@ final class ConfigurationMapper {
         Map.copyOf(tenantSettings),
         properties.nodes(),
         properties.cacheSize(),
-        List.copyOf(violations));
+        List.copyOf(violations),
+        List.copyOf(warnings));
   }
 
   private void checkSettings(String where, Settings own) {
@@ -149,6 +169,24 @@ final class ConfigurationMapper {
       if (own.dataVersion().query() != null && own.dataVersion().query().isBlank()) {
         violations.add(where + ": the query of the data-version must not be blank");
       }
+    }
+    checkPageSize(where + ": the page-size", own.pageSize());
+    if (own.prefixes() != null) {
+      own.prefixes()
+          .forEach(
+              (prefix, namespace) -> {
+                if (!IRI.matcher(namespace).matches()) {
+                  violations.add(
+                      "%s: the prefix '%s' stands for '%s', which is not an IRI"
+                          .formatted(where, prefix, namespace));
+                }
+              });
+    }
+  }
+
+  private void checkPageSize(String what, Integer size) {
+    if (size != null && (size < 1 || size > MAX_PAGE_SIZE)) {
+      violations.add("%s must be from 1 to %d, not %d".formatted(what, MAX_PAGE_SIZE, size));
     }
   }
 
@@ -209,24 +247,28 @@ final class ConfigurationMapper {
             where + ": only the profile 'default' can be set on a tenant, not '" + profile + "'");
       }
     }
+    JsonLdContexts contexts = contexts(where, tenant.jsonLd());
+    checkPrefixes(where, tenant, contexts);
+    List<LargeProperty> large = largeProperties(where, tenant, settings.largeProperties(tenant));
     Map<String, Endpoint> configured =
         tenant.endpoints().isEmpty() ? DEFAULT_ENDPOINTS : tenant.endpoints();
     Map<String, EndpointConfiguration> endpoints = new LinkedHashMap<>();
     configured.forEach(
         (endpointName, endpoint) -> {
-          EndpointConfiguration mapped = endpoint(name, tenant, endpointName, endpoint);
+          EndpointConfiguration mapped = endpoint(name, tenant, endpointName, endpoint, large);
           if (mapped != null) {
             endpoints.put(endpointName, mapped);
           }
         });
     checkEndpointsDoNotConflict(where, endpoints);
+    checkTermsForLists(where, contexts, endpoints.values());
     return new TenantConfiguration(
         name,
         base(where, tenant.base()),
         match(where, tenant.match()),
         settings.maxAge(tenant),
         settings.maxTriples(tenant),
-        contexts(where, tenant.jsonLd()),
+        contexts,
         List.copyOf(endpoints.values()));
   }
 
@@ -301,6 +343,90 @@ final class ConfigurationMapper {
     }
   }
 
+  /** One name for two namespaces would confuse who sees both, in URLs and in JSON-LD. */
+  private void checkPrefixes(String where, Tenant tenant, JsonLdContexts contexts) {
+    if (contexts == null) {
+      return;
+    }
+    settings
+        .prefixes(tenant)
+        .forEach(
+            (prefix, namespace) -> {
+              String other = contexts.current().prefixes().get(prefix);
+              if (other != null && !other.equals(namespace)) {
+                violations.add(
+                    "%s: the prefix '%s' stands for '%s', but for '%s' in the JSON-LD context"
+                        .formatted(where, prefix, namespace, other));
+              }
+            });
+  }
+
+  private void checkTermsForLists(
+      String where, JsonLdContexts contexts, Collection<EndpointConfiguration> endpoints) {
+    boolean hasLists =
+        endpoints.stream()
+            .anyMatch(
+                endpoint ->
+                    endpoint instanceof EndpointConfiguration.Document document
+                        && !document.largeProperties().isEmpty());
+    if (contexts == null || !hasLists) {
+      return;
+    }
+    List<String> missing = contexts.current().missing(Hydra.CLASSES, Hydra.PROPERTIES);
+    if (!missing.isEmpty()) {
+      warnings.add(
+          "The JSON-LD context of %s has no names for these terms of lists: %s"
+              .formatted(
+                  where,
+                  missing.stream()
+                      .map(iri -> iri.replace(Hydra.NAMESPACE, Hydra.PREFIX + ":"))
+                      .collect(Collectors.joining(", "))));
+    }
+  }
+
+  /** Finds what the names of large properties stand for, and leaves out the ones that are wrong. */
+  private List<LargeProperty> largeProperties(
+      String where, Tenant tenant, List<SpiegelProperties.LargeProperty> configured) {
+    Map<String, String> prefixes = settings.prefixes(tenant);
+    Map<String, String> names = new HashMap<>();
+    List<LargeProperty> properties = new ArrayList<>();
+    for (SpiegelProperties.LargeProperty property : configured) {
+      String name = property.property();
+      if (name == null || name.isBlank()) {
+        continue;
+      }
+      Matcher parts = PREFIXED_NAME.matcher(name);
+      if (!parts.matches()) {
+        violations.add(
+            "%s: the large property '%s' is not a prefixed name, of letters, digits, '_', '-' and '.'"
+                .formatted(where, name));
+        continue;
+      }
+      String namespace = prefixes.get(parts.group(1));
+      if (namespace == null) {
+        violations.add(
+            "%s: the prefix of the large property '%s' is not configured".formatted(where, name));
+        continue;
+      }
+      String other = names.putIfAbsent(namespace + parts.group(2), name);
+      if (other != null) {
+        violations.add(
+            "%s: '%s' and '%s' are the same large property".formatted(where, other, name));
+        continue;
+      }
+      String what = "%s: the page-size of the large property '%s'".formatted(where, name);
+      checkPageSize(what, property.pageSize());
+      int size = property.pageSize() != null ? property.pageSize() : settings.pageSize(tenant);
+      if (size >= settings.maxTriples(tenant)) {
+        violations.add(
+            "%s must be less than max-triples, which is %d"
+                .formatted(what, settings.maxTriples(tenant)));
+      }
+      properties.add(new LargeProperty(parts.group(1), namespace, parts.group(2), size));
+    }
+    return properties;
+  }
+
   private void checkEndpointsDoNotConflict(
       String where, Map<String, EndpointConfiguration> endpoints) {
     List<String> names = List.copyOf(endpoints.keySet());
@@ -319,7 +445,11 @@ final class ConfigurationMapper {
 
   /** The endpoint for the web adapter, or {@code null} if that cannot be made. */
   private EndpointConfiguration endpoint(
-      String tenantName, Tenant tenant, String name, Endpoint endpoint) {
+      String tenantName,
+      Tenant tenant,
+      String name,
+      Endpoint endpoint,
+      List<LargeProperty> largeOfTenant) {
     String where = "endpoint '" + name + "' of tenant '" + tenantName + "'";
     if (endpoint.kind() == null) {
       return null;
@@ -359,7 +489,13 @@ final class ConfigurationMapper {
               + resource.text()
               + "' is not {base} or an http(s) address with a path");
     }
+    List<LargeProperty> large =
+        endpoint.largeProperties() == null
+            ? largeOfTenant
+            : largeProperties(where, tenant, endpoint.largeProperties());
     Map<String, List<String>> queries = queries(tenant, endpoint);
+    boolean shipped =
+        endpoint.profiles().isEmpty() && !tenant.profiles().containsKey(DEFAULT_PROFILE);
     String defaultProfile = defaultProfile(where, endpoint, queries.keySet());
     String dataSource =
         endpoint.dataSource() != null ? endpoint.dataSource() : tenant.defaultDataSource();
@@ -370,11 +506,18 @@ final class ConfigurationMapper {
     } else {
       queriesByDataSource
           .computeIfAbsent(dataSource, any -> new HashMap<>())
-          .put(key, new DescriptionQueries(queries, settings.maxTriples(tenant)));
+          .put(key, new DescriptionQueries(queries, shipped, settings.maxTriples(tenant), large));
     }
     return path == null || resource == null
         ? null
-        : new EndpointConfiguration.Document(key, path, resource, defaultProfile);
+        : new EndpointConfiguration.Document(
+            key,
+            path,
+            resource,
+            defaultProfile,
+            large.stream()
+                .map(property -> new PagedProperty(property.name(), property.iri()))
+                .toList());
   }
 
   private void checkPathIsFree(String where, PathTemplate path) {
@@ -482,6 +625,7 @@ final class ConfigurationMapper {
             null,
             null,
             null,
+            null,
             null));
     endpoints.put(
         "description",
@@ -490,6 +634,7 @@ final class ConfigurationMapper {
             "/doc/{concept}/{id}",
             null,
             "{base}/id/{concept}/{id}",
+            null,
             null,
             null,
             null));

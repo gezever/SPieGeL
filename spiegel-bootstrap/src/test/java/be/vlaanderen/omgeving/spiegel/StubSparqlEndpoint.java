@@ -18,6 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.jena.query.QueryExecution;
@@ -60,6 +61,16 @@ final class StubSparqlEndpoint {
     }
     server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
     handle("/sparql", this::runQuery);
+    // Stores that divide the members of a list wrongly
+    handle(
+        "/unsorted",
+        exchange -> runQuery(exchange, query -> query.replace("ORDER BY STR(?member)", "")));
+    handle(
+        "/ignoring-case",
+        exchange ->
+            runQuery(
+                exchange,
+                query -> query.replace("STR(?member)", "LCASE(STR(?member)) STR(?member)")));
     handle("/failing", exchange -> answer(exchange, 500, "text/plain", SECRET.getBytes()));
     handle(
         "/garbage", exchange -> answer(exchange, 200, "text/turtle", (SECRET + " <").getBytes()));
@@ -85,6 +96,16 @@ final class StubSparqlEndpoint {
     handle("/numbers/ttl", exchange -> sendNumbers(exchange, "text/turtle"));
     handle("/numbers/rdf", exchange -> sendNumbers(exchange, "application/rdf+xml"));
     handle("/busy", this::answerSlowly);
+    handle(
+        "/held",
+        exchange -> {
+          try {
+            gate.await();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          runQuery(exchange);
+        });
     handle("/versioned", this::answerVersion);
     handle("/silent", exchange -> pause());
     handle(
@@ -106,6 +127,11 @@ final class StubSparqlEndpoint {
 
   String url() {
     return base() + "/sparql";
+  }
+
+  /** The data of {@code /sparql}, to add to before the first query. */
+  Model data() {
+    return data;
   }
 
   /** The queries that were run, in order. */
@@ -191,8 +217,8 @@ final class StubSparqlEndpoint {
   }
 
   /**
-   * Makes {@code /busy} and {@code /versioned} keep every query for a description until {@link
-   * #release()}.
+   * Makes {@code /busy}, {@code /held} and {@code /versioned} keep every query for a description
+   * until {@link #release()}.
    */
   void hold() {
     gate = new CountDownLatch(1);
@@ -292,7 +318,11 @@ final class StubSparqlEndpoint {
   }
 
   private void runQuery(HttpExchange exchange) throws IOException {
-    String query = query(exchange);
+    runQuery(exchange, UnaryOperator.identity());
+  }
+
+  private void runQuery(HttpExchange exchange, UnaryOperator<String> change) throws IOException {
+    String query = change.apply(query(exchange));
     queries.add(query);
     MediaType type = preferred(exchange);
     ByteArrayOutputStream result = new ByteArrayOutputStream();

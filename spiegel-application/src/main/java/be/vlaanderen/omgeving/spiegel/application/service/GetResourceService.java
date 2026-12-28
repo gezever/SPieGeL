@@ -11,31 +11,38 @@ import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort.Version;
 import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.Description;
+import be.vlaanderen.omgeving.spiegel.model.Hydra;
+import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
+import be.vlaanderen.omgeving.spiegel.model.ResourceList;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.graph.Triple;
 
 /**
  * Application service that implements {@link GetResourceUseCase}.
  *
  * <p>The description is what the {@link ResourceRepository} returns, whatever that holds (ADR
- * 0032). This service only adds the links between the resource and its document (FR-URI-07), and
- * the mark of an incomplete description (ADR 0033).
+ * 0032). This service only adds the links between the resource and its document (FR-URI-07), the
+ * links to its lists (ADR 0015), and the mark of an incomplete description (ADR 0033). A page of a
+ * list is fetched and stored in the same way.
  *
  * <p>It fetches a description once per version (ADR 0020), also when several requests need it at
  * the same time. That there is nothing about a resource is stored as well; a failure never is. The
@@ -74,11 +81,22 @@ public class GetResourceService implements GetResourceUseCase {
   @Override
   public Optional<KnownDescription> findKnownDescription(
       UserContext userContext, SpResource resource, Profile profile) {
+    return findKnown(userContext, resource, version -> key(resource, profile, version));
+  }
+
+  @Override
+  public Optional<KnownDescription> findKnownPage(
+      UserContext userContext, SpResource resource, ListPage page) {
+    return findKnown(userContext, resource, version -> key(resource, page, version));
+  }
+
+  private Optional<KnownDescription> findKnown(
+      UserContext userContext, SpResource resource, Function<Version, CacheKey> key) {
     if (!UserContext.ANONYMOUS.equals(userContext)) {
       return Optional.empty();
     }
     Version version = versions.current(resource.endpoint());
-    Optional<Outcome> stored = find(key(resource, profile, version));
+    Optional<Outcome> stored = find(key.apply(version));
     if (stored.isPresent()) {
       CacheEntry entry = stored.get().entry();
       return entry
@@ -93,7 +111,35 @@ public class GetResourceService implements GetResourceUseCase {
   @Override
   public DescribedResource getResourceDescription(
       UserContext userContext, SpResource resource, Profile profile) {
-    Outcome outcome = outcome(userContext, resource, profile);
+    return get(
+        userContext,
+        resource,
+        version -> key(resource, profile, version),
+        () ->
+            resourceRepository
+                .findByResource(userContext, resource, profile)
+                .filter(found -> !found.graph().isEmpty())
+                .map(found -> complete(found, resource)));
+  }
+
+  @Override
+  public DescribedResource getPage(UserContext userContext, SpResource resource, ListPage page) {
+    return get(
+        userContext,
+        resource,
+        version -> key(resource, page, version),
+        () ->
+            resourceRepository
+                .findPage(userContext, resource, page)
+                .map(found -> completePage(found, resource, page)));
+  }
+
+  private DescribedResource get(
+      UserContext userContext,
+      SpResource resource,
+      Function<Version, CacheKey> key,
+      Supplier<Optional<Description>> source) {
+    Outcome outcome = outcome(userContext, resource, key, source);
     return outcome
         .entry()
         .description()
@@ -103,23 +149,37 @@ public class GetResourceService implements GetResourceUseCase {
         .orElseThrow(() -> new ResourceNotFoundException(resource, outcome.fromCache()));
   }
 
-  private Outcome outcome(UserContext userContext, SpResource resource, Profile profile) {
+  private Outcome outcome(
+      UserContext userContext,
+      SpResource resource,
+      Function<Version, CacheKey> keyOf,
+      Supplier<Optional<Description>> source) {
     Version version = versions.current(resource.endpoint());
-    Supplier<CacheEntry> source = () -> fetch(userContext, resource, profile, version);
+    Supplier<CacheEntry> entry = () -> fetch(source, version);
     if (!UserContext.ANONYMOUS.equals(userContext)) {
       // What this caller may see is not known here (open question 44), so it is not shared.
-      return new Outcome(source.get(), false);
+      return new Outcome(entry.get(), false);
     }
-    CacheKey key = key(resource, profile, version);
-    return find(key).orElseGet(() -> fetchOnce(key, version.lifetime().orElse(NO_END), source));
+    CacheKey key = keyOf.apply(version);
+    return find(key).orElseGet(() -> fetchOnce(key, version.lifetime().orElse(NO_END), entry));
   }
 
   private static CacheKey key(SpResource resource, Profile profile, Version version) {
+    return key(resource, profile.name(), null, version);
+  }
+
+  private static CacheKey key(SpResource resource, ListPage page, Version version) {
+    return key(resource, null, page.uri(), version);
+  }
+
+  private static CacheKey key(
+      SpResource resource, String profile, String pageUri, Version version) {
     return new CacheKey(
         resource.endpoint(),
         resource.uri(),
         resource.documentUri(),
-        profile.name(),
+        profile,
+        pageUri,
         AccessLevel.PUBLIC,
         version.value());
   }
@@ -177,31 +237,81 @@ public class GetResourceService implements GetResourceUseCase {
     }
   }
 
-  private CacheEntry fetch(
-      UserContext userContext, SpResource resource, Profile profile, Version version) {
+  private static CacheEntry fetch(Supplier<Optional<Description>> source, Version version) {
     // Without a version of the data, only the moment tells one description from the next.
     String own =
         version.lifetime().isPresent() ? version.value() + " " + Instant.now() : version.value();
-    return new CacheEntry(
-        resourceRepository
-            .findByResource(userContext, resource, profile)
-            .filter(found -> !found.graph().isEmpty())
-            .map(found -> complete(found, resource)),
-        own);
+    return new CacheEntry(source.get(), own);
   }
 
   /** Adds what the core knows of a description. After that, nobody can change it. */
   private static Description complete(Description description, SpResource resource) {
     Graph graph = description.graph();
     Node document = NodeFactory.createURI(resource.documentUri());
+    Node thing = NodeFactory.createURI(resource.uri());
     if (!resource.uri().equals(resource.documentUri())) {
-      Node thing = NodeFactory.createURI(resource.uri());
       graph.add(document, PRIMARY_TOPIC, thing);
       graph.add(thing, PAGE, document);
     }
+    for (ResourceList list : resource.lists()) {
+      if (description.continued().contains(list.property())) {
+        graph.add(thing, uri(Hydra.COLLECTION), addList(graph, thing, list));
+      }
+    }
+    return finish(description, document);
+  }
+
+  /** Adds the list to a page, and the links to the pages next to it. */
+  private static Description completePage(
+      Description description, SpResource resource, ListPage page) {
+    Graph graph = description.graph();
+    ResourceList list = page.list();
+    Node thing = NodeFactory.createURI(resource.uri());
+    List<Triple> members = graph.find(thing, uri(list.property()), Node.ANY).toList();
+    Node collection = addList(graph, thing, list);
+    for (Triple member : members) {
+      if (member.getObject().isURI()) {
+        graph.add(collection, uri(Hydra.MEMBER), member.getObject());
+      }
+    }
+    Node view = uri(page.uri());
+    graph.add(collection, uri(Hydra.VIEW), view);
+    graph.add(view, TYPE, uri(Hydra.PAGE_CLASS));
+    graph.add(view, uri(Hydra.FIRST), uri(list.pageUri(1)));
+    if (page.number() > 1) {
+      graph.add(view, uri(Hydra.PREVIOUS), uri(list.pageUri(page.number() - 1)));
+    }
+    if (description.continued().contains(list.property())) {
+      graph.add(view, uri(Hydra.NEXT), uri(list.pageUri(page.number() + 1)));
+    }
+    return finish(description, view);
+  }
+
+  /** Adds a list and what its members have in common, because a resource can have several lists. */
+  private static Node addList(Graph graph, Node resource, ResourceList list) {
+    // Not if the data source uses the name for something else
+    if (graph.getPrefixMapping().getNsPrefixURI(Hydra.PREFIX) == null) {
+      graph.getPrefixMapping().setNsPrefix(Hydra.PREFIX, Hydra.NAMESPACE);
+    }
+    Node collection = uri(list.uri());
+    Node assertion = NodeFactory.createBlankNode();
+    graph.add(collection, TYPE, uri(Hydra.COLLECTION_CLASS));
+    graph.add(collection, uri(Hydra.MEMBER_ASSERTION), assertion);
+    graph.add(assertion, uri(Hydra.SUBJECT), resource);
+    graph.add(assertion, uri(Hydra.PROPERTY), uri(list.property()));
+    return collection;
+  }
+
+  private static Description finish(Description description, Node document) {
+    Graph graph = description.graph();
     if (!description.complete()) {
       graph.add(document, TYPE, INCOMPLETE);
     }
-    return new Description(new ReadOnlyGraph(graph), description.complete());
+    return new Description(
+        new ReadOnlyGraph(graph), description.complete(), description.continued());
+  }
+
+  private static Node uri(String uri) {
+    return NodeFactory.createURI(uri);
   }
 }

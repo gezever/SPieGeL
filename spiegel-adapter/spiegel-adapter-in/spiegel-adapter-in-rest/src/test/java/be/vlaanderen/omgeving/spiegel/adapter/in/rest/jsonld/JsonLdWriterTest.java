@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Map;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.riot.Lang;
@@ -317,7 +318,7 @@ class JsonLdWriterTest {
     }
     Graph graph = graph(turtle.toString());
 
-    JsonLdDocument document = new JsonLdDocument(writer.write(graph, ID + "x", UNLIMITED));
+    JsonLdDocument document = new JsonLdDocument(writer.write(graph, List.of(ID + "x"), UNLIMITED));
 
     // The first one is free, four fit, and the one that passes the bound is still written. Only
     // numbers, because Surefire cannot report a failure with the document in it
@@ -342,7 +343,7 @@ class JsonLdWriterTest {
   void keepsDirection() {
     Graph graph = graph(":x rdfs:label 'a'@ar--rtl .");
 
-    assertThat(new JsonLdDocument(writer.write(graph, ID + "x", UNLIMITED)).object(0))
+    assertThat(new JsonLdDocument(writer.write(graph, List.of(ID + "x"), UNLIMITED)).object(0))
         .isEqualTo(
             json(
                 "{'id': '%sx', 'rdfs:label': [{'@value': 'a', '@language': 'ar', '@direction': 'rtl'}]}",
@@ -387,7 +388,7 @@ class JsonLdWriterTest {
                 "", "https://example.org/empty/"));
 
     JsonLdDocument document =
-        new JsonLdDocument(new JsonLdWriter().write(graph, ID + "x", UNLIMITED));
+        new JsonLdDocument(new JsonLdWriter().write(graph, List.of(ID + "x"), UNLIMITED));
 
     assertThat(document.json().get("@context"))
         .isEqualTo(
@@ -419,7 +420,7 @@ class JsonLdWriterTest {
     graph.getPrefixMapping().setNsPrefix("_", "https://data.example.org/ns/example#");
 
     JsonLdDocument document =
-        new JsonLdDocument(new JsonLdWriter().write(graph, ID + "x", UNLIMITED));
+        new JsonLdDocument(new JsonLdWriter().write(graph, List.of(ID + "x"), UNLIMITED));
 
     assertThat(document.json().get("@context").has("_")).isFalse();
     assertThat(document.graph(CONTEXT).isIsomorphicWith(graph)).as(document.toString()).isTrue();
@@ -430,7 +431,7 @@ class JsonLdWriterTest {
   void refusesTripleTerms() {
     Graph graph = graph(":x ex:p <<( :a ex:b :c )>> .");
 
-    assertThatThrownBy(() -> writer.write(graph, ID + "x", UNLIMITED))
+    assertThatThrownBy(() -> writer.write(graph, List.of(ID + "x"), UNLIMITED))
         .isInstanceOf(JenaException.class)
         .hasMessageContaining("triple term");
   }
@@ -442,7 +443,8 @@ class JsonLdWriterTest {
   /** Writes the description of {@code :x}, and checks that no triple is lost or added. */
   private JsonLdDocument write(String turtle, int maxRepeated) {
     Graph graph = graph(turtle);
-    JsonLdDocument document = new JsonLdDocument(writer.write(graph, ID + "x", maxRepeated));
+    JsonLdDocument document =
+        new JsonLdDocument(writer.write(graph, List.of(ID + "x"), maxRepeated));
     assertThat(document.graph(CONTEXT).isIsomorphicWith(graph)).as(document.toString()).isTrue();
     return document;
   }

@@ -1,6 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
 import be.vlaanderen.omgeving.spiegel.model.Description;
+import java.util.Set;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.GraphMemFactory;
 import org.apache.jena.graph.Triple;
@@ -56,13 +57,40 @@ final class BoundedGraph extends StreamRDFWrapper {
     }
   }
 
+  /**
+   * Adds triples, as far as there is room.
+   *
+   * @return whether there was room for all
+   */
+  synchronized boolean addAll(Iterable<Triple> triples) {
+    try {
+      triples.forEach(this::triple);
+      return true;
+    } catch (CeilingReachedException e) {
+      return false;
+    }
+  }
+
+  /** What has been read. Nobody may read into it any more. */
+  synchronized Graph graph() {
+    return graph;
+  }
+
   /** Whether there were more triples than the ceiling allows. */
   synchronized boolean isOverflown() {
     return overflown;
   }
 
-  synchronized Description toDescription() {
-    return new Description(graph, !overflown);
+  /** Says that something is missing, although there was room for it here. */
+  synchronized void markOverflown() {
+    overflown = true;
+  }
+
+  /**
+   * @param continued the IRIs of the properties of which there can be more values
+   */
+  synchronized Description toDescription(Set<String> continued) {
+    return new Description(graph, !overflown, continued);
   }
 
   private static final class CeilingReachedException extends RuntimeException {

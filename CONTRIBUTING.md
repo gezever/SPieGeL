@@ -69,7 +69,7 @@ Stop the triple store with `docker compose -f spiegel-bootstrap/compose.yaml dow
 | `config/application-dev.yml` | the endpoints, queries and data sources for local development |
 | `config/application-local.yml` | your personal settings; does not exist until you create it, and git ignores it |
 | `local/dataset.ttl` | the data in the triple store |
-| `local/contexts/` | the [JSON-LD context](docs/json-ld-contexts.md); while developing you can change it, but your browser keeps the old one for a year unless you clear its cache |
+| `local/contexts/` | the [JSON-LD context](docs/json-ld-contexts.md); while developing you can change the last version, but your browser keeps the old one for a year unless you clear its cache |
 | `compose.yaml` | the triple store |
 
 Restart SPieGeL after a change. None of these files is part of the executable jar.
@@ -115,7 +115,8 @@ A configuration of the type *Spring Boot* works too, with `dev,local` as active 
 | `FormatNegotiation.resolveMediaTypes` | the choice of the format from `_format` or `Accept` |
 | `JsonLdWriter.write` | the JSON-LD and the JSON of a description |
 | `RateLimitInterceptor.preHandle` | the limits per client, before the controller |
-| `GetResourceService.getResourceDescription` | the cache, and fetching what it does not have |
+| `GetResourceService.getResourceDescription` and `getPage` | the cache, and fetching what it does not have |
+| `SparqlEndpointRepository.findPage` | the page of a list: the query, and taking out the member too many |
 | `SparqlClient.run` | the query to the triple store |
 | `ProblemHandler.handle` | every error within Spring MVC |
 | `ConfigurationMapper.map` | reading and checking the configuration, at start-up |
@@ -165,7 +166,7 @@ The name of a test starts with the acceptance criterion that it proves, such as 
 
 ### By hand
 
-Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md), [feature 002](docs/specs/002-cache-and-limits/contracts/api.md) and [feature 003](docs/specs/003-json-ld-with-a-context/contracts/api.md) say what to expect.
+Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md), [feature 002](docs/specs/002-cache-and-limits/contracts/api.md), [feature 003](docs/specs/003-json-ld-with-a-context/contracts/api.md) and [feature 004](docs/specs/004-paged-lists/contracts/api.md) say what to expect.
 
 To see what is in the triple store, ask it directly:
 

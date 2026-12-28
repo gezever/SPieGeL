@@ -14,7 +14,7 @@ The namespace is `https://w3id.org/spiegel/ns#`, with the usual prefix `spiegel`
 | **URI** | `https://w3id.org/spiegel/ns#IncompleteDescription` |
 | **Type** | `rdfs:Class` |
 | **Label** | Incomplete description |
-| **Definition** | A document that leaves out a part of the description of a resource, because the description has more triples than SPieGeL returns. |
+| **Definition** | A document that leaves out a part of the description of a resource, or of a page of a list, because that has more triples than SPieGeL returns. |
 
 The *document* has this type, not the resource that it describes:
 
@@ -34,5 +34,9 @@ Link: <https://w3id.org/spiegel/ns#IncompleteDescription>; rel="type"
 ```
 
 **What it means for a client.** Every triple that is there is true, but no conclusion can be drawn from one that is not. Which triples are left out is not defined, and can differ between two requests, also under the same entity tag. Do not take such a description as a copy of all data about the resource.
+
+**On a page of a list**, the *page* has this type. Only labels and types of members are missing then: the page still has all its members, and a link to the next page if there is one. Whoever only collects the members can ignore the mark.
+
+**A description that holds only the first values of a [large property](analysis/01-context/glossary.md)** does not have this type for that reason. It has a link to the list, `hydra:collection`, which says of which property there is more.
 
 **What it means for whoever publishes the data.** The resource has more triples than the ceiling of its domain. Let the queries of the endpoint select less, or raise `max-triples` for the domain. The log entry of the request names the endpoint, with `spiegel.ceiling_reached`.

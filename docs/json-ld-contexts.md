@@ -24,6 +24,30 @@ resource.meting?.map(Number);      // numbers are text, exactly as in the data
 - Numbers, dates and booleans are text, so that nothing is rounded. Note that `"false"` counts as true in JavaScript.
 - **Only the names in the context are stable.** A name with a colon, such as `ex:oppervlakte`, belongs to a property that has no short name yet. It can get one later.
 
+### Go through a list
+
+A property with very many values, such as the members of a collection, has only its first ones in the description. The object under `collection` then leads to the list:
+
+```javascript
+const [collection] = (await (await fetch("https://data.example.org/doc/collectie/dossier.json")).json())["@graph"];
+const list = collection.collection?.find(
+  (each) => each.memberAssertion.property.id === "http://www.w3.org/2004/02/skos/core#member");
+
+const members = [];
+let url = list?.id;
+while (url) {
+  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  const [page] = (await response.json())["@graph"];
+  members.push(...page.member);     // each with its id, type and label
+  url = page.view.next?.id;         // absent on the last page
+}
+```
+
+- If `collection` is absent, the description has all values.
+- The links in the JSON have no format, so ask for JSON in `Accept`. The `Link` header has the same links with `rel="next"` and so on, in the format of the request.
+- The first object of a page is the list, and the second is the resource with the same members under the property itself.
+- When the data changes while you go through a list, a member can come twice or not at all.
+
 For a client with a JSON-LD library, `.jsonld` is the same document with a reference to its context. Such a client finds the same triples as in Turtle.
 
 ## Write a context
@@ -79,9 +103,33 @@ This context has one of every kind of name:
 - **Look at the data first.** A value of another kind than its name says does not get that name: a number among dates goes under `ex:opgericht`. A property that has two kinds of values can have two names, one for each.
 - **Add a prefix for every vocabulary in the data**, also for properties without a short name. Without it, their name is a full IRI, such as `http://www.w3.org/2004/02/skos/core#prefLabel`.
 - **Give the links of SPieGeL itself a name**: `page` and `primaryTopic`, as above. The class `https://w3id.org/spiegel/ns#IncompleteDescription` marks a description that [leaves something out](vocabulary.md).
+- **Add the terms for lists** if the domain has large properties, as [below](#terms-for-lists).
 - **Take the names seriously.** Clients build on them, and they stay until the next major version.
 
 SPieGeL understands only what is on this page, and refuses to start with anything else, such as `@vocab` or a reference to another context. It then names the file and what is wrong with it. That way a mistake never reaches a client.
+
+### Terms for lists
+
+A domain with [large properties](https://github.com/milieuinfo/SPieGeL#large-properties) needs names for what SPieGeL says about their lists. Add these to its context, in a new version if there is one already:
+
+```json
+"hydra": "http://www.w3.org/ns/hydra/core#",
+"Collection": "hydra:Collection",
+"PartialCollectionView": "hydra:PartialCollectionView",
+"collection": { "@id": "hydra:collection", "@type": "@id", "@container": "@set" },
+"memberAssertion": { "@id": "hydra:memberAssertion", "@type": "@id" },
+"subject": { "@id": "hydra:subject", "@type": "@id" },
+"property": { "@id": "hydra:property", "@type": "@id" },
+"member": { "@id": "hydra:member", "@type": "@id", "@container": "@set" },
+"view": { "@id": "hydra:view", "@type": "@id" },
+"first": { "@id": "hydra:first", "@type": "@id" },
+"previous": { "@id": "hydra:previous", "@type": "@id" },
+"next": { "@id": "hydra:next", "@type": "@id" }
+```
+
+These are the only terms without `@set`, because SPieGeL writes them itself and there is never more than one. If the domain already uses one of these names for something else, choose another: SPieGeL looks at the IRIs. It logs which terms are missing when it starts, and uses names such as `hydra:member` for them.
+
+Use the same prefixes in the context as in the configuration of the large properties. SPieGeL does not start if one name stands for two namespaces.
 
 ## Extend a context
 

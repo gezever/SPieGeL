@@ -1,5 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration;
 
+import java.util.List;
+
 /** An endpoint of a tenant. Each kind of endpoint has its own configuration (ADR 0031). */
 public sealed interface EndpointConfiguration {
 
@@ -22,7 +24,18 @@ public sealed interface EndpointConfiguration {
    *
    * @param resource the URI of the resource that a path describes
    * @param defaultProfile the profile for a request that asks for none
+   * @param largeProperties the properties that have a list
    */
-  record Document(String key, PathTemplate path, UriTemplate resource, String defaultProfile)
-      implements EndpointConfiguration {}
+  record Document(
+      String key,
+      PathTemplate path,
+      UriTemplate resource,
+      String defaultProfile,
+      List<PagedProperty> largeProperties)
+      implements EndpointConfiguration {
+
+    public Document {
+      largeProperties = List.copyOf(largeProperties);
+    }
+  }
 }

@@ -16,6 +16,11 @@ spiegel:
       json-ld:
         contexts: file:local/contexts/ # below this folder, where SPieGeL starts
       max-triples: 50                # low, to see an incomplete description: /doc/installatie/3
+      page-size: 10                  # low, to see several pages: /doc/collectie/emissies
+      prefixes:
+        skos: http://www.w3.org/2004/02/skos/core#
+      large-properties:
+        - property: skos:member
       data-version:
         query: |
           PREFIX owl: <http://www.w3.org/2002/07/owl#>
