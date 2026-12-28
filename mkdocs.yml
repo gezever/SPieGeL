@@ -138,3 +138,6 @@ nav:
           - Specification: specs/002-cache-and-limits/spec.md
           - Plan: specs/002-cache-and-limits/plan.md
           - API contract: specs/002-cache-and-limits/contracts/api.md
+      - 003 JSON-LD that a web developer can use:
+          - Specification: specs/003-json-ld-with-a-context/spec.md
+          - Plan: specs/003-json-ld-with-a-context/plan.md

@@ -69,3 +69,14 @@ The JSON-LD 1.1 processor in Jena 6 is Titanium, which supports compaction and f
 ```
 
 The same holds for `application/json`. A web developer reads `data["@graph"][0].prefLabel.nl` instead of `data.prefLabel.nl`, as the price for one shape that never loses a triple. Whether one frame can produce this, or SPieGeL frames the resource and the other subjects separately, is part of the spike mentioned above.
+
+*Amended on 2026-12-28*, with the [specification](../specs/003-json-ld-with-a-context/spec.md) and [plan](../specs/003-json-ld-with-a-context/plan.md) of feature 003, after the trial that this decision asked for:
+
+- **A published context file never changes** (decisions 3 and 4). Every addition is a new version with its own URI, numbered `v1.0`, `v1.1`, `v2.0`: a minor version only adds terms and prefixes, a major version may change them. A file that grows cannot also be kept for long by clients. One with an older copy meets a name that it does not know, and a JSON-LD processor then drops the value without a warning.
+- **SPieGeL writes the JSON-LD itself**, without framing or compaction by a library (decision 1). Framing with Titanium takes 2.3 seconds for a property with 10,000 values, and leaves out what the resource does not lead to. SPieGeL's own writer takes 3 milliseconds. A standard JSON-LD processor reads the result in the tests, and has to find the same triples.
+- **A link is always an object with an `id`.** The standard algorithm makes a bare string of a link without a label where the context says `"@type": "@id"`, so that the shape depends on the data. Both are valid.
+- **The nesting is bounded:** ten levels, and a limit on what is repeated. `@embed: @always` alone makes a document grow without end for some data. What no longer fits is written with its `id`, and has an object of its own.
+- **Only the names in the context are a contract.** Prefixed names and full IRIs are not: a predicate that gets a term moves to its short name.
+- **Classes and datatypes get terms too**, as in the example above. Decision 2 names predicates only.
+- **The generator comes later**, with `spiegel-tools`. Until then contexts are written by hand. A tenant without one gets the same structure with prefixed names, and no `application/json`.
+- **Contexts have a setting of their own**, and are not served by an endpoint of the kind `static` ([ADR 0031](0031-configure-endpoints-by-kind.md)), because SPieGeL has to understand them.
