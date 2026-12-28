@@ -15,6 +15,8 @@ server:
   # regular expression. Spring Boot's default trusts every private address; SPieGeL trusts none.
   forward-headers-strategy: native
   tomcat:
+    # Bounds the memory for connections: about 100 kB for each that waits or reads slowly
+    max-connections: 2000
     remoteip:
       host-header: X-Forwarded-Host
       internal-proxies: ""
@@ -34,6 +36,10 @@ logging:
     org.apache.tomcat.util.http: warn
 
 management:
+  info:
+    build:
+      # The version is known for the entity tags only, and not shown
+      enabled: false
   endpoints:
     web:
       base-path: /admin

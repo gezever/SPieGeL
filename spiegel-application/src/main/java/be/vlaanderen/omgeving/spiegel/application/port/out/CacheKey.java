@@ -1,0 +1,21 @@
+package be.vlaanderen.omgeving.spiegel.application.port.out;
+
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
+
+/**
+ * Everything that determines a description (NFR-SEC-03, ADR 0020).
+ *
+ * @param endpoint the key of the endpoint that describes the resource; it includes the tenant
+ * @param resourceUri the URI of the resource
+ * @param documentUri the URI of its document, because the description holds the links to it
+ * @param profile the name of the profile
+ * @param accessLevel the level for which the description was made
+ * @param version the version under which it is valid, as {@link VersionPort} gives it
+ */
+public record CacheKey(
+    String endpoint,
+    String resourceUri,
+    String documentUri,
+    String profile,
+    AccessLevel accessLevel,
+    String version) {}

@@ -12,7 +12,7 @@ Several outbound adapters can be configured at start-up, each implementing the s
 
 ```java
 public interface ResourceRepository {
-  Optional<Graph> findByResource(UserContext userContext, SpResource spResource, Profile profile);
+  Optional<Description> findByResource(UserContext userContext, SpResource spResource, Profile profile);
 }
 ```
 
@@ -56,7 +56,7 @@ public final class RoutingResourceRepository implements ResourceRepository {
   private final Map<String, ResourceRepository> byRoute;
 
   @Override
-  public Optional<Graph> findByResource(UserContext u, SpResource r, Profile p) {
+  public Optional<Description> findByResource(UserContext u, SpResource r, Profile p) {
     var target = byRoute.get(r.configid());
     if (target == null) {
       throw new IllegalStateException("No repository for route " + r.configid());

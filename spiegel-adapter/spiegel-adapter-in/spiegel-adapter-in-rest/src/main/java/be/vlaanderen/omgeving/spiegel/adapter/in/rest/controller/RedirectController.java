@@ -1,8 +1,10 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
+import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,7 +14,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
  * Answers the requests for one route of a redirect endpoint, without asking a data source whether
  * the resource exists. {@link EndpointRegistrar} creates and registers it.
  */
-final class RedirectController {
+final class RedirectController implements EndpointController {
 
   private final EndpointRoute route;
   private final UriTemplate location;
@@ -22,8 +24,19 @@ final class RedirectController {
     this.location = location;
   }
 
+  @Override
+  public EndpointRoute route() {
+    return route;
+  }
+
+  @Override
+  public RateLimitPort.Kind kind() {
+    return RateLimitPort.Kind.REDIRECT;
+  }
+
   public ResponseEntity<Void> redirect(HttpServletRequest request)
       throws HttpRequestMethodNotSupportedException {
+    EndpointRoute.checkMethod(request);
     EndpointRoute.Requested requested = route.read(request);
     URI base = route.tenant().base();
     String target = location.expand(base, requested.variables());
@@ -33,6 +46,7 @@ final class RedirectController {
     String suffix = requested.format() == null ? "" : requested.format().suffix();
     // As text, because a URI object would refuse or rewrite some values that clients send.
     return ResponseEntity.status(HttpStatus.SEE_OTHER)
+        .cacheControl(CacheControl.maxAge(route.tenant().maxAge()).cachePublic())
         .header(HttpHeaders.LOCATION, extend(target, suffix, request.getQueryString()))
         .build();
   }

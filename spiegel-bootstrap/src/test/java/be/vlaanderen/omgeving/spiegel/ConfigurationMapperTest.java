@@ -244,7 +244,7 @@ class ConfigurationMapperTest {
         + properties.indent(6);
   }
 
-  private static ConfigurationMapper.Result map(String yaml) throws IOException {
+  static ConfigurationMapper.Result map(String yaml) throws IOException {
     var sources =
         new YamlPropertySourceLoader()
             .load("test", new ByteArrayResource(yaml.getBytes(StandardCharsets.UTF_8)));

@@ -1,0 +1,108 @@
+package be.vlaanderen.omgeving.spiegel;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/** The version of a tenant's configuration (ADR 0020). */
+class ConfigurationVersionTest {
+
+  private static final String CONFIGURATION =
+      """
+      spiegel:
+        data-sources:
+          store: { kind: sparql, url: "http://store.example/sparql", timeout: 20s }
+          other: { kind: sparql, url: "http://other.example/sparql" }
+        tenants:
+          example:
+            base: https://data.example.org
+            default-data-source: store
+            max-triples: 500
+            max-age: 60s
+            data-version: { interval: 30s, query: "SELECT v1" }
+            endpoints:
+              id: { kind: redirect, path: "/id/{id}", location: "/doc/{id}" }
+              doc:
+                kind: document
+                path: /doc/{id}
+                resource: "{base}/id/{id}"
+                default-profile: full
+                profiles:
+                  full: { queries: [ "Q1", "Q2" ] }
+                  summary: { queries: [ "Q3" ] }
+      """;
+
+  @Test
+  @DisplayName("AC-1.6 the version is the same on every node and after every start")
+  void isStable() throws IOException {
+    // The hash of the parts in their order. Another value here means other entity tags for all
+    // clients.
+    assertThat(version(CONFIGURATION)).isEqualTo("0f050a472aab7693");
+  }
+
+  @Test
+  @DisplayName("AC-1.6 the order of endpoints and profiles in the file does not matter")
+  void ignoresOrder() throws IOException {
+    String id = "        id: { kind: redirect, path: \"/id/{id}\", location: \"/doc/{id}\" }\n";
+    String full = "            full: { queries: [ \"Q1\", \"Q2\" ] }\n";
+    assertThat(CONFIGURATION).contains(id, full);
+
+    String reordered = CONFIGURATION.replace(id, "").replace(full, "") + full + id;
+
+    assertThat(version(reordered)).isEqualTo(version(CONFIGURATION));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      quoteCharacter = '`',
+      value = {
+        "https://data.example.org, https://other.example.org",
+        "store.example/sparql, store.example/query",
+        "max-triples: 500, max-triples: 501",
+        "SELECT v1, SELECT v2",
+        "path: /doc/{id}, path: /doc/{id:[0-9]+}",
+        "resource: \"{base}, resource: \"https://x.example",
+        "default-profile: full, default-profile: summary",
+        "Q3, Q4",
+        "`[ \"Q1\", \"Q2\" ]`, `[ \"Q2\", \"Q1\" ]`",
+        "`[ \"Q1\", \"Q2\" ]`, `[ \"Q1Q2\" ]`",
+        "default-profile: full, `default-profile: full\n          data-source: other`"
+      })
+  @DisplayName("AC-1.6 everything that determines a description gives another version")
+  void changesWithDescription(String original, String replacement) throws IOException {
+    assertThat(CONFIGURATION).contains(original);
+
+    assertThat(version(CONFIGURATION.replace(original, replacement)))
+        .isNotEqualTo(version(CONFIGURATION));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "max-age: 60s, max-age: 10s",
+    "interval: 30s, interval: 90s",
+    "timeout: 20s, timeout: 5s",
+    "'timeout: 20s', 'pool: { size: 2 }'",
+    "'timeout: 20s', 'credential-key: reader'"
+  })
+  @DisplayName("ADR 0020 what does not change a description leaves the version as it is")
+  void ignoresLimits(String original, String replacement) throws IOException {
+    assertThat(CONFIGURATION).contains(original);
+    String credentials = "  credentials: { reader: { username: a, password: b } }\n";
+
+    assertThat(version(CONFIGURATION.replace(original, replacement) + credentials))
+        .isEqualTo(version(CONFIGURATION));
+  }
+
+  private static String version(String yaml) throws IOException {
+    ConfigurationMapper.Result result = ConfigurationMapperTest.map(yaml);
+    assertThat(result.violations()).isEmpty();
+    return ConfigurationVersion.of(
+        result.rest().tenants().getFirst(),
+        result.settings().get("example").dataVersion(),
+        result.dataSources());
+  }
+}

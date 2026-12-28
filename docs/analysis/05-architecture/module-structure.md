@@ -18,7 +18,7 @@ spiegel/                                       (parent POM, packaging pom)
 │       └── spiegel-adapter-out-virtuoso       ResourceRepository over SPARQL 1.1 against Virtuoso, using Apache Jena;
 │                                              knows the queries per endpoint and profile
 └── spiegel-bootstrap                          Spring Boot application: tenant configuration (YAML, @ConfigurationProperties),
-                                               wiring, caching, health, packaging
+                                               wiring, caching, versions, limits per client, health, packaging
 ```
 
 Planned modules, added when they are needed:
@@ -45,7 +45,7 @@ All packages start with `be.vlaanderen.omgeving.spiegel`, left out below.
 |---|---|
 | `application.port` | The ports |
 | `application.port.in` | Inbound ports (interfaces): the use cases that adapters call |
-| `application.port.out` | Outbound ports: the interfaces the core needs from the outside world, such as data sources |
+| `application.port.out` | Outbound ports: the interfaces the core needs from the outside world: data sources, the cache, the versions and the limits per client |
 | `application.service` | Application services: they implement the use cases and are not exposed outside the hexagon |
 
 ### `spiegel-adapter-in-rest`
@@ -54,8 +54,8 @@ All packages start with `be.vlaanderen.omgeving.spiegel`, left out below.
 |---|---|
 | `adapter.in.rest` | Inbound HTTP adapter (Spring MVC): redirecting, dereferencing, content negotiation, generating views and responses |
 | `adapter.in.rest.configuration` | What the web adapter needs to know: the tenants, their endpoints and their templates |
-| `adapter.in.rest.controller` | One web controller per kind of endpoint, registered as a route per configured endpoint ([ADR 0031](../../adr/0031-configure-endpoints-by-kind.md)) |
-| `adapter.in.rest.filter` | What every request needs: identifier, CORS headers and log entry |
+| `adapter.in.rest.controller` | One web controller per kind of endpoint, registered as a route per configured endpoint ([ADR 0031](../../adr/0031-configure-endpoints-by-kind.md)); entity tags; the check of the limits per client, before the controllers |
+| `adapter.in.rest.filter` | What every request needs: identifier, CORS headers and log entry; the warning about a reverse proxy that is not configured |
 | `adapter.in.rest.problem` | Errors as `application/problem+json` ([ADR 0016](../../adr/0016-problem-details-for-errors.md)) |
 | `adapter.in.rest.mapper` | Mapping between requests and the domain model |
 | `adapter.in.rest.model` | The REST model |
@@ -69,8 +69,8 @@ All packages start with `be.vlaanderen.omgeving.spiegel`, left out below.
 | Package | Contents |
 |---|---|
 | `adapter.out.sparqlendpoint` | Generic SPARQL endpoint adapter |
-| `adapter.out.sparqlendpoint.configuration` | The data source and the queries per endpoint and profile, with SPieGeL's default queries |
-| `adapter.out.sparqlendpoint.repository` | The SPARQL endpoint's resource repository |
+| `adapter.out.sparqlendpoint.configuration` | The data source, the bounds on its use, and the queries per endpoint and profile, with SPieGeL's default queries |
+| `adapter.out.sparqlendpoint.repository` | The SPARQL endpoint's resource repository, with the ceiling and the pool of queries; reading the data version |
 
 ### `spiegel-adapter-out-virtuoso`
 
@@ -83,7 +83,7 @@ All packages start with `be.vlaanderen.omgeving.spiegel`, left out below.
 
 | Package | Contents |
 |---|---|
-| (root) | The application class and the configuration classes of the bootstrap |
+| (root) | The application class, the configuration classes, and the adapters that keep something in the memory of the node: the cache, the versions and the limits per client |
 
 ## Dependency rules
 

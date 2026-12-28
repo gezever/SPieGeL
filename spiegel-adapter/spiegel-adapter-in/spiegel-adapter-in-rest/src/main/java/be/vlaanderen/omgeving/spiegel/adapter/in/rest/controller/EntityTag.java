@@ -1,0 +1,42 @@
+package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
+
+import be.vlaanderen.omgeving.spiegel.model.Profile;
+import be.vlaanderen.omgeving.spiegel.model.SpResource;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.Base64;
+import org.springframework.http.ETag;
+
+/** Makes the entity tag of a description in a format (ADR 0020). */
+final class EntityTag {
+
+  /** Enough to tell all descriptions apart: 96 bits, which make 16 characters. */
+  private static final int LENGTH = 12;
+
+  private EntityTag() {}
+
+  /**
+   * Returns a weak tag, because two nodes can write the same graph in another order. It is a hash,
+   * so that it does not show the version.
+   */
+  static ETag of(String version, SpResource resource, Profile profile, RdfFormat format) {
+    // The version is the only part that can hold a line break, so it comes last.
+    String parts =
+        String.join(
+            "\n",
+            format.mediaType().toString(),
+            profile.name(),
+            resource.uri(),
+            resource.documentUri(),
+            version);
+    try {
+      byte[] hash =
+          MessageDigest.getInstance("SHA-256").digest(parts.getBytes(StandardCharsets.UTF_8));
+      return new ETag(Base64.getUrlEncoder().encodeToString(Arrays.copyOf(hash, LENGTH)), true);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e); // every Java platform has it
+    }
+  }
+}

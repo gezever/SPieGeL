@@ -102,6 +102,18 @@ class DescriptionTest {
   }
 
   @Test
+  @DisplayName("Compatibility: the prefixes of a query reach the client")
+  void keepsPrefixes() {
+    assertThat(http.get("/defaults/doc/organisatie/42.ttl").body())
+        .containsPattern("(?i)PREFIX +skos: +<http://www.w3.org/2004/02/skos/core#>")
+        .contains("skos:prefLabel", "rdfs:label")
+        .doesNotContain("<http://www.w3.org/2004/02/skos/core#prefLabel>");
+    assertThat(http.get("/defaults/doc/organisatie/42.rdf").body())
+        .contains("<skos:prefLabel", "<rdfs:label")
+        .doesNotContain("j.0:prefLabel");
+  }
+
+  @Test
   @DisplayName("AC-1.7 without a redirect endpoint, an id URI gives 404 and its document is served")
   void describesWithoutRedirectEndpoint() {
     assertProblem(http.get("/id/organisatie/42"), 404, "not-found");
@@ -229,7 +241,6 @@ class DescriptionTest {
     var response = http.get("/refused/42");
 
     assertSourceProblem(response, 502, "source-error");
-    assertThat(STORE.requestCount()).isEqualTo(2);
     assertThat(logEntry(output, response)).contains("example.refused", "'store'", "400");
     assertThat(output).doesNotContain("CONSTRUCT", "no SPARQL");
   }

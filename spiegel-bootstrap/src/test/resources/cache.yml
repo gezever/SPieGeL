@@ -1,0 +1,48 @@
+# For the cache. The path prefix stands for the domain in a request.
+spiegel:
+  defaults:
+    rate-limits: { document: { burst: 10000 } } # the tests are one client
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+    busy: { kind: sparql, url: "${stub.base}/busy", pool: { size: 2, queue: 0 } }
+    late: { kind: sparql, url: "${stub.base}/busy", timeout: 300ms }
+  tenants:
+    other:
+      base: https://data.example.org
+      match: { path-prefix: /other }
+      default-data-source: store
+      profiles: { default: { queries: [ "CONSTRUCT { ?resource a ?type } WHERE { ?resource a ?type }" ] } }
+    short:
+      base: https://data.example.org
+      match: { path-prefix: /short }
+      default-data-source: store
+      cache-lifetime: 1s
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      endpoints:
+        description:
+          kind: document
+          path: /doc/{concept}/{id}
+          resource: "{base}/id/{concept}/{id}"
+        label:
+          kind: document
+          path: /label/{variant}/{id}
+          resource: "{base}/id/organisatie/{id}"
+          profiles:
+            only:
+              queries:
+                - "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { ?resource rdfs:label ?l } WHERE { ?resource rdfs:label ?l }"
+        busy:
+          kind: document
+          path: /busy/{id}
+          resource: "{base}/id/{id}"
+          data-source: busy
+          profiles: { only: { queries: [ "?resource # one", "?resource # two" ] } }
+        late:
+          kind: document
+          path: /late/{id}
+          resource: "{base}/id/{id}"
+          data-source: late
+          profiles: { only: { queries: [ "?resource" ] } }

@@ -39,3 +39,11 @@ Serialising per response has a cost, largest for framed JSON-LD and HTML. The pr
 - The `304` after step 13 needs no query and no serialisation: the tag is computed from versions and the negotiated variant alone.
 
 *Amended on 2026-12-17:* the key also holds the endpoint that describes the resource, because two endpoints can describe the same resource with different queries ([ADR 0031](0031-configure-endpoints-by-kind.md), decision 12). It is (tenant, endpoint, resource URI, profile, access level), where the resource's URI is held as `namespace`, `pad` and `localid`. "Resource type" reads as "endpoint".
+
+*Amended on 2026-12-24*, with choices made for the [plan of feature 002](../specs/002-cache-and-limits/plan.md):
+
+- **SPieGeL reads the data version from the store** at an interval, with a query from the tenant's configuration ([ADR 0033](0033-data-version-from-the-store-and-incomplete-mark.md)). "Signals" reads as "writes to the store".
+- **The key also holds the URI of the document.** Two paths of one endpoint can lead to the same resource, and the links between document and resource (FR-URI-07) are part of the description.
+- **The `ETag` also covers the resource and its document.** The versions and the variant alone give every resource of a tenant the same tag. A tag that a client sends for the wrong URL would then give `304` for a description that it never had. The tag can still be computed without a query.
+- **Without a data version, the moment at which the description was fetched takes its place** in the tag. A `304` then needs the stored description.
+- **The SPieGeL version includes the time of the build**, so that two builds of the same snapshot differ.

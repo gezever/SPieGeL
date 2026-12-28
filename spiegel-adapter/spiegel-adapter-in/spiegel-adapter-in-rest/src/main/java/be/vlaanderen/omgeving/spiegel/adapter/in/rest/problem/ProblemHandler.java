@@ -1,11 +1,16 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.TenantFinder;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
+import be.vlaanderen.omgeving.spiegel.model.exception.SourceOverloadedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.time.Duration;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -15,6 +20,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 /**
  * Turns every exception into a problem (RFC 9457, ADR 0016). It sets the media type itself, so that
@@ -24,11 +30,19 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 class ProblemHandler {
 
+  private final RestAdapterConfiguration configuration;
+  private final TenantFinder tenants;
+
+  ProblemHandler(RestAdapterConfiguration configuration, TenantFinder tenants) {
+    this.configuration = configuration;
+    this.tenants = tenants;
+  }
+
   @ExceptionHandler
   ResponseEntity<ProblemDetail> handle(
       HttpRequestMethodNotSupportedException exception, HttpServletRequest request) {
     String[] allowed = exception.getSupportedMethods();
-    return problem(ProblemType.METHOD_NOT_ALLOWED)
+    return problem(ProblemType.METHOD_NOT_ALLOWED, request)
         .header(HttpHeaders.ALLOW, allowed == null ? "" : String.join(", ", allowed))
         .body(body(ProblemType.METHOD_NOT_ALLOWED, request));
   }
@@ -37,15 +51,45 @@ class ProblemHandler {
   ResponseEntity<ProblemDetail> handle(ProblemException exception, HttpServletRequest request) {
     ProblemDetail body = body(exception.type(), request);
     body.setDetail(exception.getMessage());
-    ResponseEntity.BodyBuilder response = problem(exception.type());
+    ResponseEntity.BodyBuilder response = problem(exception.type(), request);
     return (exception.variesOnAccept() ? response.varyBy(HttpHeaders.ACCEPT) : response).body(body);
+  }
+
+  @ExceptionHandler
+  ResponseEntity<ProblemDetail> handle(
+      SourceOverloadedException exception, HttpServletRequest request) {
+    RequestFilter.logFailure(request, exception);
+    return retryAfter(exception.retryAfter(), ProblemType.OVERLOADED, request);
+  }
+
+  @ExceptionHandler
+  ResponseEntity<ProblemDetail> handle(RetryLaterException exception, HttpServletRequest request) {
+    if (exception.type().status().is5xxServerError()) {
+      RequestFilter.logFailure(request, exception);
+    }
+    return retryAfter(exception.retryAfter(), exception.type(), request);
+  }
+
+  private ResponseEntity<ProblemDetail> retryAfter(
+      Duration wait, ProblemType type, HttpServletRequest request) {
+    // In whole seconds, rounded up
+    long seconds = wait.plusNanos(999_999_999).toSeconds();
+    return problem(type, request)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
+        .body(body(type, request));
+  }
+
+  @ExceptionHandler
+  ResponseEntity<ProblemDetail> handle(
+      ResourceNotFoundException exception, HttpServletRequest request) {
+    RequestFilter.logCache(request, exception.isFromCache());
+    return answer(ProblemType.NOT_FOUND, request);
   }
 
   @ExceptionHandler
   ResponseEntity<ProblemDetail> handle(Exception exception, HttpServletRequest request) {
     ProblemType type =
         switch (exception) {
-          case ResourceNotFoundException e -> ProblemType.NOT_FOUND;
           case SourceTimeoutException e -> ProblemType.SOURCE_TIMEOUT;
           case SourceFailedException e -> ProblemType.SOURCE_ERROR;
           case ErrorResponse response -> ProblemType.of(response.getStatusCode().value());
@@ -57,16 +101,30 @@ class ProblemHandler {
     return answer(type, request);
   }
 
-  static ResponseEntity<ProblemDetail> answer(ProblemType type, HttpServletRequest request) {
-    return problem(type).body(body(type, request));
+  /** The client has gone while its response was being sent, so there is nobody to answer. */
+  @ExceptionHandler
+  void handle(AsyncRequestNotUsableException exception) {}
+
+  ResponseEntity<ProblemDetail> answer(ProblemType type, HttpServletRequest request) {
+    return problem(type, request).body(body(type, request));
   }
 
-  private static ResponseEntity.BodyBuilder problem(ProblemType type) {
+  private ResponseEntity.BodyBuilder problem(ProblemType type, HttpServletRequest request) {
     ResponseEntity.BodyBuilder response =
         ResponseEntity.status(type.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON);
-    return type.status().is5xxServerError()
-        ? response.cacheControl(CacheControl.noStore())
-        : response;
+    if (type.status().is5xxServerError() || type == ProblemType.RATE_LIMITED) {
+      return response.cacheControl(CacheControl.noStore());
+    }
+    if (type == ProblemType.NOT_FOUND) {
+      // The same for every cause, so that it does not show why nothing was found (NFR-SEC-07)
+      Duration maxAge =
+          tenants
+              .find(request.getServerName(), RequestFilter.path(request))
+              .map(TenantConfiguration::maxAge)
+              .orElse(configuration.maxAge());
+      return response.cacheControl(CacheControl.maxAge(maxAge).cachePublic());
+    }
+    return response;
   }
 
   private static ProblemDetail body(ProblemType type, HttpServletRequest request) {

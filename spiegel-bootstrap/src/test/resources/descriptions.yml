@@ -1,5 +1,7 @@
 # The endpoints that describe resources. The path prefix stands for the domain in a request.
 spiegel:
+  defaults:
+    rate-limits: { document: { burst: 10000 } } # the tests are one client
   data-sources:
     store: { kind: sparql, url: "${stub.base}/sparql" }
     failing: { kind: sparql, url: "${stub.base}/failing" }

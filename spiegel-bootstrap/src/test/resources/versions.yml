@@ -1,0 +1,18 @@
+# Data versions, read every second. The path prefix stands for the domain in a request.
+spiegel:
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/versioned" }
+    narrow: { kind: sparql, url: "${stub.base}/versioned", pool: { size: 1, queue: 0 } }
+  defaults:
+    cache-lifetime: 1s # must not matter once the version is known
+    data-version: { interval: 1s, query: "SELECT ?v WHERE { the version }" }
+    max-triples: 100
+  tenants:
+    wide:
+      base: https://data.example.org
+      match: { path-prefix: /wide }
+      default-data-source: store
+    narrow:
+      base: https://data.example.org
+      match: { path-prefix: /narrow }
+      default-data-source: narrow

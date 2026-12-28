@@ -6,7 +6,7 @@
 
 ## Status
 
-Early development, not ready for production. The first feature works: SPieGeL answers the URIs of a configured domain with a description in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). There is no HTML, cache, SPARQL endpoint or access control yet.
+Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). There is no HTML, SPARQL endpoint or access control yet.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 
@@ -46,6 +46,9 @@ curl http://localhost:8080/doc/organisatie/42.jsonld       # another format, by 
 curl 'http://localhost:8080/doc/organisatie/42?_format=nt' # or by parameter
 curl -H 'Accept: application/rdf+xml' http://localhost:8080/doc/organisatie/42
 curl http://localhost:8080/doc/installatie/1               # an endpoint with queries of its own
+curl -i http://localhost:8080/doc/installatie/3            # incomplete, because it has too many triples
+curl -i --etag-save tag http://localhost:8080/doc/organisatie/42      # keep the entity tag in a file
+curl -i --etag-compare tag http://localhost:8080/doc/organisatie/42   # 304, because nothing has changed
 curl -i http://localhost:8080/doc/organisatie/999          # 404, as application/problem+json
 curl -i http://localhost:8080/failing/1                    # 502, because its data source fails
 ```
@@ -91,9 +94,40 @@ spiegel:
 - The description of a resource is the combined result of the `CONSTRUCT` queries of its endpoint, in which SPieGeL fills in `?resource` ([ADR 0032](docs/adr/0032-configured-queries-define-a-description.md)). Endpoints are described in [ADR 0031](docs/adr/0031-configure-endpoints-by-kind.md).
 - SPieGeL checks the configuration when it starts. If something is wrong, it names every problem and does not start.
 - **Accounts** for data sources come from the platform's secret store, as the properties `spiegel.credentials.<key>.username` and `.password`. Keep them out of this file. SPieGeL sends them with every query, as HTTP Basic authentication.
-- **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default.
+- **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default. Without it, all visitors count as one client for the limits, and SPieGeL logs a warning.
 - The log is JSON, one object per line. Set `logging.structured.format.console` to an empty value for plain text.
 - `/admin/health` reports the health of the application.
+
+### The cache and the limits
+
+All of these are optional. The values are the defaults, except the query, which has none.
+
+```yaml
+spiegel:
+  nodes: 1                              # how many nodes share the limits per client
+  cache-size: 500000                    # triples that a node keeps in memory
+  defaults:                             # for every tenant; a tenant can set each of them itself
+    data-version:
+      interval: 60s
+      query: |                          # returns one row with one value
+        PREFIX owl: <http://www.w3.org/2002/07/owl#>
+        SELECT ?version
+        WHERE { <https://data.example.org/id/dataset/example> owl:versionInfo ?version }
+    cache-lifetime: 10m                 # only for a tenant without a data version
+    max-age: 5m                         # how long clients may use an answer without asking again
+    max-triples: 10000                  # the largest description
+    rate-limits:                        # per client
+      document: { per-minute: 600, burst: 100 }
+      redirect: { per-minute: 1200, burst: 200 }
+  data-sources:
+    store:
+      pool: { size: 10, queue: 50, max-wait: 2s }   # queries at once, descriptions that wait
+```
+
+- **The data version** tells SPieGeL that the data has changed: a release number or the time of the last load, for example. SPieGeL then fetches every description again. Only set a query if whoever loads the data writes a new version *after* the data, each time that it changes. Otherwise clients keep getting old data ([ADR 0033](docs/adr/0033-data-version-from-the-store-and-incomplete-mark.md)).
+- **A description above `max-triples`** is incomplete, and [says so](docs/vocabulary.md).
+- **A client over its limit** gets `429`, and `503` means that a data source or SPieGeL itself is too busy. Both say in `Retry-After` when to try again. An application with one address is one client, however many users it has.
+- **Deploy the same jar on every node.** The entity tags depend on the build, so clients would otherwise download again what they have.
 
 ## Data sources
 

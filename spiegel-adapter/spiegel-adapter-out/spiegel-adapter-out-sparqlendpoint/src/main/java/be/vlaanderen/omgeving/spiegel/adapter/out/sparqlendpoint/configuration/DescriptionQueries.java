@@ -13,8 +13,9 @@ import java.util.stream.Collectors;
  * {@code ?resource} stands for the resource, and they define what the description holds (ADR 0032).
  *
  * @param byProfile the queries by the name of the profile
+ * @param maxTriples the ceiling: the highest number of triples that they may return together
  */
-public record DescriptionQueries(Map<String, List<String>> byProfile) {
+public record DescriptionQueries(Map<String, List<String>> byProfile, int maxTriples) {
 
   /** The profile of an endpoint that configures none. */
   public static final String DEFAULT_PROFILE = "default";

@@ -2,33 +2,21 @@ package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
+import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
-import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
-import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
-import java.net.http.HttpClient;
-import java.net.http.HttpTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.apache.jena.atlas.web.HttpException;
-import org.apache.jena.graph.Graph;
-import org.apache.jena.graph.GraphMemFactory;
-import org.apache.jena.graph.GraphUtil;
 import org.apache.jena.query.ParameterizedSparqlString;
-import org.apache.jena.query.QueryExecution;
-import org.apache.jena.sparql.engine.http.QueryExceptionHTTP;
-import org.apache.jena.sparql.exec.http.QueryExecutionHTTP;
-import org.apache.jena.sparql.exec.http.QueryExecutionHTTPBuilder;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFLanguages;
+import org.apache.jena.riot.RDFParser;
+import org.apache.jena.riot.system.ErrorHandlerFactory;
 
 /**
  * Describes resources with queries on one SPARQL endpoint, over the SPARQL 1.1 Protocol.
@@ -58,32 +46,35 @@ public class SparqlEndpointRepository implements ResourceRepository {
 
   private static final Pattern VARIABLE = Pattern.compile("[?$]" + RESOURCE + "(?!\\w)");
 
+  /** Turtle first, because N-Triples has no prefixes, and those of the query are for the client. */
+  private static final String ACCEPT =
+      "text/turtle, application/n-triples;q=0.8, application/rdf+xml;q=0.5";
+
+  /** No JSON-LD: its contexts would make SPieGeL fetch URLs that the data chooses (NFR-SEC-06). */
+  private static final Set<Lang> LANGUAGES = Set.of(Lang.NTRIPLES, Lang.TURTLE, Lang.RDFXML);
+
   private final SparqlEndpointConfiguration configuration;
-  private final HttpClient httpClient;
-  private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+  private final SparqlClient client;
+  private final QueryPool pool;
 
   public SparqlEndpointRepository(SparqlEndpointConfiguration configuration) {
     this.configuration = configuration;
-    // Without redirects, so that SPieGeL only contacts the configured address (NFR-SEC-06)
-    this.httpClient =
-        HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    this.client = new SparqlClient(configuration);
+    this.pool = new QueryPool(configuration.name(), configuration.pool());
   }
 
   @Override
-  public Optional<Graph> findByResource(
+  public Optional<Description> findByResource(
       UserContext userContext, SpResource resource, Profile profile) {
     // All queries are filled in before the first is sent, so that a faulty one costs nothing.
     List<String> queries = queries(resource, profile);
-    Graph description = GraphMemFactory.createDefaultGraphSameTerm();
-    for (String query : queries) {
-      Graph result = run(query, resource.endpoint());
-      GraphUtil.addInto(description, result);
-      description.getPrefixMapping().setNsPrefixes(result.getPrefixMapping());
-    }
-    return description.isEmpty() ? Optional.empty() : Optional.of(description);
+    BoundedGraph graph =
+        new BoundedGraph(configuration.queries().get(resource.endpoint()).maxTriples());
+    pool.run(
+        queries.stream().<Runnable>map(query -> () -> read(query, resource, graph)).toList(),
+        graph::isOverflown);
+    Description description = graph.toDescription();
+    return description.graph().isEmpty() ? Optional.empty() : Optional.of(description);
   }
 
   private List<String> queries(SpResource resource, Profile profile) {
@@ -125,71 +116,29 @@ public class SparqlEndpointRepository implements ResourceRepository {
     return query.toString();
   }
 
-  /**
-   * Runs a query within the time-out, from connecting to the end of the answer. The request has the
-   * same time-out, because cancelling does not close a connection on which no answer has started.
-   * That one alone is not enough: it does not cover an answer that stops halfway.
-   */
-  private Graph run(String query, String endpoint) {
-    Future<Graph> answer = executor.submit(() -> send(query));
-    String failure = "Data source '%s' failed for endpoint '%s': ";
-    try {
-      return answer.get(configuration.timeout().toMillis(), TimeUnit.MILLISECONDS);
-    } catch (TimeoutException e) {
-      throw tooLate(endpoint);
-    } catch (ExecutionException e) {
-      for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-        if (cause instanceof HttpTimeoutException) {
-          throw tooLate(endpoint);
-        }
-      }
-      throw new SourceFailedException(
-          failure.formatted(configuration.name(), endpoint) + reason(e.getCause()));
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new SourceFailedException(
-          failure.formatted(configuration.name(), endpoint) + "interrupted");
-    } finally {
-      answer.cancel(true);
-    }
-  }
-
-  private SourceTimeoutException tooLate(String endpoint) {
-    return new SourceTimeoutException(
-        "Data source '%s' did not answer within %d ms for endpoint '%s'"
-            .formatted(configuration.name(), configuration.timeout().toMillis(), endpoint));
-  }
-
-  private Graph send(String query) {
-    QueryExecutionHTTPBuilder request =
-        QueryExecutionHTTP.service(configuration.url().toString())
-            .httpClient(httpClient)
-            .timeout(configuration.timeout().toMillis(), TimeUnit.MILLISECONDS)
-            .queryString(query);
-    if (configuration.credentials() != null) {
-      // Without waiting for a 401: a store that also answers without an account never sends one.
-      request.httpHeader("Authorization", configuration.credentials().basicAuthorisation());
-    }
-    try (QueryExecution execution = request.build()) {
-      return execution.execConstruct().getGraph();
-    }
-  }
-
-  /** What went wrong, without the messages of Jena and the store, which can hold the query. */
-  private static String reason(Throwable failure) {
-    StringBuilder reason = new StringBuilder();
-    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-      reason.append(reason.isEmpty() ? "" : ", ").append(cause.getClass().getSimpleName());
-      int status =
-          switch (cause) {
-            case QueryExceptionHTTP http -> http.getStatusCode();
-            case HttpException http -> http.getStatusCode();
-            default -> 0;
-          };
-      if (status > 0) {
-        reason.append(" (HTTP status ").append(status).append(")");
-      }
-    }
-    return reason.toString();
+  private void read(String query, SpResource resource, BoundedGraph description) {
+    String purpose = "endpoint '" + resource.endpoint() + "'";
+    client.run(
+        purpose,
+        query,
+        ACCEPT,
+        (contentType, body) -> {
+          Lang language = RDFLanguages.contentTypeToLang(contentType.split(";", 2)[0].strip());
+          if (language == null || !LANGUAGES.contains(language)) {
+            throw client.failed(purpose, "a content type that cannot be used");
+          }
+          try {
+            RDFParser.source(body)
+                .lang(language)
+                .base(resource.uri())
+                .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
+                .parse(description);
+          } catch (RuntimeException e) {
+            // A parser can wrap the exception with which the graph stops it.
+            if (!description.isOverflown()) {
+              throw e;
+            }
+          }
+        });
   }
 }

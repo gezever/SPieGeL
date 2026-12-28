@@ -17,6 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ProblemErrorController implements ErrorController {
 
+  private final ProblemHandler problems;
+
+  ProblemErrorController(ProblemHandler problems) {
+    this.problems = problems;
+  }
+
   @RequestMapping("${spring.web.error.path:/error}")
   ResponseEntity<ProblemDetail> answer(HttpServletRequest request, HttpServletResponse response) {
     // Without a status, a client asked for this path itself.
@@ -27,6 +33,6 @@ class ProblemErrorController implements ErrorController {
       // Tomcat refuses TRACE itself, and then names every method that a servlet can have.
       response.setHeader(HttpHeaders.ALLOW, "GET, HEAD");
     }
-    return ProblemHandler.answer(type, request);
+    return problems.answer(type, request);
   }
 }

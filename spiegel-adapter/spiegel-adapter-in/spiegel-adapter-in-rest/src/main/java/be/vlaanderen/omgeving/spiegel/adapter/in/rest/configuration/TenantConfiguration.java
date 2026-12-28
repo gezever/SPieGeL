@@ -1,6 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -10,10 +11,15 @@ import java.util.List;
  * @param base the public address of the tenant, without a slash at the end; every URL in a response
  *     starts with it
  * @param match how to recognise a request for this tenant
+ * @param maxAge how long clients and caches outside SPieGeL may use a response
  * @param endpoints the endpoints of the tenant
  */
 public record TenantConfiguration(
-    String name, URI base, TenantMatch match, List<EndpointConfiguration> endpoints) {
+    String name,
+    URI base,
+    TenantMatch match,
+    Duration maxAge,
+    List<EndpointConfiguration> endpoints) {
 
   public TenantConfiguration {
     endpoints = List.copyOf(endpoints);
