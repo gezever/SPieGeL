@@ -60,7 +60,7 @@
     <require.maven.version>3.9</require.maven.version>
 
     <fmt.version>2.29</fmt.version>
-    <google-java-format.version>1.33.0</google-java-format.version>
+    <google-java-format.version>1.35.0</google-java-format.version>
 
     <!-- Libraries -->
     <archunit.version>1.5.1</archunit.version>

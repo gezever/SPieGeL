@@ -34,6 +34,7 @@ org:8 a ex:Region ;
   ex:note "not part of a default description of 42" .
 
 <https://data.example.org/id/organisatie/a%20b> rdfs:label "Percent-encoded" .
+<https://data.example.org/id/organisatie/a%2Fb> rdfs:label "With a slash" .
 
 <https://other.example/emissie/5#id> rdfs:label "Emission five" ;
   ex:note "has a hash URI" .

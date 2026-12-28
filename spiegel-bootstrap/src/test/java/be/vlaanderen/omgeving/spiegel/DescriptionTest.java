@@ -70,6 +70,12 @@ class DescriptionTest {
     STORE.queries().clear();
   }
 
+  @Test
+  @DisplayName("NFR-SEC-01 a data source is read with its own account, from the first request")
+  void usesAccountOfDataSource() {
+    assertThat(http.get("/protected/42").statusCode()).isEqualTo(200);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"/doc/organisatie/42", "/defaults/doc/organisatie/42"})
   @DisplayName(

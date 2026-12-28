@@ -137,7 +137,7 @@ class ErrorTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/id/a/<b>", "/id/a/b%2Fc", "/id/a/%zz"})
+  @ValueSource(strings = {"/id/a/<b>", "/id/a/%zz"})
   @DisplayName("AC-4.1, AC-4.7 a path that Tomcat itself refuses gives a problem, logged once")
   void answersProblemForUnreadablePath(String path, CapturedOutput output) throws IOException {
     String response = new Http(port).raw(path);

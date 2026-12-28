@@ -29,6 +29,9 @@ final class StubSparqlEndpoint {
   /** In every error that this data source gives. No response of SPieGeL may hold it. */
   static final String SECRET = "secret-of-the-store";
 
+  /** The account {@code reader} with the password {@code s3cret}, for {@code /protected}. */
+  private static final String AUTHORISATION = "Basic cmVhZGVyOnMzY3JldA==";
+
   private final Model data = RDFDataMgr.loadModel("data.ttl");
   private final List<String> queries = new CopyOnWriteArrayList<>();
   private final HttpServer server;
@@ -50,6 +53,17 @@ final class StubSparqlEndpoint {
         exchange -> {
           exchange.getResponseHeaders().add("Location", base() + "/sparql");
           answer(exchange, 307, "text/plain", new byte[0]);
+        });
+    handle(
+        "/protected",
+        exchange -> {
+          // Without the right account it still answers, but shows nothing
+          String account = exchange.getRequestHeaders().getFirst("Authorization");
+          if (AUTHORISATION.equals(account)) {
+            runQuery(exchange);
+          } else {
+            answer(exchange, 200, "text/turtle", new byte[0]);
+          }
         });
     handle("/silent", exchange -> pause());
     handle(

@@ -10,6 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -43,6 +45,20 @@ public class ApplicationConfig {
   @Bean
   GetResourceUseCase getResourceUseCase(ResourceRepository resourceRepository) {
     return new GetResourceService(resourceRepository);
+  }
+
+  /**
+   * Lets an encoded slash or backslash in a path through as it was sent, because it can be part of
+   * an identifier. Tomcat refuses or decodes it by default.
+   */
+  @Bean
+  WebServerFactoryCustomizer<TomcatServletWebServerFactory> encodedSlashes() {
+    return factory ->
+        factory.addConnectorCustomizers(
+            connector -> {
+              connector.setEncodedSolidusHandling("passthrough");
+              connector.setEncodedReverseSolidusHandling("passthrough");
+            });
   }
 
   /** One repository per data source, behind the one that finds it for a resource. */

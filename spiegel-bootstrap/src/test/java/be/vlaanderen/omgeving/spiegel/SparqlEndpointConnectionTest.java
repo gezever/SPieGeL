@@ -39,6 +39,7 @@ class SparqlEndpointConnectionTest {
                   "store",
                   URI.create("http://localhost:" + server.getLocalPort() + "/sparql"),
                   Duration.ofMillis(300),
+                  null,
                   Map.of(
                       "example.description",
                       new DescriptionQueries(

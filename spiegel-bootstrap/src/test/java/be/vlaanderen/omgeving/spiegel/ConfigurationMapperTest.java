@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.Credentials;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +47,34 @@ class ConfigurationMapperTest {
         .containsExactlyInAnyOrder(
             org.assertj.core.groups.Tuple.tuple("store", Duration.ofSeconds(10)),
             org.assertj.core.groups.Tuple.tuple("slow-store", Duration.ofSeconds(45)));
+  }
+
+  @Test
+  @DisplayName("NFR-SEC-01 a data source gets the account of its key, whose password is not shown")
+  void dataSourceHasAccount() throws IOException {
+    var result =
+        map(
+            tenant("").replace("timeout: 45s", "credential-key: public")
+                + """
+                  credentials:
+                    public: { username: reader, password: s3cret }
+                """);
+
+    assertThat(result.violations()).isEmpty();
+    assertThat(result.dataSources())
+        .extracting("credentials")
+        .containsExactlyInAnyOrder(null, new Credentials("reader", "s3cret"));
+    assertThat(result.toString()).contains("reader").doesNotContain("s3cret");
+  }
+
+  @Test
+  @DisplayName("AC-5.4 a data source with a key that has no credentials is refused")
+  void refusesUnknownCredentials() throws IOException {
+    var result = map(tenant("").replace("timeout: 45s", "credential-key: missing"));
+
+    assertThat(result.violations())
+        .containsExactly(
+            "data source 'slow-store': there are no credentials with the key 'missing'");
   }
 
   @Test

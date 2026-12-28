@@ -40,7 +40,11 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
           .filter(format -> format.extension().equals(parameter))
           .findFirst()
           .map(format -> List.of(format.mediaType()))
-          .orElseThrow(() -> new ProblemException(ProblemType.NOT_ACCEPTABLE));
+          .orElseThrow(
+              () ->
+                  new ProblemException(
+                      ProblemType.NOT_ACCEPTABLE,
+                      "The value of _format is not one of ttl, jsonld, nt, rdf and rj."));
     }
     List<MediaType> ranges = accept(request);
     Map<RdfFormat, Double> qualities = new EnumMap<>(RdfFormat.class);
@@ -52,7 +56,9 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
           .ifPresent(range -> qualities.put(format, range.getQualityValue()));
     }
     if (qualities.isEmpty()) {
-      throw new ProblemException(ProblemType.NOT_ACCEPTABLE).varyingOnAccept();
+      throw new ProblemException(
+              ProblemType.NOT_ACCEPTABLE, "None of the media types in Accept is available.")
+          .varyingOnAccept();
     }
     // The map has SPieGeL's order, and sorting keeps that between equals.
     return qualities.entrySet().stream()
@@ -67,7 +73,7 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
       return request.getParameter(PARAMETER);
     } catch (IllegalStateException e) {
       // Tomcat cannot read the query string.
-      throw new ProblemException(ProblemType.INVALID_REQUEST);
+      throw new ProblemException(ProblemType.INVALID_REQUEST, "The query string cannot be parsed.");
     }
   }
 
@@ -78,7 +84,8 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
           headers == null ? List.of() : MediaType.parseMediaTypes(Arrays.asList(headers));
       return ranges.isEmpty() ? List.of(MediaType.ALL) : ranges;
     } catch (IllegalArgumentException e) {
-      throw new ProblemException(ProblemType.INVALID_REQUEST);
+      throw new ProblemException(
+          ProblemType.INVALID_REQUEST, "The Accept header cannot be parsed.");
     }
   }
 }

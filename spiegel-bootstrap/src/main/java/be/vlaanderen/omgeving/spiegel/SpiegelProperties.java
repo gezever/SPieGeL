@@ -19,12 +19,15 @@ import org.springframework.validation.annotation.Validated;
  * The constraints here cover single values; {@link ConfigurationMapper} checks the rest.
  *
  * @param dataSources the data sources by name, shared by all tenants
+ * @param credentials the accounts for the data sources, by the key that a data source names. They
+ *     come from the platform's secret store, never from the file with the tenants
  * @param tenants the tenants by name
  */
 @Validated
 @ConfigurationProperties(prefix = "spiegel", ignoreUnknownFields = false)
 public record SpiegelProperties(
     Map<String, @Valid DataSource> dataSources,
+    Map<String, @Valid Account> credentials,
     @NotEmpty(message = "no tenant is configured") Map<String, @Valid Tenant> tenants) {
 
   /** Set here, because the messages of Bean Validation follow the language of the machine. */
@@ -32,17 +35,32 @@ public record SpiegelProperties(
 
   public SpiegelProperties {
     dataSources = copy(dataSources);
+    credentials = copy(credentials);
     tenants = copy(tenants);
   }
 
   /**
    * @param url the address for SPARQL 1.1 Protocol queries
    * @param timeout how long to wait for the answer to one query
+   * @param credentialKey the key of the account, if the data source asks for one
    */
   public record DataSource(
       @NotNull(message = REQUIRED) DataSourceKind kind,
       @NotNull(message = REQUIRED) URI url,
-      @DefaultValue("10s") Duration timeout) {}
+      @DefaultValue("10s") Duration timeout,
+      String credentialKey) {}
+
+  /** The name and password of an account, which may only read (NFR-SEC-01). */
+  public record Account(
+      @NotBlank(message = REQUIRED) String username,
+      @NotBlank(message = REQUIRED) String password) {
+
+    /** Leaves the password out, so that it never ends up in a log. */
+    @Override
+    public String toString() {
+      return "Account[username=" + username + "]";
+    }
+  }
 
   public enum DataSourceKind {
     SPARQL

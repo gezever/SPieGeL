@@ -74,6 +74,11 @@ class RedirectTest {
     // values are passed on as they were sent
     "/id/organisatie/a%20b%2C(c), https://data.example.org/doc/organisatie/a%20b%2C(c)",
     "/id/organisatie/a%3E, https://data.example.org/doc/organisatie/a%3E",
+    "/id/organisatie/a%2Fb, https://data.example.org/doc/organisatie/a%2Fb",
+    "/id/organisatie/a%2fb.ttl, https://data.example.org/doc/organisatie/a%2fb.ttl",
+    "/id/organisatie/a%5Cb, https://data.example.org/doc/organisatie/a%5Cb",
+    "/id/organisatie/..%2F42, https://data.example.org/doc/organisatie/..%2F42",
+    "/eli/besluit/2026%2F1, https://data.example.org/doc/eli/besluit/2026%2F1",
     "/eli/besluit/2026/1, https://data.example.org/doc/eli/besluit/2026/1",
     // the most specific endpoint wins
     "/id/emissie/5, https://data.example.org/emission/5",
@@ -104,6 +109,8 @@ class RedirectTest {
         "/id/organisatie/.ttl",
         "/id/organisatie/42%2Ettl",
         "/number/organisatie/42;x=1",
+        "/number/organisatie/4%2F2",
+        "/id%2Forganisatie/42",
         "/",
         "/error",
         "/nothing"
