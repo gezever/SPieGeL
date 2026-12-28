@@ -13,6 +13,7 @@ import java.util.List;
  *     starts with it
  * @param match how to recognise a request for this tenant
  * @param maxAge how long clients and caches outside SPieGeL may use a response
+ * @param maxTriples the ceiling of its descriptions, which also bounds what is repeated in JSON-LD
  * @param contexts the contexts for its JSON-LD, or {@code null} if it has none
  * @param endpoints the endpoints of the tenant
  */
@@ -21,6 +22,7 @@ public record TenantConfiguration(
     URI base,
     TenantMatch match,
     Duration maxAge,
+    int maxTriples,
     JsonLdContexts contexts,
     List<EndpointConfiguration> endpoints) {
 

@@ -225,6 +225,7 @@ final class ConfigurationMapper {
         base(where, tenant.base()),
         match(where, tenant.match()),
         settings.maxAge(tenant),
+        settings.maxTriples(tenant),
         contexts(where, tenant.jsonLd()),
         List.copyOf(endpoints.values()));
   }

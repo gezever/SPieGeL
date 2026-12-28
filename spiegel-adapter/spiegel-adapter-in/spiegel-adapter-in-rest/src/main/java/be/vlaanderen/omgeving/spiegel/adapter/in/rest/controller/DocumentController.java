@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Document;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdWriter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.ResourceMapper;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
@@ -16,6 +17,7 @@ import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.riot.RDFWriter;
 import org.apache.jena.shared.JenaException;
@@ -34,7 +36,7 @@ import org.springframework.web.context.request.ServletWebRequest;
  * {@link EndpointRegistrar} creates and registers it.
  *
  * <p>It writes the description itself, before there is a response. A message converter would be
- * called after the format is chosen, and some descriptions cannot be written as RDF/XML (ADR 0030).
+ * called after the format is chosen, and not every format can express every description (ADR 0030).
  */
 final class DocumentController implements EndpointController {
 
@@ -44,16 +46,19 @@ final class DocumentController implements EndpointController {
   private final Document endpoint;
   private final GetResourceUseCase getResource;
   private final LargeResponses largeResponses;
+  private final JsonLdWriter jsonLd;
 
   DocumentController(
       EndpointRoute route,
       Document endpoint,
       GetResourceUseCase getResource,
-      LargeResponses largeResponses) {
+      LargeResponses largeResponses,
+      JsonLdWriter jsonLd) {
     this.route = route;
     this.endpoint = endpoint;
     this.getResource = getResource;
     this.largeResponses = largeResponses;
+    this.jsonLd = jsonLd;
   }
 
   @Override
@@ -106,7 +111,8 @@ final class DocumentController implements EndpointController {
     for (MediaType mediaType : acceptable) {
       RdfFormat format = RdfFormat.of(mediaType);
       Graph graph = description.graph();
-      byte[] body = largeResponses.write(format, graph.size(), () -> write(graph, format));
+      byte[] body =
+          largeResponses.write(format, graph.size(), () -> write(graph, resource, format));
       if (body != null) {
         ETag tag = EntityTag.of(described.version(), resource, profile, format);
         // Spring compares the tag with those of the client, but does not know "*".
@@ -122,14 +128,18 @@ final class DocumentController implements EndpointController {
     }
     ProblemException problem =
         new ProblemException(
-            ProblemType.NOT_ACCEPTABLE, "The description cannot be expressed in RDF/XML.");
+            ProblemType.NOT_ACCEPTABLE,
+            acceptable.stream()
+                .map(mediaType -> RdfFormat.of(mediaType).label())
+                .collect(
+                    Collectors.joining(" or ", "The description cannot be expressed in ", ".")));
     throw negotiated ? problem.varyingOnAccept() : problem;
   }
 
   /**
    * Answers {@code 304} without asking the data source, if the client has the current version in
    * the format that it likes best. It can only have a tag for a format that SPieGeL has written, so
-   * this also holds for RDF/XML, which cannot express every description.
+   * this also holds for RDF/XML and JSON-LD, which cannot express every description.
    *
    * @return the response, or {@code null} if the description is needed first
    */
@@ -175,25 +185,19 @@ final class DocumentController implements EndpointController {
   }
 
   /** The description in a format, or {@code null} if that format cannot express it. */
-  private static byte[] write(Graph description, RdfFormat format) {
-    ByteArrayOutputStream body = new ByteArrayOutputStream();
-    // For every value in JSON-LD, jakarta.json looks for its implementation with the class loader
-    // of
-    // the thread. In the executable jar that takes longer than all the rest. This class loader has
-    // none, so that jakarta.json uses its default at once.
-    Thread thread = Thread.currentThread();
-    ClassLoader original = thread.getContextClassLoader();
-    thread.setContextClassLoader(ClassLoader.getPlatformClassLoader());
+  private byte[] write(Graph description, SpResource resource, RdfFormat format) {
     try {
+      if (format == RdfFormat.JSON_LD) {
+        return jsonLd.write(description, resource.uri(), route.tenant().maxTriples());
+      }
+      ByteArrayOutputStream body = new ByteArrayOutputStream();
       RDFWriter.source(description).format(format.writer()).output(body);
       return body.toByteArray();
     } catch (JenaException e) {
-      if (format == RdfFormat.RDF_XML) {
+      if (format == RdfFormat.RDF_XML || format == RdfFormat.JSON_LD) {
         return null;
       }
       throw e;
-    } finally {
-      thread.setContextClassLoader(original);
     }
   }
 

@@ -3,10 +3,15 @@ package be.vlaanderen.omgeving.spiegel;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.core.io.ClassPathResource;
 
 /** The version of a tenant's configuration (ADR 0020). */
 class ConfigurationVersionTest {
@@ -95,6 +100,36 @@ class ConfigurationVersionTest {
 
     assertThat(version(CONFIGURATION.replace(original, replacement) + credentials))
         .isEqualTo(version(CONFIGURATION));
+  }
+
+  @Test
+  @DisplayName("AC-4.7 of feature 003: the context in use counts, and others do not")
+  void changesWithContextInUse(@TempDir Path directory) throws IOException {
+    String older = withContexts("version: v1.0");
+    String highest = withContexts("version: v1.1");
+
+    assertThat(version(older)).isNotEqualTo(version(CONFIGURATION)).isNotEqualTo(version(highest));
+    // The same context, but as the only one
+    Path folder = Files.createDirectory(directory.resolve("contexts"));
+    Path file = folder.resolve("v1.0.jsonld");
+    String text =
+        new ClassPathResource("contexts/versions/v1.0.jsonld")
+            .getContentAsString(StandardCharsets.UTF_8);
+    String alone = older.replace("classpath:contexts/versions/", folder.toUri().toString());
+    Files.writeString(file, text);
+    assertThat(version(alone)).isEqualTo(version(older));
+
+    // Not allowed once it is published, but a client must not keep the old document then
+    Files.writeString(file, text.replace("sinds", "vanaf"));
+    assertThat(version(alone)).isNotEqualTo(version(older));
+  }
+
+  private static String withContexts(String setting) {
+    return CONFIGURATION.replace(
+        "    max-age: 60s\n",
+        "    max-age: 60s\n      json-ld: { contexts: 'classpath:contexts/versions/', "
+            + setting
+            + " }\n");
   }
 
   private static String version(String yaml) throws IOException {

@@ -1,6 +1,6 @@
 # Implementation plan: Feature 003
 
-**Status:** Being carried out; steps 1 and 2 are done
+**Status:** Being carried out; steps 1 to 3 are done
 **Date:** 2026-12-28
 **Specification:** [JSON-LD that a web developer can use](spec.md)
 
@@ -99,6 +99,15 @@ As built:
 
 **Proves:** AC-1.1 to AC-1.6, AC-2.1 to AC-2.6, AC-3.1 to AC-3.6, AC-4.1, AC-4.2, AC-4.6, AC-4.7, AC-6.1, AC-6.3.
 
+As built:
+
+- `ContextController` serves the files, also for a domain without contexts, so that a context never reaches an endpoint such as `/{concept}/{id}`. A name is looked up as it was sent; one that is percent-encoded gives `404`.
+- Each domain has one writer, so a term with several values where it stands for one gives one warning per start.
+- What JSON-LD cannot express, a statement about a statement, gives `406` or the next format that the client accepts, as RDF/XML already did. The message names the formats.
+- The detour for the class loader of `jakarta.json` is gone already, because nothing uses it any more. Step 5 removes the turns.
+- For 4,000 triples with 2 to the power 1,000 paths, a response is 1 MB. Without the bound on what is repeated, it was 429 MB.
+- A failed assertion that quotes a document of many megabytes makes Surefire count the test as passed. Tests on large documents compare only the length.
+
 ### 4. `application/json`
 
 The sixth format, the formats per domain, and the `Link` header for the context. The criteria of feature 001 that name five formats, or `406` for `application/json`, get a note with the new behaviour.
@@ -130,6 +139,7 @@ The sixth format, the formats per domain, and the `Link` header for the context.
 
 ## Known limits
 
+- **RDF/JSON loses a statement about a statement** (RDF 1.2) without a warning: Jena writes an empty object for it. That was so before this feature, and is not solved here.
 - **What a repeated node looks like can depend on the data** in extreme cases: below ten levels, beyond the bound on repeating, and with a list in it. It is then a link with only an `id`, a form that a client has to expect anyway.
 - **Text with a base direction** (RDF 1.2) keeps it in the JSON, but not every JSON-LD processor makes RDF of it, because JSON-LD 1.1 has no standard way for that. Whether any domain has such text has not been checked.
 - **SPieGeL cannot see that a published file was edited.** The CI of the configuration repository has to check that, and does not exist yet.

@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContext.Definition;
+import java.net.URI;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
@@ -27,6 +28,16 @@ public record JsonLdContexts(
 
   public JsonLdContexts {
     files = Map.copyOf(files);
+  }
+
+  /** The name of the file with a version, which is also the last segment of its URL. */
+  public static String fileName(ContextVersion version) {
+    return version + EXTENSION;
+  }
+
+  /** Makes the writer for the descriptions of a tenant, with the context in use. */
+  public JsonLdWriter writer(URI base) {
+    return new JsonLdWriter(current, base + "/" + FOLDER + "/" + fileName(inUse));
   }
 
   /**

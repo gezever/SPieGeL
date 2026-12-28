@@ -78,6 +78,28 @@ class DataVersionStartTest {
     }
   }
 
+  @Test
+  @DisplayName("AC-4.7 of feature 003: after another context comes into use, an old tag gives 200")
+  void changesTagsWithContext() throws IOException {
+    String contexts = "--spiegel.tenants.example.json-ld.contexts=classpath:contexts/versions/";
+    String older = "--spiegel.tenants.example.json-ld.version=v1.0";
+    String tag;
+    try (var spiegel = start("/versioned", "1h", contexts, older)) {
+      tag = Http.header(http(spiegel).get("/doc/x/1.jsonld"), "ETag");
+    }
+
+    try (var spiegel = start("/versioned", "1h", contexts, older)) {
+      assertThat(http(spiegel).get("/doc/x/1.jsonld", "If-None-Match", tag).statusCode())
+          .isEqualTo(304);
+    }
+    try (var spiegel = start("/versioned", "1h", contexts)) {
+      var response = http(spiegel).get("/doc/x/1.jsonld", "If-None-Match", tag);
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.body()).contains("/context/v1.1.jsonld");
+      assertThat(Http.header(response, "ETag")).isNotEqualTo(tag);
+    }
+  }
+
   private static Http http(ConfigurableApplicationContext spiegel) {
     return new Http(spiegel.getEnvironment().getProperty("local.server.port", int.class));
   }

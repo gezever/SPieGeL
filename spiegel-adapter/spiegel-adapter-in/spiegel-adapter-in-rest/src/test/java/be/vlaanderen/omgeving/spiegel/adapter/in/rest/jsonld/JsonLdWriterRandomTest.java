@@ -75,7 +75,9 @@ class JsonLdWriterRandomTest {
       from = to;
     }
 
-    assertThat(assertKept(withContext, graph, 10_000, "many paths")).hasSizeLessThan(2_000_000);
+    // Only the length, because Surefire cannot report a failure with the document in it, and then
+    // counts the test as passed
+    assertThat(assertKept(withContext, graph, 10_000, "many paths").length()).isLessThan(2_000_000);
   }
 
   @Test
