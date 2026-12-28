@@ -92,7 +92,8 @@ public class Pages {
     FoundLabels labels = find(resource, layout.unnamedTerms());
     Names names = new Names(description.graph(), labels.labels(), tenant.pages());
     ValueOrder order = new ValueOrder(tenant.pages().languages());
-    return render("list", tenant, layout.content(names, order, links), labels);
+    return render(
+        "list", tenant, layout.content(names, order, links, !description.complete()), labels);
   }
 
   /**

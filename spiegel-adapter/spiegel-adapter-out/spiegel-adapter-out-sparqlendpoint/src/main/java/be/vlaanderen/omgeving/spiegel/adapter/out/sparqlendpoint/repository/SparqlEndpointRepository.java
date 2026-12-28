@@ -10,6 +10,7 @@ import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
+import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -38,8 +39,11 @@ import org.apache.jena.riot.system.ErrorHandlerFactory;
  */
 public class SparqlEndpointRepository implements ResourceRepository, LabelRepository {
 
-  /** Room for a few labels in every language of the European Union. More are left out. */
+  /** Room for a few labels in every language of the European Union. */
   private static final int LABELS_PER_TERM = 100;
+
+  /** Room for labels when few terms are asked for, because one can have very many. */
+  private static final int MIN_LABELS = 10_000;
 
   private static final String RESOURCE = "resource";
 
@@ -195,13 +199,20 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
   @Override
   public Graph findLabels(UserContext userContext, String endpoint, Collection<String> terms) {
     List<String> usable = terms.stream().filter(LabelQuery::isUsable).toList();
-    BoundedGraph answer = new BoundedGraph(LABELS_PER_TERM * usable.size());
+    int ceiling = Math.max(MIN_LABELS, LABELS_PER_TERM * usable.size());
+    BoundedGraph answer = new BoundedGraph(ceiling);
     if (!usable.isEmpty()) {
       String query = LabelQuery.of(usable);
       String purpose = "labels for endpoint '" + endpoint + "'";
       pool.run(
           List.of(() -> read(client, purpose, query, usable.getFirst(), answer)),
           answer::isOverflown);
+    }
+    if (answer.isOverflown()) {
+      // It is not defined what is missing, so any of the terms can seem to have no label
+      throw new SourceFailedException(
+          "Data source '%s' has more than %d labels of %d terms for endpoint '%s'"
+              .formatted(configuration.name(), ceiling, usable.size(), endpoint));
     }
     return answer.graph();
   }

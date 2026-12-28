@@ -95,7 +95,8 @@ class DescriptionLayoutRandomTest {
   private static boolean isOnlyNamed(Graph graph, Node subject) {
     return subject.isURI()
         && !subject.equals(DescriptionLayoutTest.uri("x"))
-        && graph.contains(Node.ANY, Node.ANY, subject)
+        && (graph.contains(Node.ANY, Node.ANY, subject)
+            || graph.contains(Node.ANY, subject, Node.ANY))
         && graph
             .find(subject, Node.ANY, Node.ANY)
             .filterDrop(
@@ -190,7 +191,10 @@ class DescriptionLayoutRandomTest {
       RDF.type.asNode()
     };
     for (int i = random.nextInt(24); i >= 0; i--) {
-      Node subject = nodes[random.nextInt(nodes.length)];
+      Node subject =
+          random.nextInt(10) == 0
+              ? predicates[random.nextInt(2)]
+              : nodes[random.nextInt(nodes.length)];
       Node predicate = predicates[random.nextInt(predicates.length)];
       triples.add(Triple.create(subject, predicate, object(random, nodes, triples)));
     }

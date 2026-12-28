@@ -32,6 +32,9 @@ class ListInHtmlTest {
   private static final String PARTS = "/doc/collectie/klein?_property=ex:deel";
   private static final String PARTS_URI = DOC + "collectie/klein?_property=ex:deel";
 
+  /** Longer than what Spring's expressions can put together. */
+  private static final String LONG = "n".repeat(100_001);
+
   private static final StubSparqlEndpoint STORE = new StubSparqlEndpoint();
 
   static {
@@ -43,6 +46,9 @@ class ListInHtmlTest {
     data.createResource(memberUri(3)).addProperty(RDF.type, data.createResource(Lists.EX + "Akte"));
     data.createResource(Lists.EX + "Akte").addProperty(RDFS.label, "Akte", "nl");
     var odd = data.createResource(Lists.ID + "collectie/vreemd");
+    data.createResource(Lists.ID + "collectie/lang")
+        .addProperty(RDFS.label, LONG)
+        .addProperty(data.createProperty(DEEL), data.createResource(memberUri(1)));
     for (String uri : List.of("urn:x:1", "https://example.org/a")) {
       odd.addProperty(data.createProperty(DEEL), data.createResource(uri));
     }
@@ -148,6 +154,23 @@ class ListInHtmlTest {
         .isEqualTo(IntStream.rangeClosed(101, 200).mapToObj(Lists::memberUri).toList());
     assertThat(page.selectFirst("script").data()).contains("\"Collection\"", memberUri(200));
     assertThat(page.select("h2").first().text()).isEqualTo("Alle waarden van ex:lid, pagina 2");
+  }
+
+  @Test
+  @DisplayName("AC-1.6 a page that leaves out labels says so")
+  void saysThatDataIsMissing() {
+    String list = "/doc/collectie/groot?_property=ex:lid";
+
+    assertThat(page("/low" + list).select("main > .notice").text())
+        .startsWith("Op deze pagina ontbreken gegevens");
+    assertThat(page(list).select(".notice")).isEmpty();
+  }
+
+  @Test
+  @DisplayName("AC-4.2 the name of a resource can have any length")
+  void showsLongName() {
+    assertThat(page("/doc/collectie/lang?_property=ex:deel").title())
+        .isEqualTo(LONG + " - deel, pagina 1 - data.example.org");
   }
 
   private Document page(String path) {

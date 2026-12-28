@@ -1,6 +1,6 @@
 # Implementation plan: Feature 005
 
-**Status:** Carried out, except the checks by hand and the code review of step 7
+**Status:** Carried out, except the checks by hand of step 7
 **Date:** 2026-12-28
 **Specification:** [HTML pages for people](spec.md)
 
@@ -88,7 +88,7 @@ As built:
 - `name` can be one text or one per language, without a converter of our own: Spring finds the method that makes the setting out of a text.
 - A language has a name of two or three letters. `dutch` has the form of a language tag, but there is no such language.
 - A folder with label files that is empty, does not exist, or holds a file with another name than `*.ttl` is refused, as with contexts. A typing error is thus found.
-- A term gets at most 100 labels on average from the data source. That is enough for a few in every language of the European Union.
+- The answer of the data source has room for 100 labels per term on average, and for at least 10,000. If there are more, the question counts as failed (step 8).
 
 ### 2. The model of a page
 
@@ -176,7 +176,15 @@ As built:
 - [The measurements](#measured-performance) meet all requirements.
 - The pages of the development dataset were looked at in Chromium, wide and narrow. That showed that the name of an incomplete description can be missing, which is solved (step 3).
 - **Not done:** the stories by hand in Firefox and Safari, and with VoiceOver. That takes a person. Whether Jenkins can run the profile `browser` has not been tried either.
-- The code review in a fresh session follows.
+
+### 8. After the code review
+
+The review found four problems, which are solved:
+
+- **Labels could be missing or in the wrong language, and stay so.** SPieGeL stopped reading at 100 labels per term, and stored what it had as if that were everything. There is now room for at least 10,000. If that is not enough, the page gets the names that are known otherwise, nobody keeps it, and the log has a warning.
+- **An incomplete page of a list did not say so.** It now has the same notice as an incomplete description.
+- **A property got a section of its own** if the description had its label. Such a label now only names the property, like that of a linked resource.
+- **A name of more than 100,000 characters gave `500`**, because Spring's expressions refuse to make such a text. Thymeleaf now puts the title together itself. A long datatype had the same problem.
 
 ## Measured performance
 
@@ -248,6 +256,7 @@ Both gave every label that they should, and nothing for the properties without o
 - **The first page after new data costs two queries one after the other**: the description, and then the labels of its properties. After a few pages the labels are known.
 - **Two pages that need the same unknown label at the same moment can both ask for it.** AC-2.7 holds for pages one after the other.
 - **Without a data version, a page can keep an old label** for as long as its description is stored.
+- **Labels are asked for on every request if there are more than 10,000 of them** for the properties of one page that are not known yet, or more than 100 per property if there are over 100. None of these properties then has a label from the data source on that page. A warning in the log says so.
 - **A page at the ceiling is large**, because it has the data twice. Compression is left to the reverse proxy ([ADR 0022](../../adr/0022-edge-concerns.md)).
 - **Safari is only tested by hand.** Playwright has a build of its engine, which is not the same as Safari.
 - **An automated check finds only a part of what makes a page inaccessible.** Whether the pages meet WCAG 2.1 AA as a whole takes an audit, best done once Flux is in.

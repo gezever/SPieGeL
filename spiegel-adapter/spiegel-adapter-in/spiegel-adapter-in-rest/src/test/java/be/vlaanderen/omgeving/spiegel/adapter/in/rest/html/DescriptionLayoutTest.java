@@ -190,6 +190,8 @@ class DescriptionLayoutTest {
             ex:described rdfs:label "Described" ; ex:p 1 .
             ex:refers ex:p ex:x .
             ex:alone rdfs:label "Alone" .
+            ex:p rdfs:label "Property" ; a ex:Thing .
+            ex:unused rdfs:label "Unused" ; a ex:Thing .
             <https://example.org/doc/x> dct:title "The document" .
             [] rdfs:label "Nameless" ; ex:p ex:x .
             """);
@@ -199,7 +201,12 @@ class DescriptionLayoutTest {
             section ->
                 section.name() == null ? section.label().text() : section.name().text().text())
         .containsExactly(
-            "The document", "Alone", "Described", "https://example.org/ns/refers", "Nameless");
+            "The document",
+            "Alone",
+            "Described",
+            "https://example.org/ns/refers",
+            "Unused",
+            "Nameless");
   }
 
   @Test

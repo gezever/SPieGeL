@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<!--/* What every page has. The name of the resource or the error comes before that of the tenant. */-->
+<!--/* What every page has. The name of the resource or the error comes before that of the tenant.
+Texts of the data are put together with |…|, because Spring's expressions refuse long ones. */-->
 <th:block th:fragment="head(title)">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title th:text="${frame.tenant == null} ? ${title} : ${title + ' - ' + frame.tenant.text}"></title>
+<title th:text="${frame.tenant == null} ? ${title} : |${title} - ${frame.tenant.text}|"></title>
 <link rel="stylesheet" th:if="${frame.stylesheet != null}" th:href="${frame.stylesheet}">
 <link rel="icon" th:if="${frame.icon != null}" type="image/svg+xml" th:href="${frame.icon}">
 </th:block>

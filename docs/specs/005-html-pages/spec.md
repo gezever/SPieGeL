@@ -88,8 +88,8 @@ Its `<head>`:
 - [x] **AC-1.2** Given a description When its page is read Then every triple about the resource that the RDF formats hold is on it: each property once, with all its values, except the links that SPieGeL itself added
 - [x] **AC-1.3** Given a text with a language, a text without one, a number, a date and a value with an unknown datatype When they are shown Then each is shown as it is in the data, a text with its language, and a value with its datatype unless that is a plain string or one that speaks for itself, such as a number or a date
 - [x] **AC-1.4** Given nested blank nodes When the page is shown Then each is shown inside the value that holds it, as deep as the description goes. One that refers back to itself does not repeat without end
-- [x] **AC-1.5** Given a description that also has statements about other resources, such as those of an endpoint with queries of its own When the page is shown Then these follow in a section per resource, after the resource itself. The label and type of a linked resource do not get a section
-- [x] **AC-1.6** Given an incomplete description When its page is shown Then a notice at the top says in words that data is missing
+- [x] **AC-1.5** Given a description that also has statements about other resources, such as those of an endpoint with queries of its own When the page is shown Then these follow in a section per resource, after the resource itself. The label and type of a linked resource, or of a property that the description uses, do not get a section
+- [x] **AC-1.6** Given an incomplete description When its page is shown Then a notice at the top says in words that data is missing. A page of a list that leaves out labels or types has it too
 - [x] **AC-1.7** Given the same description twice, from different nodes or in another order When its page is made Then the properties and values are in the same order: type and names first, then the others by name; values by name, and numbers by size
 
 ### Story 2: Understand names and follow links

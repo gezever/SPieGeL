@@ -9,6 +9,7 @@ import java.util.List;
  * @param document the URL of its own page
  * @param property the property of which these are the values
  * @param number the number of the page
+ * @param incomplete whether labels or types of the values are left out
  * @param members the values on this page
  * @param first the URL of the first page, or {@code null} if this is it
  * @param previous the URL of the page before, or {@code null}
@@ -19,6 +20,7 @@ public record ListPageContent(
     String document,
     Name property,
     int number,
+    boolean incomplete,
     List<Member> members,
     String first,
     String previous,

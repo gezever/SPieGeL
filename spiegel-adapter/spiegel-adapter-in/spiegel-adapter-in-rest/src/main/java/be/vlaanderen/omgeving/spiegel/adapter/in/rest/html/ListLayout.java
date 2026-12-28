@@ -39,12 +39,16 @@ final class ListLayout {
     return terms;
   }
 
-  ListPageContent content(Names names, ValueOrder order, Links links) {
+  /**
+   * @param incomplete whether the description leaves something out
+   */
+  ListPageContent content(Names names, ValueOrder order, Links links, boolean incomplete) {
     return new ListPageContent(
         names.ofTerm(NodeFactory.createURI(resource.uri())),
         resource.documentUri(),
         names.ofProperty(NodeFactory.createURI(property())),
         page.number(),
+        incomplete,
         members().stream()
             .map(
                 member ->

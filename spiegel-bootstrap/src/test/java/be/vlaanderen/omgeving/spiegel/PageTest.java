@@ -7,7 +7,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
 import java.util.List;
+import org.apache.jena.rdf.model.Model;
+import org.apache.jena.rdf.model.Property;
 import org.apache.jena.riot.RDFDataMgr;
+import org.apache.jena.vocabulary.RDFS;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -34,10 +37,34 @@ class PageTest {
   private static final String DOC = "https://data.example.org/doc/pagina/";
   private static final String COMPANY = "/doc/pagina/bedrijf";
 
+  /** Longer than what Spring's expressions can put together. */
+  private static final String LONG = "n".repeat(100_001);
+
   private static final StubSparqlEndpoint STORE = new StubSparqlEndpoint();
 
   static {
-    RDFDataMgr.read(STORE.data(), "pages.ttl");
+    Model data = STORE.data();
+    RDFDataMgr.read(data, "pages.ttl");
+    addNamedProperty(data, "veeltalig", 2_000);
+    addNamedProperty(data, "overdreven", 10_001);
+    data.createResource(ID + "lange-naam")
+        .addProperty(RDFS.label, LONG)
+        .addProperty(
+            data.createProperty("https://example.org/ns/zie"),
+            data.createTypedLiteral("x", "https://example.org/types/" + LONG));
+  }
+
+  /** Adds a resource with a property that has many labels, of which one is in Dutch. */
+  private static void addNamedProperty(Model data, String name, int labels) {
+    Property property = data.createProperty("https://example.org/ns/" + name);
+    data.createResource(ID + name).addProperty(property, "x");
+    // In the middle, so that an answer that is cut off at either end does not have it
+    for (int i = 1; i < labels; i++) {
+      if (i == labels / 2) {
+        property.addProperty(RDFS.label, "Naam", "nl");
+      }
+      property.addProperty(RDFS.label, "name " + i, "en");
+    }
   }
 
   @LocalServerPort private int port;
@@ -218,6 +245,34 @@ class PageTest {
 
     STORE.setBroken(false);
     assertThat(header(http.browse(path), "ETag")).isNotNull();
+  }
+
+  @Test
+  @DisplayName("AC-2.3 a property with very many labels has the best one")
+  void namesPropertyWithManyLabels() {
+    assertThat(page("/doc/pagina/veeltalig").select("main dt").text()).isEqualTo("Naam");
+  }
+
+  @Test
+  @DisplayName("AC-2.6 when there are too many labels to read, nobody keeps the page without them")
+  void answersWithTooManyLabels() {
+    for (int i = 0; i < 2; i++) {
+      var response = http.browse("/doc/pagina/overdreven");
+      assertThat(header(response, "Cache-Control")).isEqualTo("no-cache");
+      assertThat(header(response, "ETag")).isNull();
+      assertThat(Jsoup.parse(response.body()).select("main dt").text()).isEqualTo("ex:overdreven");
+    }
+  }
+
+  @Test
+  @DisplayName("AC-1.1 a name and a datatype can have any length")
+  void showsLongName() {
+    Document page = page("/doc/pagina/lange-naam");
+
+    assertThat(page.select("h1").text()).isEqualTo(LONG);
+    assertThat(page.title()).isEqualTo(LONG + " - Voorbeelddomein");
+    assertThat(values(page, "ex:zie"))
+        .containsExactly("x (https://example.org/types/" + LONG + ")");
   }
 
   @Test

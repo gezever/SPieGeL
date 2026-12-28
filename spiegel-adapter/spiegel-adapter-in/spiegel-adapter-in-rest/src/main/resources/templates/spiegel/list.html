@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${frame.language}">
 <head>
-<th:block th:replace="~{spiegel/frame :: head(${page.name.text.text + ' - ' + page.property.text.text + ', ' + #messages.msg('list.page', page.number)})}"></th:block>
+<th:block th:replace="~{spiegel/frame :: head(|${page.name.text.text} - ${page.property.text.text}, #{list.page(${page.number})}|)}"></th:block>
 <meta name="robots" content="noindex">
 <th:block th:replace="~{spiegel/frame :: links(${page.links})}"></th:block>
 </head>
@@ -10,6 +10,7 @@
 <main id="content" tabindex="-1">
 <h1><a th:href="${page.document}" th:lang="${page.name.text.language}" th:text="${page.name.text.text}"></a></h1>
 <h2><th:block th:text="#{property.all}"></th:block> <q th:lang="${page.property.text.language}" th:text="${page.property.text.text}"></q>, <th:block th:text="#{list.page(${page.number})}"></th:block></h2>
+<p class="notice" th:if="${page.incomplete}" th:text="#{page.incomplete}"></p>
 <ul class="members"><li th:each="member : ${page.members}"><th:block th:replace="~{spiegel/properties :: name(${member.name})}"></th:block><th:block th:if="${not member.types.isEmpty()}"> <small>(<th:block th:each="type, status : ${member.types}"><span th:lang="${type.language}" th:text="${type.text}"></span><th:block th:if="${not status.last}">, </th:block></th:block>)</small></th:block></li></ul>
 <nav class="pages" th:aria-label="#{list.pages}" th:if="${page.first != null or page.next != null}">
 <ul>

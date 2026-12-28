@@ -45,6 +45,7 @@ final class DescriptionLayout {
 
   private final Map<Node, Map<Node, List<Node>>> statements = new LinkedHashMap<>();
   private final Set<Node> objects = new HashSet<>();
+  private final Set<Node> predicates = new HashSet<>();
   private final Map<Node, Integer> anchors = new HashMap<>();
   private final Set<Node> written = new HashSet<>();
   private final Queue<Node> tooDeep = new ArrayDeque<>();
@@ -75,6 +76,7 @@ final class DescriptionLayout {
             .computeIfAbsent(triple.getPredicate(), any -> new ArrayList<>())
             .add(triple.getObject());
         objects.add(triple.getObject());
+        predicates.add(triple.getPredicate());
       }
     }
     Node thing = NodeFactory.createURI(resource.uri());
@@ -155,9 +157,12 @@ final class DescriptionLayout {
         new Section(null, names.labelOf(blank).orElse(null), anchor, propertiesOf(blank, 0)));
   }
 
-  /** Whether a description only says what a linked resource is called and what kind it is. */
+  /**
+   * Whether a description only says what a linked resource or a property is called and what kind it
+   * is.
+   */
   private boolean isOnlyNamed(Node subject) {
-    return objects.contains(subject)
+    return (objects.contains(subject) || predicates.contains(subject))
         && statements.get(subject).entrySet().stream()
             .allMatch(
                 entry ->
