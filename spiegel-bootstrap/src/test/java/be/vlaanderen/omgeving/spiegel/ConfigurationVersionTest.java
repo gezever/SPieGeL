@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -122,6 +123,43 @@ class ConfigurationVersionTest {
     // Not allowed once it is published, but a client must not keep the old document then
     Files.writeString(file, text.replace("sinds", "vanaf"));
     assertThat(version(alone)).isNotEqualTo(version(older));
+  }
+
+  @Test
+  @DisplayName("AC-4.3 of feature 004: a copy of the shipped query is another version")
+  void changesWithOwnerOfQuery() throws IOException {
+    String shipped =
+        CONFIGURATION
+            .replaceFirst("(?s) *default-profile: full.*", "")
+            .replace(
+                "    max-age: 60s\n",
+                """
+                    max-age: 60s
+                      prefixes: { ex: "https://example.org/ns/" }
+                      large-properties: [ { property: "ex:lid" } ]
+                """);
+    String query = DescriptionQueries.SHIPPED.getFirst().indent(20);
+    String copied =
+        shipped
+            + "          profiles:\n            default:\n              queries:\n"
+            + "                - |\n"
+            + query;
+    assertThat(queries(copied).byProfile()).isEqualTo(queries(shipped).byProfile());
+    assertThat(queries(copied).shipped()).isFalse();
+    assertThat(queries(shipped).shipped()).isTrue();
+
+    // The copy also returns the members that SPieGeL leaves out of its own query
+    assertThat(version(copied)).isNotEqualTo(version(shipped));
+
+    String none = "[ { property: \"ex:lid\" } ]";
+    assertThat(version(copied.replace(none, "[]"))).isEqualTo(version(shipped.replace(none, "[]")));
+  }
+
+  private static DescriptionQueries queries(String yaml) throws IOException {
+    return ConfigurationMapperTest.map(yaml).dataSources().stream()
+        .flatMap(dataSource -> dataSource.queries().values().stream())
+        .findFirst()
+        .orElseThrow();
   }
 
   private static String withContexts(String setting) {

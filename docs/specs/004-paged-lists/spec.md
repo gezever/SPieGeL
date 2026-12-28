@@ -373,6 +373,8 @@ spiegel:
 | Page above the ceiling | `200`, marked as incomplete |
 | Own queries fetch all values of a large property | the description holds them all, up to the ceiling, with a link to the list |
 | Faulty prefix, property or page size | service refuses to start and names each violation |
+| Data source that does not keep the order of a list | service refuses to start and names the data source |
+| Data source that cannot be asked at the start whether it does | service starts, with a warning in the log |
 
 ## Questions and answers
 

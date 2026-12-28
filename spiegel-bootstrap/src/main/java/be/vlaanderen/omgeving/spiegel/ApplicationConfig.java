@@ -90,6 +90,12 @@ public class ApplicationConfig {
     return new TenantVersions(configuration, spiegelVersion, scheduler);
   }
 
+  /** Like the first reading of the data versions, it comes before the first request. */
+  @Bean(initMethod = "verify")
+  ListOrderVerifier listOrderVerifier(ConfigurationMapper.Result configuration) {
+    return new ListOrderVerifier(configuration.dataSources());
+  }
+
   /**
    * Lets an encoded slash or backslash in a path through as it was sent, because it can be part of
    * an identifier. Tomcat refuses or decodes it by default.

@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The queries for lists, run by Jena, together with the choice of the members in the answer. */
 class ListQueriesTest {
@@ -160,6 +162,25 @@ class ListQueriesTest {
                     new LargeProperty("rdfs", "https://example.org/ns/", "member", 10), 1))
                 .size())
         .isEqualTo(2);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://example.org/$metadata#",
+        "https://example.org/$1/",
+        "https://example.org/${name}/"
+      })
+  @DisplayName("AC-5.1 a namespace can have a dollar sign")
+  void leavesOutMembersOfUnusualNamespace(String namespace) {
+    LargeProperty property = new LargeProperty("ex", namespace, "member", 10);
+
+    String query =
+        ListQueries.withoutMembers(DescriptionQueries.SHIPPED.getFirst(), List.of(property));
+
+    assertThat(query)
+        .contains(
+            "?property NOT IN (<" + namespace + "member>))\n    BIND (?resource AS ?subject)");
   }
 
   private MemberSelection select(int page) {

@@ -1,6 +1,6 @@
 # Implementation plan: Feature 004
 
-**Status:** Carried out, except for the code review in a fresh session
+**Status:** Carried out
 **Date:** 2026-12-28
 **Specification:** [Page through large properties](spec.md)
 
@@ -139,6 +139,14 @@ As built:
 - Every story was followed by hand on the development dataset in Fuseki, and Stories 1 and 2 also with the list of the trial, on both stores. By following `next`, with pages of 1,000, each of its 100,000 members was found exactly once on both. The four members with the characters of step 2 were too, with pages of 2.
 - What a store does with a limit on the size of a result was tried after all, and is no problem: see [the known limits](#known-limits).
 
+### 6. After the code review
+
+The review found four problems:
+
+- **A `$` in the namespace of a large property** made every description with the default queries fail. It is now taken literally.
+- **A copy of the shipped query as the tenant's own** gave another description under the same entity tag. Whether the query is SPieGeL's own is now part of the configuration version, for endpoints with large properties.
+- **A store can lose the order of the subquery** of choice 1, **or sort in another order** than the two of step 2. Members would then be missing without an error. `ListOrderCheck` now asks each data source with large properties, at the start, for the four pages of a list of twelve IRIs. It uses the query for a page, with `VALUES` instead of the data. Fuseki 6.2.0 and Virtuoso 7 pass.
+
 ## Measured performance
 
 Measured on 2026-12-28 with the executable jar on Java 21, limited to 2 processors and a heap of 1 GB, on a laptop (Apple M5 Pro), with a stub as data source on the same machine. Each row is 1,040 requests after a warm-up. Unlike in the earlier features, the rows of a table ran at the same time, together 160 requests per second, or 120 for the last three rows of stored pages. A page has 100 members, each with a type and two labels.
@@ -197,6 +205,7 @@ With this query, the time hardly depends on the page: the store sorts the whole 
 - **A harvester that goes through a long list makes the store sort it once per page.** The pool and the limit per client bound that.
 - **A store can have a limit on the size of a result**, such as `ResultSetMaxRows` in Virtuoso, which public endpoints often set. With that limit at 10,000, Virtuoso gave every page of the list of 100,000 members, so it does not count what a subquery sorts. A limit below the number of labels and types on one page would still cut off that page. Other stores have not been tried.
 - **A description that reaches the ceiling can lack the link to a list**, because the other queries are stopped. If the labels of the first members alone take more than twice the ceiling, members can be missing as well. It has its mark, and the list can still be requested.
+- **The check of the order at the start is a sample.** A store that keeps the order of twelve IRIs can still lose that of a long list. It is not repeated either: after a warning that a store could not be checked, only a restart checks it.
 - **Which stores the domains use, and which properties are large in them**, has not been checked.
 
 ## Not in this plan

@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 /**
@@ -52,7 +53,10 @@ final class ListQueries {
             .map(property -> "<" + property.iri() + ">")
             .collect(Collectors.joining(", "));
     String filter = "    FILTER (!isIRI(?value) || ?property NOT IN (" + iris + "))\n";
-    return shipped.replace(OWN_VALUES, OWN_VALUES.replaceFirst("(?m)^ *BIND", filter + "$0"));
+    // An IRI can have a $, which means something else in a replacement
+    return shipped.replace(
+        OWN_VALUES,
+        OWN_VALUES.replaceFirst("(?m)^ *BIND", Matcher.quoteReplacement(filter) + "$0"));
   }
 
   /**
@@ -86,7 +90,13 @@ final class ListQueries {
 
   /** The members of a page and the one after them, with their labels and types. */
   static String page(LargeProperty property, int number) {
-    return page(property, number, property.pageSize() + 1, "?member ?presentation ?text .", LABELS);
+    return page(
+        property,
+        number,
+        property.pageSize() + 1,
+        "?member ?presentation ?text .",
+        values(property),
+        LABELS);
   }
 
   /**
@@ -95,15 +105,37 @@ final class ListQueries {
    * @param limit how many: those of the page, or one more
    */
   static String members(LargeProperty property, int number, int limit) {
-    return page(property, number, limit, "", "");
+    return page(property, number, limit, "", values(property), "");
+  }
+
+  /**
+   * A page of the given members instead of those in the data, to see in which order a data source
+   * divides them. The rest of the query is the same as for a page of a list.
+   */
+  static String sample(LargeProperty property, int number, List<String> members) {
+    String values =
+        members.stream()
+            .map(member -> "<" + member + ">")
+            .collect(Collectors.joining(" ", "VALUES ?member { ", " }"));
+    return page(property, number, property.pageSize(), "", values, "");
+  }
+
+  private static String values(LargeProperty property) {
+    return "?resource <" + property.iri() + "> ?member .";
   }
 
   /**
    * The members are sorted in a query within the query, because Virtuoso refuses to sort more than
-   * 10,000 rows for a limit with an offset.
+   * 10,000 rows for a limit with an offset. SPARQL does not promise that the order survives that,
+   * so {@link ListOrderCheck} tries it when SPieGeL starts.
    */
   private static String page(
-      LargeProperty property, int number, int limit, String template, String labels) {
+      LargeProperty property,
+      int number,
+      int limit,
+      String template,
+      String members,
+      String labels) {
     long offset = (number - 1L) * property.pageSize();
     return prefixes(List.of(property))
         + """
@@ -114,7 +146,7 @@ final class ListQueries {
             WHERE {
               {
                 SELECT DISTINCT ?member
-                WHERE { ?resource <%1$s> ?member . FILTER isIRI(?member) }
+                WHERE { %6$s FILTER isIRI(?member) }
                 ORDER BY STR(?member)
               }
             }
@@ -122,7 +154,7 @@ final class ListQueries {
           }
         %5$s}
         """
-            .formatted(property.iri(), template, limit, offset, labels);
+            .formatted(property.iri(), template, limit, offset, labels, members);
   }
 
   /** With the names of the properties too, because a store can give them to the client. */

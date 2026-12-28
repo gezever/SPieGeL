@@ -129,6 +129,7 @@ spiegel:
 - Only values that are IRIs are in a list. Text, numbers and blank nodes stay in the description.
 - **An endpoint with queries of its own** still returns what these queries select, and gets the link. Leave the property out of them, or limit it.
 - **A store sorts the whole list for each page** that SPieGeL has not stored. That took half a second for 100,000 members on Fuseki, so give the data source a `timeout` that fits its longest list.
+- **A store has to sort by character code**, as Fuseki and Virtuoso do. SPieGeL tries this when it starts, and does not start if members would be missing from lists. If the store does not answer then, SPieGeL starts with a warning.
 - For a tenant with a JSON-LD context, [add the terms for lists](docs/json-ld-contexts.md#terms-for-lists).
 
 ### The cache and the limits

@@ -239,7 +239,7 @@ public class SparqlEndpointRepository implements ResourceRepository {
    * @throws RuntimeException if {@code ?resource} is inside a quoted string. A URI with a quote
    *     could then end that string and change the query. Jena does not check this for an IRI.
    */
-  private static String fillIn(String template, String uri) {
+  static String fillIn(String template, String uri) {
     Matcher quoted = QUOTED.matcher(template);
     while (quoted.find()) {
       if (quoted.group("string") != null && VARIABLE.matcher(quoted.group("string")).find()) {
@@ -252,7 +252,17 @@ public class SparqlEndpointRepository implements ResourceRepository {
   }
 
   private void read(String query, SpResource resource, BoundedGraph description) {
-    String purpose = "endpoint '" + resource.endpoint() + "'";
+    read(client, "endpoint '" + resource.endpoint() + "'", query, resource.uri(), description);
+  }
+
+  /**
+   * Reads the answer to a {@code CONSTRUCT} query, until the graph is full.
+   *
+   * @param purpose what the query is for, for the log
+   * @param base what relative IRIs in the answer are relative to
+   */
+  static void read(
+      SparqlClient client, String purpose, String query, String base, BoundedGraph answer) {
     client.run(
         purpose,
         query,
@@ -265,12 +275,12 @@ public class SparqlEndpointRepository implements ResourceRepository {
           try {
             RDFParser.source(body)
                 .lang(language)
-                .base(resource.uri())
+                .base(base)
                 .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
-                .parse(description);
+                .parse(answer);
           } catch (RuntimeException e) {
             // A parser can wrap the exception with which the graph stops it.
-            if (!description.isOverflown()) {
+            if (!answer.isOverflown()) {
               throw e;
             }
           }

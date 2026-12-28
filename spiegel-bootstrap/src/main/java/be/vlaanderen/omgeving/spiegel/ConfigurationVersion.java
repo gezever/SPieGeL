@@ -94,6 +94,10 @@ final class ConfigurationVersion {
               profile.getValue().forEach(this::add);
             });
     // Nothing for none, so that the version of a tenant without them stays as it was
+    if (!queries.largeProperties().isEmpty()) {
+      // The same text leaves the members out as SPieGeL's own query, and not as one of the tenant
+      add(queries.shipped());
+    }
     for (LargeProperty property : queries.largeProperties()) {
       add(property.name());
       add(property.iri());
