@@ -147,3 +147,6 @@ nav:
           - Specification: specs/004-paged-lists/spec.md
           - Plan: specs/004-paged-lists/plan.md
           - API contract: specs/004-paged-lists/contracts/api.md
+      - 005 HTML pages for people:
+          - Specification: specs/005-html-pages/spec.md
+          - Plan: specs/005-html-pages/plan.md

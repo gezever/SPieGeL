@@ -1,0 +1,176 @@
+# Implementation plan: Feature 005
+
+**Status:** Approved on 2026-12-28
+**Date:** 2026-12-28
+**Specification:** [HTML pages for people](spec.md)
+
+The specification says *what* to build; this plan says in which order, what has been decided on the way, and which test proves what. It does not spell out code.
+
+## Way of working
+
+As in [feature 001](../001-dereference-resource-as-rdf/plan.md#way-of-working): a branch, `005-html-pages`, and one commit per step; failing tests first; each criterion proven end to end against the stub store, with its number in `@DisplayName`; `mvn verify` green without Docker.
+
+- **Tests read a page as a browser does**, with an HTML parser (jsoup, for tests only), and not by searching in its text.
+- **Random descriptions** go through the page in the build, with fixed seeds. A test collects what the page shows and compares it with the graph, so that "every triple is on it" (AC-1.2) does not depend on examples.
+- **Tests in real browsers are a Maven profile of their own**, `-Pbrowser`, with [Playwright](https://playwright.dev/java/) and [axe](https://github.com/dequelabs/axe-core). They download two browsers of several hundred MB together, which `mvn verify` should not ask of everybody. They run at the end of steps 3 to 6. Whether Jenkins can run them has to be tried there.
+
+## Design choices
+
+Choices 1, 2, 9, 12 and 19 rest on trials that were run on 2026-12-28. [What they showed](#what-was-tried) is below. What outlives this plan is in the ADRs, as amended.
+
+### The page
+
+1. **Thymeleaf is the template engine** ([open question 9](../../analysis/06-open-questions.md#front-end)). Spring Boot supports it and manages its version, it reads translation files through Spring, and it loads templates at run time without a compiler, which layouts per domain (FR-HTML-03) will need. JTE is seven times as fast and checks types when it compiles. But 1 ms for a page of 1,000 triples is far within the target, and it would add a step to the build and a dependency of our own.
+2. **A template only writes.** Java code first makes a model of the page from the description: records for a page, a section, a property and a value, with every name chosen, every link checked and everything in order. Rules in Java can be tested without HTML, and the switch to Flux then touches the templates only. The template has no expressions but reading these records.
+3. **The controller renders to memory**, as it does for the other formats, and answers only then. An error while rendering thus becomes a whole error page (AC-5.5). Spring's view resolution would write directly to the response. This continues the exception in [ADR 0030](../../adr/0030-coding-conventions.md).
+4. **A blank node is written in full once, at most ten levels deep**, as in JSON-LD. Where it comes again, or deeper, the page has a link to the place where it is written. That ends circles, and keeps a node that many others share from filling the page. What is too deep gets a section of its own.
+5. **What the page leaves out is listed in one place:** `foaf:page` and `foaf:primaryTopic` between the resource and its document, the Hydra triples, and the mark of an incomplete description. The random test uses the same list. In sections for other subjects, those with nothing but a label and a type are left out if the page links to them.
+6. **The order:** `rdf:type`, then `skos:prefLabel`, `rdfs:label` and `dct:title`, then other properties by name, and by IRI for equal names. Names are compared by the rules of the page's language, so that case and accents do not separate them.
+7. **Only an IRI with the scheme `http` or `https` and without characters that an IRI cannot have becomes a link.** Thymeleaf encodes a `javascript:` URL but does not refuse it.
+8. **The languages of a domain match a label by their first part too:** `nl` finds `nl-BE` ([RFC 4647](https://www.rfc-editor.org/rfc/rfc4647), basic filtering). An exact match comes first.
+9. **The JSON-LD in the page is the output of the writer of feature 003, with every `<` as `\u003c`.** That is the same JSON, and nothing in it can end the block. If the writer refuses, the page has no block.
+
+### Labels of properties
+
+10. **The core gets a use case for them**, with a port to the data source. It finds the known ones in the cache, asks for the rest, and stores each, also when there is none. The key has a kind of its own, with the endpoint, the property and the version. The web adapter asks only when it makes HTML, and passes the properties whose label the description does not have.
+11. **When asking fails, the page is made without these labels**, without an entity tag and with `Cache-Control: no-cache`. Not `no-store`, because that would keep browsers from going back to a page quickly ([ADR 0027](../../adr/0027-html-rendered-on-the-server.md), decision 5). Nothing is stored, and the log has the failure. The request does not wait longer than the time-out of the data source, once more.
+12. **One query holds all properties in `VALUES`**, as terms. They come from the data, not from the caller, but are checked as IRIs all the same (NFR-SEC-04). It asks for at most 500; a page with more different properties shows prefixed names for the others.
+13. **Label files are read once, at the start,** by `spiegel-bootstrap`, which passes an index to the web adapter: per term its labels per language, first those of the domain and then the shared ones. They are not part of the core, because they are about one format.
+
+### HTML as a format
+
+14. **`RdfFormat` becomes `Format`, with `HTML` first.** Negotiation, suffixes, `_format`, alternates and `Content-Location` then work without rules of their own. HTML comes first in SPieGeL's order, so it is also the default.
+15. **The entity tag of a page also covers what only a page shows:** the languages, the name of the domain, the prefixes and the label files, as a *presentation version*. It is not part of the configuration version, so changing a label does not make harvesters download everything again, nor does it empty the cache.
+16. **The stylesheet and the icon are at `/assets/{name}`**, per domain and below its `base`, like the contexts. The name holds a hash of the content, and the response may be kept for a year. The first segment `assets` joins `context` as one that no endpoint may take. Requests for them are not counted against the limits.
+
+### Errors
+
+17. **One class decides whether an error is a page.** If the path ends in the suffix of another format, or `_format` names one, it is JSON. If they name HTML, it is a page. Otherwise `Accept` decides, with the negotiation of descriptions. `ProblemHandler`, the error controller and the valve for what Tomcat itself refuses all use it.
+18. **Every error whose form `Accept` decided gets `Vary: Accept`.** A `404` may be kept by shared caches, which would otherwise give a page to a harvester. The specification asks to keep the headers as they are; this one has to be added (FR-CN-06).
+
+### For everybody
+
+19. **The Content-Security-Policy** is `default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. Browsers do not treat a block of data as a script, so the JSON-LD may stay. The page names its own icon, because browsers otherwise ask for `/favicon.ico`.
+20. **Three things are tested apart from axe,** because it does not find them: whether the page fits on a screen of 320 pixels, whether focus is visible, and whether the page asks anything from another host. The first version of the trial page passed axe while it was almost four times too wide.
+21. **The stylesheet uses the fonts of the visitor's system.** The font of the house style comes with Flux.
+
+### Settings
+
+```yaml
+spiegel:
+  defaults:
+    languages: [nl, en]                # the default
+    labels: file:/etc/spiegel/labels/  # every *.ttl in this folder; none by default
+  tenants:
+    example:
+      name:                            # or one text; the host name of base by default
+        nl: Voorbeelddomein
+        en: Example domain
+      labels: file:/etc/spiegel/labels/example/   # wins over the shared ones
+```
+
+- `languages` of a tenant replaces that of the defaults. `labels` does not: both folders are used.
+- A label file is Turtle with `rdfs:label`, `skos:prefLabel` or `dct:title`, as [ADR 0021](../../adr/0021-labels-of-external-vocabularies.md) describes its extracts. Other statements in it are ignored.
+- Whether Spring can read `name` both as one text and as a map is tried in step 1. If that takes more than a converter, only the map stays, and the specification is adapted.
+
+## Steps
+
+### 1. Names
+
+The settings with their checks, the label files, the choice of a label by language, and the labels of properties from the data source, through the core and its cache. Nothing shows them yet.
+
+**Proves:** AC-8.5, and the rules behind AC-2.1 to AC-2.3, AC-2.6, AC-2.7 and AC-8.4.
+
+### 2. The model of a page
+
+From a description, a language and names to records: order, links, nesting, other subjects, and what is left out. Unit tests for the many cases, and the test with random descriptions.
+
+**Proves:** the rules behind AC-1.2 to AC-1.7 and AC-2.5.
+
+### 3. The page of a resource
+
+`Format` with HTML first, the template, the texts in two languages, the stylesheet, the security policy, the JSON-LD block, the entity tag and the headers. Existing tests that got Turtle without asking for it now ask for it; no other expectation in them may change.
+
+**Proves:** AC-1.1 to AC-1.7, AC-2.1 to AC-2.7, AC-3.1 to AC-3.7, AC-6.1 to AC-6.4, AC-7.3, AC-7.6, AC-8.1 to AC-8.4.
+
+### 4. The pages of a list
+
+The link from the description, the list page with its pager, and its canonical URL.
+
+**Proves:** AC-4.1 to AC-4.4.
+
+### 5. Error pages
+
+The choice between a page and JSON in the three places where errors are made, a text per kind of problem, and `Vary`.
+
+**Proves:** AC-5.1 to AC-5.5.
+
+### 6. In real browsers
+
+The profile `browser`: axe on a description, a list and an error page; keyboard, 320 pixels and no JavaScript; what the browser asks for and what the policy blocks; and data that tries to break out. In Chromium and Firefox.
+
+**Proves:** AC-7.1, AC-7.2, AC-7.4, AC-7.5; and AC-6.3 and AC-7.6 again, in a browser.
+
+### 7. Closing
+
+- **Measure**, as in [feature 004](../004-paged-lists/plan.md#measured-performance): a stored and a not stored description of 1,000 triples as HTML, a list page of 100 members, a `304` and an error page; and the time, size and memory of pages at the ceiling, also with long texts.
+- **By hand:** every story in Firefox and Safari on the development dataset, with VoiceOver for Story 7.
+- Run the tests on Java 21 as well.
+- The development configuration gets a name and a label file for the terms in its dataset.
+- Documentation: a page on names and label files; the API contract; the README, whose `curl` examples now need a format; `CONTRIBUTING.md` with the profile `browser`; the glossary, the module structure and the request flow; the criteria of feature 001 that this one changes.
+- Tick the criteria, and run a code review in a fresh session.
+
+**Proves:** the non-functional requirements.
+
+## What was tried
+
+On 2026-12-28, with throwaway programs on a laptop (Apple M5 Pro).
+
+**Template engines**, on Java 21 with 2 processors and a heap of 1 GB. Each page has a title, properties with links and texts, and a block of JSON. One thread, medians of 100 pages after a warm-up:
+
+| Page | Size | Thymeleaf 3.1.7 | JTE 3.3.0 |
+|---|---|---|---|
+| 20 properties of 50 values | 0.1 MB | 1.1 ms | 0.1 ms |
+| 20 properties of 500 values | 1.3 MB | 10.3 ms | 1.5 ms (95th percentile 16 ms) |
+| One property of 10,000 values | 1.3 MB | 10.0 ms | 1.5 ms (95th percentile 14 ms) |
+| Nested 10 levels deep | | works | works |
+| Nested 100 levels deep | | **fails** | works |
+| Text that tries to break out of an element, an attribute or the title | | encoded | encoded |
+| `javascript:` as the address of a link | | **stays** | left out |
+
+Choice 4 keeps pages away from the depth where Thymeleaf fails, and choice 7 from the last row. The times are those of the engine alone, without making the model, sorting, or writing the JSON-LD.
+
+**A page in browsers**, Chromium 161 and Firefox 162, with the policy of choice 19:
+
+| Question | Answer |
+|---|---|
+| Is the JSON-LD block allowed without `script-src`? | yes, and no message in the console |
+| Is a text with `</script>` and `<!--` in it unchanged? | yes, with `<` as `\u003c` |
+| What does the browser ask for? | the page, the stylesheet and the icon |
+| axe, for WCAG 2.0 and 2.1, A and AA | no findings |
+| Width on a screen of 320 pixels, first stylesheet | **1,223 pixels** in Chromium, 981 in Firefox; axe did not report it |
+| The same, with columns that may shrink and `overflow-wrap: anywhere` | 320 pixels in both |
+
+**The query for labels**, medians of five requests, on Virtuoso 7 and Fuseki 6.2.0:
+
+| Properties in one query | Virtuoso | Fuseki |
+|---|---|---|
+| 1 | 1 ms | 4 ms |
+| 30 | 1 ms | 5 ms |
+| 200 | 2 ms | 7 ms |
+| 1,000 | 7 ms | 15 ms |
+
+Both gave every label that they should, and nothing for the properties without one.
+
+## Known limits
+
+- **The first page after new data costs two queries one after the other**: the description, and then the labels of its properties. After a few pages the labels are known.
+- **Two pages that need the same unknown label at the same moment can both ask for it.** AC-2.7 holds for pages one after the other.
+- **Without a data version, a page can keep an old label** for as long as its description is stored.
+- **A page at the ceiling is large**, because it has the data twice. Compression is left to the reverse proxy ([ADR 0022](../../adr/0022-edge-concerns.md)).
+- **Safari is only tested by hand.** Playwright has a build of its engine, which is not the same as Safari.
+- **An automated check finds only a part of what makes a page inaccessible.** Whether the pages meet WCAG 2.1 AA as a whole takes an audit, best done once Flux is in.
+
+## Not in this plan
+
+What the specification lists as a non-goal.
