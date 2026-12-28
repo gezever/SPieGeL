@@ -20,13 +20,8 @@ class FormatNegotiationTest {
   private static final String ALL = "ttl jsonld nt rdf rj";
 
   /** The formats of a domain without a context. */
-  private static final List<RdfFormat> WITHOUT_JSON =
-      List.of(
-          RdfFormat.TURTLE,
-          RdfFormat.JSON_LD,
-          RdfFormat.N_TRIPLES,
-          RdfFormat.RDF_XML,
-          RdfFormat.RDF_JSON);
+  private static final List<Format> WITHOUT_JSON =
+      List.of(Format.TURTLE, Format.JSON_LD, Format.N_TRIPLES, Format.RDF_XML, Format.RDF_JSON);
 
   @ParameterizedTest
   @CsvSource(
@@ -99,7 +94,7 @@ class FormatNegotiationTest {
     return List.copyOf(
             new FormatNegotiation(WITHOUT_JSON).resolveMediaTypes(new ServletWebRequest(request)))
         .stream()
-        .map(type -> RdfFormat.of(type).extension())
+        .map(type -> Format.of(type).extension())
         .collect(Collectors.joining(" "));
   }
 }

@@ -149,9 +149,14 @@ public class RequestFilter extends OncePerRequestFilter {
     return sent(request, RequestDispatcher.ERROR_REQUEST_URI, request.getRequestURI());
   }
 
+  /** The query string that the client sent, or {@code null}, also on the way to the error page. */
+  public static String query(HttpServletRequest request) {
+    return sent(request, RequestDispatcher.ERROR_QUERY_STRING, request.getQueryString());
+  }
+
   private static String loggedUrl(HttpServletRequest request) {
     String path = path(request);
-    String query = sent(request, RequestDispatcher.ERROR_QUERY_STRING, request.getQueryString());
+    String query = query(request);
     if (query == null) {
       return String.valueOf(path);
     }

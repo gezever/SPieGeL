@@ -17,12 +17,14 @@ public enum ProblemType {
       HttpStatus.GATEWAY_TIMEOUT, "source-timeout", "A data source did not answer in time");
 
   private final HttpStatus status;
+  private final String id;
   private final URI uri;
   private final String title;
 
-  ProblemType(HttpStatus status, String name, String title) {
+  ProblemType(HttpStatus status, String id, String title) {
     this.status = status;
-    this.uri = URI.create("https://w3id.org/spiegel/problem/" + name);
+    this.id = id;
+    this.uri = URI.create("https://w3id.org/spiegel/problem/" + id);
     this.title = title;
   }
 
@@ -42,6 +44,11 @@ public enum ProblemType {
 
   HttpStatus status() {
     return status;
+  }
+
+  /** Its name, such as {@code not-found}. */
+  String id() {
+    return id;
   }
 
   URI uri() {

@@ -8,6 +8,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Sends requests to the SPieGeL under test, as a client or a reverse proxy would. Redirects are not
@@ -25,7 +27,26 @@ record Http(int port) {
     return send("GET", HOST, path, headers);
   }
 
+  /** Sends a request. It asks for Turtle, unless the headers say what it accepts. */
   HttpResponse<String> send(String method, String host, String path, String... headers) {
+    if (List.of(headers).contains("Accept")) {
+      return exchange(method, host, path, headers);
+    }
+    List<String> all = new ArrayList<>(List.of(headers));
+    all.addAll(List.of("Accept", "text/turtle"));
+    return exchange(method, host, path, all.toArray(String[]::new));
+  }
+
+  /** What Firefox sends. Other browsers name more types, but also HTML before all others. */
+  static final String BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
+  /** A {@code GET} as a browser does it. */
+  HttpResponse<String> browse(String path) {
+    return get(path, "Accept", BROWSER);
+  }
+
+  /** Sends a request with these headers only. */
+  HttpResponse<String> exchange(String method, String host, String path, String... headers) {
     HttpRequest.Builder request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .method(method, HttpRequest.BodyPublishers.noBody())

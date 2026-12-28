@@ -71,7 +71,7 @@ class JsonTest {
   @ParameterizedTest
   @CsvSource({
     PATH + ", application/json, true",
-    PATH + ", 'text/html, application/json;q=0.9, text/turtle;q=0.5', true",
+    PATH + ", 'image/png, application/json;q=0.9, text/turtle;q=0.5', true",
     PATH + ".json, text/turtle, false",
     PATH + "?_format=json, text/turtle, false",
     PATH + ".json?_format=json, text/turtle, false"
@@ -126,9 +126,10 @@ class JsonTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"ttl", "jsonld", "json", "nt", "rdf", "rj"})
-  @DisplayName("AC-5.3 every format links to all six, and only JSON to the context")
+  @DisplayName("AC-5.3 every format links to all, and only JSON to the context")
   void linksToJson(String extension) {
     List<String> links = new ArrayList<>();
+    links.add(alternate("html", "text/html"));
     links.add(alternate("ttl", "text/turtle"));
     links.add(alternate("jsonld", "application/ld+json"));
     links.add(alternate("json", "application/json"));
@@ -176,7 +177,8 @@ class JsonTest {
           application/json, application/ld+json;q=0.9 | application/json
           application/*                               | application/ld+json
           application/*+json, application/json;q=0.5  | application/ld+json
-          */*                                         | text/turtle
+          application/*, text/html;q=0.5              | application/ld+json
+          */*                                         | text/html;charset=UTF-8
           """)
   @DisplayName("AC-5.4 between equals, JSON comes after JSON-LD and before N-Triples")
   void hasPlaceInOrder(String accept, String mediaType) {
@@ -189,7 +191,7 @@ class JsonTest {
     var unknown = http.get(PATH + "?_format=xyz");
     assertProblem(unknown, 406, "not-acceptable");
     assertThat(unknown.body())
-        .contains("The value of _format is not one of ttl, jsonld, json, nt, rdf and rj.");
+        .contains("The value of _format is not one of html, ttl, jsonld, json, nt, rdf and rj.");
     assertProblem(http.get(PATH + ".json?_format=jsonld"), 400, "invalid-request");
 
     var impossible = http.get("/doc/vorm/uitspraak.json");
@@ -205,7 +207,7 @@ class JsonTest {
           /plain/doc/bedrijf/42                   | None of the media types in Accept is available.
           /plain/doc/bedrijf/42.json              | The descriptions of this domain are not available in JSON.
           /plain/doc/bedrijf/42.json?_format=json | The descriptions of this domain are not available in JSON.
-          /plain/doc/bedrijf/42?_format=json      | The value of _format is not one of ttl, jsonld, nt, rdf and rj.
+          /plain/doc/bedrijf/42?_format=json      | The value of _format is not one of html, ttl, jsonld, nt, rdf and rj.
           """)
   @DisplayName("AC-6.2 a domain without a context has no JSON, and answers 406 without a query")
   void refusesJsonWithoutContext(String path, String detail) {
@@ -222,7 +224,7 @@ class JsonTest {
   @DisplayName("AC-6.2 no link of a domain without a context names JSON or a context")
   void linksToNoJsonWithoutContext() {
     assertThat(http.get("/plain/doc/bedrijf/42.jsonld").headers().allValues("Link"))
-        .hasSize(5)
+        .hasSize(6)
         .noneMatch(link -> link.contains(".json>") || link.contains("#context"));
   }
 

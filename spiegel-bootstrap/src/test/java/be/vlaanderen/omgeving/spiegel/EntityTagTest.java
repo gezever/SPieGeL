@@ -35,7 +35,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @ExtendWith(OutputCaptureExtension.class)
 class EntityTagTest {
 
-  private static final List<String> FORMATS = List.of("ttl", "jsonld", "nt", "rdf", "rj");
+  private static final List<String> FORMATS = List.of("html", "ttl", "jsonld", "nt", "rdf", "rj");
 
   private static final StubSparqlEndpoint STORE = new StubSparqlEndpoint();
 
@@ -64,13 +64,13 @@ class EntityTagTest {
           .containsExactlyInAnyOrder("public", "max-age=120", "must-revalidate");
       tags.add(header(response, "ETag"));
     }
-    assertThat(tags).hasSize(5);
+    assertThat(tags).hasSize(6);
 
     // The same graph and version, but another URL
     tags.add(tag("/doc/organisatie/7.ttl"));
     tags.add(tag("/variant/a/42.ttl"));
     tags.add(tag("/variant/b/42.ttl"));
-    assertThat(tags).hasSize(8);
+    assertThat(tags).hasSize(9);
     assertThat(tag("/doc/organisatie/42")).isEqualTo(tag("/doc/organisatie/42.ttl"));
   }
 

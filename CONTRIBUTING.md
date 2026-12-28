@@ -47,7 +47,7 @@ mvn -pl spiegel-bootstrap -am spring-boot:run
 
 This also starts the triple store, an Apache Jena Fuseki with a small, invented dataset. `Ctrl+C` stops both. If the triple store was already running, it keeps running.
 
-Then try <http://localhost:8080/doc/organisatie/42.ttl> in a browser, or the [examples in the README](README.md#running-spiegel-locally).
+Then open <http://localhost:8080/doc/organisatie/42> in a browser, or the [examples in the README](README.md#running-spiegel-locally).
 
 ### As the executable jar
 
@@ -70,6 +70,7 @@ Stop the triple store with `docker compose -f spiegel-bootstrap/compose.yaml dow
 | `config/application-local.yml` | your personal settings; does not exist until you create it, and git ignores it |
 | `local/dataset.ttl` | the data in the triple store |
 | `local/contexts/` | the [JSON-LD context](docs/json-ld-contexts.md); while developing you can change the last version, but your browser keeps the old one for a year unless you clear its cache |
+| `local/labels/` | the [names of properties and classes](docs/names-and-labels.md) on the pages in HTML |
 | `compose.yaml` | the triple store |
 
 Restart SPieGeL after a change. None of these files is part of the executable jar.
@@ -114,6 +115,7 @@ A configuration of the type *Spring Boot* works too, with `dev,local` as active 
 | `RedirectController.redirect` | the `303` from `/id/` to `/doc/` |
 | `FormatNegotiation.resolveMediaTypes` | the choice of the format from `_format` or `Accept` |
 | `JsonLdWriter.write` | the JSON-LD and the JSON of a description |
+| `Pages.describe`, `list` and `error` | what a page in HTML holds; the templates are in `src/main/resources/templates` |
 | `RateLimitInterceptor.preHandle` | the limits per client, before the controller |
 | `GetResourceService.getResourceDescription` and `getPage` | the cache, and fetching what it does not have |
 | `SparqlEndpointRepository.findPage` | the page of a list: the query, and taking out the member too many |
@@ -140,7 +142,7 @@ spiegel:
 **A test** is debugged in IntelliJ with the icon next to the test method, or with Maven, which then also waits on port 5005:
 
 ```shell
-mvn -pl spiegel-bootstrap -am verify -Dtest='FormatTest#prefersTurtle' \
+mvn -pl spiegel-bootstrap -am verify -Dtest='FormatTest#prefersHtml' \
   -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.surefire.debug
 ```
 
@@ -155,18 +157,27 @@ mvn -pl spiegel-bootstrap -am verify -Dtest=FormatTest \
   -Dsurefire.failIfNoSpecifiedTests=false             # one test class
 ```
 
-In IntelliJ, use the icon next to a test class or method. The tests need neither Docker nor a running SPieGeL: they start their own, on a free port, with a data source that runs inside the test.
+In IntelliJ, use the icon next to a test class or method. These tests need neither Docker nor a running SPieGeL: they start their own, on a free port, with a data source that runs inside the test.
 
 | Where | What |
 |---|---|
 | `spiegel-bootstrap` | the acceptance criteria, with real HTTP requests; the configuration; the architecture rules |
 | `spiegel-adapter-in-rest` and the other modules | unit tests of parts with many cases |
 
+**After a change to the pages in HTML**, also run the tests in real browsers, for accessibility, the keyboard, narrow screens and the security policy:
+
+```shell
+mvn -pl spiegel-bootstrap -am verify -Pbrowser -Dtest=PageInBrowserTest \
+  -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+The first time, [Playwright](https://playwright.dev/java/) downloads its browsers, several hundred MB, to a folder in your home directory. The tests are in `spiegel-bootstrap/src/browser-test`, and `mvn verify` leaves them out.
+
 The name of a test starts with the acceptance criterion that it proves, such as `AC-3.4`. The criteria are in the [specification](docs/specs) of the feature that the test class names; without a name, it is feature 001.
 
 ### By hand
 
-Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md), [feature 002](docs/specs/002-cache-and-limits/contracts/api.md), [feature 003](docs/specs/003-json-ld-with-a-context/contracts/api.md) and [feature 004](docs/specs/004-paged-lists/contracts/api.md) say what to expect.
+Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md), [feature 002](docs/specs/002-cache-and-limits/contracts/api.md), [feature 003](docs/specs/003-json-ld-with-a-context/contracts/api.md), [feature 004](docs/specs/004-paged-lists/contracts/api.md) and [feature 005](docs/specs/005-html-pages/contracts/api.md) say what to expect.
 
 To see what is in the triple store, ask it directly:
 
@@ -203,6 +214,7 @@ Pull requests from forks are not built automatically ([ADR 0003](docs/adr/0003-b
 | `No Docker Compose file found in directory …` | SPieGeL started in the wrong folder. Set the working directory to `spiegel-bootstrap`. |
 | `no tenant is configured` | SPieGeL started without a configuration. Use the profile `dev`, in the folder `spiegel-bootstrap`. |
 | `Docker is not running` | Start Docker. |
+| `curl` prints HTML | That is the default format. Add a suffix such as `.ttl` to the URL, or `-H 'Accept: text/turtle'`. |
 | `Port 8080 was already in use` | Stop the other program, perhaps another SPieGeL, or [use another port](#changing-the-data-and-the-configuration). |
 | `ports are not available: exposing port TCP 127.0.0.1:3030` | Another program uses port 3030, perhaps a Fuseki of your own. Stop it. |
 | A change in the triple store does not show | SPieGeL has the description stored. Restart SPieGeL, or change the version of the data in `local/dataset.ttl`. |

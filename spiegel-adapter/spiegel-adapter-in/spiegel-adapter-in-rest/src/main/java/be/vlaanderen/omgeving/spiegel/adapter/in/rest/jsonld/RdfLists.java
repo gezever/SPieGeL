@@ -15,12 +15,12 @@ import org.apache.jena.graph.Triple;
 import org.apache.jena.vocabulary.RDF;
 
 /**
- * The lists in a graph that JSON-LD can write as {@code @list}, which has no place for the identity
- * of the list. A list therefore has exactly one node that refers to it, by a property that is not
- * itself part of a list. Without that last rule, a list could contain itself. That property is not
- * {@code rdf:type} either, because {@code @type} only holds names.
+ * The lists in a graph that can be written as a list, such as {@code @list} in JSON-LD, which has
+ * no place for the identity of the list. A list therefore has exactly one node that refers to it,
+ * by a property that is not itself part of a list. Without that last rule, a list could contain
+ * itself. That property is not {@code rdf:type} either, because {@code @type} only holds names.
  */
-final class RdfLists {
+public final class RdfLists {
 
   private static final Node FIRST = RDF.first.asNode();
   private static final Node REST = RDF.rest.asNode();
@@ -32,7 +32,7 @@ final class RdfLists {
   private final Set<Node> cells = new HashSet<>();
   private final Set<Node> holders = new HashSet<>();
 
-  RdfLists(Graph graph) {
+  public RdfLists(Graph graph) {
     this.graph = graph;
     if (graph.contains(Node.ANY, FIRST, Node.ANY)) {
       graph.find().forEachRemaining(this::readList);
@@ -41,12 +41,12 @@ final class RdfLists {
   }
 
   /** The members of the list that starts with a node, or {@code null} if it is not a list. */
-  List<Node> members(Node node) {
+  public List<Node> members(Node node) {
     return node.equals(NIL) ? List.of() : members.get(node);
   }
 
   /** Whether a node is one of those that make up a list. It is not written by itself. */
-  boolean isCell(Node node) {
+  public boolean isCell(Node node) {
     return cells.contains(node);
   }
 

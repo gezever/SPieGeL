@@ -54,11 +54,17 @@
 **Incomplete description**
 :   A description that leaves out a part of what its queries return, because it reached the ceiling. It always says so, with a term from [SPieGeL's vocabulary](../../vocabulary.md).
 
+**Label file**
+:   A file in Turtle with labels for properties and classes that the data source of a domain does not have. Only pages in HTML use it. See [Names and labels](../../names-and-labels.md).
+
 **Large property**
 :   A property that can have so many values that a description holds only the first ones. The configuration declares it. All its values that are IRIs are in a *list*. See [ADR 0015](../../adr/0015-paged-lists-as-resources.md).
 
 **List**
 :   All values that a resource has for one large property, as far as they are IRIs: its *members*. It has a URI of its own and is published in *pages*.
+
+**Page** (in HTML)
+:   What a visitor sees of a resource, a page of a list or an error: the format `text/html`. See [ADR 0027](../../adr/0027-html-rendered-on-the-server.md).
 
 **Page** (of a list)
 :   A part of a list, with the label and type of each member and links to the first, the previous and the next page.

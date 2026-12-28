@@ -1,0 +1,88 @@
+# The pages for people. The path prefix stands for the domain in a request.
+spiegel:
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+    unnamed: { kind: sparql, url: "${stub.base}/without-labels" }
+    versioned: { kind: sparql, url: "${stub.base}/versioned" }
+    failing: { kind: sparql, url: "${stub.base}/failing" }
+    silent: { kind: sparql, url: "${stub.base}/silent", timeout: 200ms }
+    full: { kind: sparql, url: "${stub.base}/held", pool: { size: 1, queue: 0 } }
+  defaults:
+    rate-limits: { document: { burst: 10000 } } # the tests are one client
+    labels: "classpath:labels/shared/"
+  tenants:
+    example:
+      name: { nl: Voorbeelddomein, en: Example domain }
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      prefixes: { ex: "https://example.org/ns/" }
+      labels: "classpath:labels/own/"
+      json-ld: { contexts: "classpath:contexts/pages/" }
+      endpoints:
+        thing: { kind: redirect, path: "/id/{concept}/{id}", location: "/doc/{concept}/{id}" }
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "{base}/id/{concept}/{id}" }
+        related:
+          kind: document
+          path: /related/{id}
+          resource: "{base}/id/pagina/{id}"
+          profiles:
+            full:
+              queries:
+                - "CONSTRUCT { ?resource ?p ?o . ?s ?p2 ?resource ; <http://www.w3.org/2000/01/rdf-schema#label> ?l } WHERE { { ?resource ?p ?o } UNION { ?s ?p2 ?resource ; <http://www.w3.org/2000/01/rdf-schema#label> ?l } }"
+        failing: { kind: document, path: "/failing/{id}", resource: "{base}/id/pagina/{id}", data-source: failing }
+        silent: { kind: document, path: "/silent/{id}", resource: "{base}/id/pagina/{id}", data-source: silent }
+        full: { kind: document, path: "/full/{id}", resource: "{base}/id/pagina/{id}", data-source: full }
+    limited:
+      base: https://data.example.org
+      match: { path-prefix: /limited }
+      default-data-source: store
+      rate-limits: { document: { per-minute: 1, burst: 1 } }
+    local: # with the same path inside and outside, so that a browser finds its files
+      name: { nl: Voorbeelddomein, en: Example domain }
+      base: https://data.example.org/local
+      match: { path-prefix: /local }
+      default-data-source: store
+      prefixes: { ex: "https://example.org/ns/" }
+      large-properties: [{ property: "ex:deel", page-size: 2 }]
+      json-ld: { contexts: "classpath:contexts/pages/" }
+      endpoints:
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "https://data.example.org/id/{concept}/{id}" }
+    local-low:
+      base: https://data.example.org/local/low
+      match: { path-prefix: /local/low }
+      default-data-source: store
+      max-triples: 5
+      endpoints:
+        description: { kind: document, path: "/doc/{id}", resource: "https://data.example.org/id/pagina/{id}" }
+    english:
+      name: Example
+      base: https://data.example.org/sub
+      match: { path-prefix: /english }
+      default-data-source: store
+      languages: [fr, en]
+      endpoints:
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "https://data.example.org/id/{concept}/{id}" }
+    low:
+      base: https://data.example.org
+      match: { path-prefix: /low }
+      default-data-source: store
+      max-triples: 5
+    unnamed: # a data source that cannot always give labels
+      base: https://data.example.org
+      match: { path-prefix: /unnamed }
+      default-data-source: unnamed
+    versioned:
+      base: https://data.example.org
+      match: { path-prefix: /versioned }
+      default-data-source: versioned
+      data-version: { interval: 1s, query: "SELECT ?v WHERE { ?s ?p ?v }" }
+      endpoints:
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "{base}/id/{concept}/{id}", data-source: store }
+    counted: # for the test that counts queries
+      base: https://data.example.org
+      match: { path-prefix: /counted }
+      default-data-source: versioned
+      data-version: { interval: 1s, query: "SELECT ?v WHERE { ?s ?p ?v }" }
+      endpoints:
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "{base}/id/{concept}/{id}", data-source: store }

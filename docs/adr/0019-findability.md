@@ -41,3 +41,5 @@ Search engines index reliably what is in the HTML as it is sent. This depends on
 - Server-side rendering becomes one more criterion for open question 40: a page built in the browser is indexed later and less reliably.
 - Test environments with production IRIs are kept out of search engines by default; a tenant that wants otherwise must say so explicitly.
 - A thing's other distributions become discoverable by machines, not only by people. The link templates of FR-HTML-13 must then say which media type each link has. A link to an event stream (open question 30) can be added the same way later.
+
+*Amended on 2026-12-28, with [feature 005](../specs/005-html-pages/spec.md#changes-to-earlier-decisions):* the canonical URL of a page of a list (decision 3) keeps its property and page number, because it would otherwise name a page with other content as the original. Until there is a `robots.txt`, such a page asks not to be indexed with a `<meta name="robots">`.

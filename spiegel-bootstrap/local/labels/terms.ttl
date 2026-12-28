@@ -1,0 +1,31 @@
+# Labels for the properties and classes in dataset.ttl, as an example of a label file (ADR 0021).
+# A page in HTML shows them, in the first language of the domain that a term has.
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX ex: <http://localhost:8080/ns/example#>
+PREFIX geo: <http://www.w3.org/2003/01/geo/wgs84_pos#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+rdf:type rdfs:label "type"@nl , "type"@en .
+rdfs:label rdfs:label "naam"@nl , "label"@en .
+skos:prefLabel rdfs:label "voorkeursnaam"@nl , "preferred label"@en .
+skos:member rdfs:label "bevat"@nl , "member"@en .
+dct:created rdfs:label "aangemaakt op"@nl , "created"@en .
+dct:description rdfs:label "beschrijving"@nl , "description"@en .
+geo:lat rdfs:label "breedtegraad"@nl , "latitude"@en .
+geo:long rdfs:label "lengtegraad"@nl , "longitude"@en .
+owl:versionInfo rdfs:label "versie"@nl , "version"@en .
+
+ex:Adres rdfs:label "Adres"@nl , "Address"@en .
+ex:adres rdfs:label "adres"@nl , "address"@en .
+ex:afkomstigVan rdfs:label "afkomstig van"@nl , "originates from"@en .
+ex:exploiteert rdfs:label "exploiteert"@nl , "operates"@en .
+ex:gemeente rdfs:label "gemeente"@nl , "municipality"@en .
+ex:hoeveelheid rdfs:label "hoeveelheid"@nl , "amount"@en .
+ex:huisnummer rdfs:label "huisnummer"@nl , "house number"@en .
+ex:meting rdfs:label "meting"@nl , "measurement"@en .
+ex:moederbedrijf rdfs:label "moederbedrijf"@nl , "parent company"@en .
+ex:provincie rdfs:label "provincie"@nl , "province"@en .
+ex:straat rdfs:label "straat"@nl , "street"@en .

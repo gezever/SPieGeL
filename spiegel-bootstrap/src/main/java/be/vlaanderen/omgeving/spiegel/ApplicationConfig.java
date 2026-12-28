@@ -3,11 +3,14 @@ package be.vlaanderen.omgeving.spiegel;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
+import be.vlaanderen.omgeving.spiegel.application.port.in.GetLabelsUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
+import be.vlaanderen.omgeving.spiegel.application.port.out.LabelRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort;
+import be.vlaanderen.omgeving.spiegel.application.service.GetLabelsService;
 import be.vlaanderen.omgeving.spiegel.application.service.GetResourceService;
 import com.github.benmanes.caffeine.cache.Ticker;
 import java.util.HashMap;
@@ -62,6 +65,11 @@ public class ApplicationConfig {
   }
 
   @Bean
+  GetLabelsUseCase getLabelsUseCase(LabelRepository labels, CachePort cache, VersionPort versions) {
+    return new GetLabelsService(labels, cache, versions);
+  }
+
+  @Bean
   CachePort cache(ConfigurationMapper.Result configuration) {
     return new InMemoryCache(configuration.cacheSize());
   }
@@ -112,10 +120,10 @@ public class ApplicationConfig {
 
   /** One repository per data source, behind the one that finds it for a resource. */
   @Bean
-  ResourceRepository resourceRepository(ConfigurationMapper.Result configuration) {
-    Map<String, ResourceRepository> byEndpoint = new HashMap<>();
+  RoutingResourceRepository resourceRepository(ConfigurationMapper.Result configuration) {
+    Map<String, SparqlEndpointRepository> byEndpoint = new HashMap<>();
     for (SparqlEndpointConfiguration dataSource : configuration.dataSources()) {
-      ResourceRepository repository = new SparqlEndpointRepository(dataSource);
+      SparqlEndpointRepository repository = new SparqlEndpointRepository(dataSource);
       dataSource.queries().keySet().forEach(endpoint -> byEndpoint.put(endpoint, repository));
     }
     return new RoutingResourceRepository(byEndpoint);

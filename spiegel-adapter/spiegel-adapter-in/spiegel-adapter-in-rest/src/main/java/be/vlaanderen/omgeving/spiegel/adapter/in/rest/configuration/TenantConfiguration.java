@@ -15,6 +15,7 @@ import java.util.List;
  * @param maxAge how long clients and caches outside SPieGeL may use a response
  * @param maxTriples the ceiling of its descriptions, which also bounds what is repeated in JSON-LD
  * @param contexts the contexts for its JSON-LD, or {@code null} if it has none
+ * @param pages what its pages for people need besides the data
  * @param endpoints the endpoints of the tenant
  */
 public record TenantConfiguration(
@@ -24,6 +25,7 @@ public record TenantConfiguration(
     Duration maxAge,
     int maxTriples,
     JsonLdContexts contexts,
+    PageConfiguration pages,
     List<EndpointConfiguration> endpoints) {
 
   public TenantConfiguration {

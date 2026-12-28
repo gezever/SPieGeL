@@ -3,7 +3,8 @@ package be.vlaanderen.omgeving.spiegel.application.port.out;
 import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 
 /**
- * Everything that determines a description, or a page of a list (NFR-SEC-03, ADR 0020).
+ * Everything that determines a description, a page of a list, or the labels of a term (NFR-SEC-03,
+ * ADR 0020).
  *
  * @param endpoint the key of the endpoint that describes the resource; it includes the tenant
  * @param resourceUri the URI of the resource
@@ -21,4 +22,10 @@ public record CacheKey(
     String profile,
     String pageUri,
     AccessLevel accessLevel,
-    String version) {}
+    String version) {
+
+  /** The key for the labels of a term, such as a property. No description has the same one. */
+  public static CacheKey ofLabels(String endpoint, String term, String version) {
+    return new CacheKey(endpoint, term, "", null, null, AccessLevel.PUBLIC, version);
+  }
+}

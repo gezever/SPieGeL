@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
@@ -71,6 +72,17 @@ final class StubSparqlEndpoint {
             runQuery(
                 exchange,
                 query -> query.replace("STR(?member)", "LCASE(STR(?member)) STR(?member)")));
+    handle(
+        "/without-labels",
+        exchange -> {
+          byte[] body = exchange.getRequestBody().readAllBytes();
+          exchange.setStreams(new ByteArrayInputStream(body), null);
+          if (broken && new String(body, StandardCharsets.UTF_8).contains("VALUES+%3Fterm")) {
+            answer(exchange, 500, "text/plain", SECRET.getBytes());
+          } else {
+            runQuery(exchange);
+          }
+        });
     handle("/failing", exchange -> answer(exchange, 500, "text/plain", SECRET.getBytes()));
     handle(
         "/garbage", exchange -> answer(exchange, 200, "text/turtle", (SECRET + " <").getBytes()));
@@ -211,7 +223,7 @@ final class StubSparqlEndpoint {
     answer(exchange, 200, "application/n-triples", triple.getBytes());
   }
 
-  /** Makes every query to {@code /busy} fail, or work again. */
+  /** Makes every query to {@code /busy} fail, or for labels at {@code /without-labels}. */
   void setBroken(boolean broken) {
     this.broken = broken;
   }

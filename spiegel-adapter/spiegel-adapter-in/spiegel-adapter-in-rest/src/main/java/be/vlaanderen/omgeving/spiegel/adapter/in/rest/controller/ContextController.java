@@ -22,8 +22,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
  */
 final class ContextController {
 
-  /** A published context never changes (ADR 0017). */
-  private static final CacheControl FOR_LONG =
+  /** For what never changes, such as a published context (ADR 0017). */
+  static final CacheControl FOR_LONG =
       CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
 
   private final TenantConfiguration tenant;
@@ -59,7 +59,7 @@ final class ContextController {
       throw new ProblemException(ProblemType.NOT_FOUND).notCacheable();
     }
     return ResponseEntity.ok()
-        .contentType(RdfFormat.JSON_LD.mediaType())
+        .contentType(Format.JSON_LD.mediaType())
         .cacheControl(FOR_LONG)
         .header(
             HttpHeaders.CONTENT_DISPOSITION,

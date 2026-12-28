@@ -2,7 +2,6 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -27,17 +26,17 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
               range -> range.isWildcardType() ? 0 : range.isWildcardSubtype() ? 1 : 2)
           .thenComparingDouble(MediaType::getQualityValue);
 
-  private final List<RdfFormat> formats;
+  private final List<Format> formats;
 
   /**
    * @param formats the formats of the tenant, in the order of preference
    */
-  FormatNegotiation(List<RdfFormat> formats) {
+  FormatNegotiation(List<Format> formats) {
     this.formats = formats;
   }
 
   /**
-   * @return media types of {@link RdfFormat}; at least one
+   * @return media types of {@link Format}; at least one
    * @throws ProblemException if the client accepts none of the formats, or if its request cannot be
    *     read
    */
@@ -55,9 +54,22 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
                       ProblemType.NOT_ACCEPTABLE,
                       "The value of _format is not one of " + extensions() + "."));
     }
-    List<MediaType> ranges = accept(request);
-    Map<RdfFormat, Double> qualities = new EnumMap<>(RdfFormat.class);
-    for (RdfFormat format : formats) {
+    String[] headers = request.getHeaderValues(HttpHeaders.ACCEPT);
+    return accepted(headers == null ? List.of() : List.of(headers)).stream()
+        .map(Format::mediaType)
+        .toList();
+  }
+
+  /**
+   * The formats that a client accepts, the best first.
+   *
+   * @param headers its {@code Accept} headers; without one, it accepts everything
+   * @throws ProblemException if it accepts none, or if the headers cannot be read
+   */
+  List<Format> accepted(List<String> headers) {
+    List<MediaType> ranges = parse(headers);
+    Map<Format, Double> qualities = new EnumMap<>(Format.class);
+    for (Format format : formats) {
       ranges.stream()
           .filter(range -> range.includes(format.mediaType()))
           .max(LEAST_SPECIFIC_FIRST)
@@ -71,13 +83,13 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
     }
     // The map has SPieGeL's order, and sorting keeps that between equals.
     return qualities.entrySet().stream()
-        .sorted(Map.Entry.<RdfFormat, Double>comparingByValue().reversed())
-        .map(entry -> entry.getKey().mediaType())
+        .sorted(Map.Entry.<Format, Double>comparingByValue().reversed())
+        .map(Map.Entry::getKey)
         .toList();
   }
 
   private String extensions() {
-    List<String> extensions = formats.stream().map(RdfFormat::extension).toList();
+    List<String> extensions = formats.stream().map(Format::extension).toList();
     return String.join(", ", extensions.subList(0, extensions.size() - 1))
         + " and "
         + extensions.getLast();
@@ -93,11 +105,9 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
     }
   }
 
-  private static List<MediaType> accept(NativeWebRequest request) {
-    String[] headers = request.getHeaderValues(HttpHeaders.ACCEPT);
+  private static List<MediaType> parse(List<String> headers) {
     try {
-      List<MediaType> ranges =
-          headers == null ? List.of() : MediaType.parseMediaTypes(Arrays.asList(headers));
+      List<MediaType> ranges = MediaType.parseMediaTypes(headers);
       return ranges.isEmpty() ? List.of(MediaType.ALL) : ranges;
     } catch (IllegalArgumentException e) {
       throw new ProblemException(

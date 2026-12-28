@@ -5,12 +5,13 @@
 > *Spiegel* is Dutch for *mirror*. A mirror shows the same thing in a different form, which is what content negotiation does for a resource on `/doc/` and `/ns/`. The capitals honour the founders (**S**tijn, **Pie**ter and **Ge**ert), and the **L** stands for Linked Data.
 
 !!! info "Status"
-    Early development, not ready for production. [Feature 001](specs/001-dereference-resource-as-rdf/spec.md), describing a resource in five RDF formats, [feature 002](specs/002-cache-and-limits/spec.md), caching descriptions and bounding the load, [feature 003](specs/003-json-ld-with-a-context/spec.md), JSON for web developers, and [feature 004](specs/004-paged-lists/spec.md), lists in pages, are built.
+    Early development, not ready for production. [Feature 001](specs/001-dereference-resource-as-rdf/spec.md), describing a resource in five RDF formats, [feature 002](specs/002-cache-and-limits/spec.md), caching descriptions and bounding the load, [feature 003](specs/003-json-ld-with-a-context/spec.md), JSON for web developers, [feature 004](specs/004-paged-lists/spec.md), lists in pages, and [feature 005](specs/005-html-pages/spec.md), HTML pages for people, are built.
 
 ## Where to start
 
 - **[Analysis](analysis/README.md)**: why SPieGeL exists, what its predecessor does, what SPieGeL must do, and how it compares with existing tools.
 - **[JSON-LD contexts](json-ld-contexts.md)**: how to use the JSON of a domain, and how to give its data short names.
+- **[Names and labels](names-and-labels.md)**: how to give the pages of a domain good names.
 - **[Vocabulary](vocabulary.md)**: the terms that SPieGeL uses in its own responses.
 - **[Architecture decisions](adr/README.md)**: the decisions taken so far, and why.
 - **[Source code](https://github.com/milieuinfo/SPieGeL)** on GitHub.

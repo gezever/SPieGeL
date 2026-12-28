@@ -21,13 +21,15 @@ final class EntityTag {
    * so that it does not show the version.
    *
    * @param part what of the resource it is: the name of a profile, or the URI of a page
+   * @param pageVersion the version of what only HTML shows, such as labels from files
    */
-  static ETag of(String version, SpResource resource, String part, RdfFormat format) {
+  static ETag of(
+      String version, SpResource resource, String part, Format format, String pageVersion) {
     // The version is the only part that can hold a line break, so it comes last.
     String parts =
         String.join(
             "\n",
-            format.mediaType().toString(),
+            format.mediaType() + (format == Format.HTML ? " " + pageVersion : ""),
             part,
             resource.uri(),
             resource.documentUri(),

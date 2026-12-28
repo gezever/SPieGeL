@@ -78,6 +78,12 @@ public record SpiegelProperties(
 
     /** The properties with a paged list. An empty list is a value too: it means none. */
     List<LargeProperty> largeProperties();
+
+    /** The languages in which pages prefer labels, the best first. */
+    List<String> languages();
+
+    /** The folder with label files. Those of a tenant are added to the shared ones. */
+    String labels();
   }
 
   /** The settings for all tenants, under {@code spiegel.defaults}. */
@@ -89,7 +95,9 @@ public record SpiegelProperties(
       @Valid RateLimits rateLimits,
       Integer pageSize,
       Map<String, String> prefixes,
-      List<@Valid LargeProperty> largeProperties)
+      List<@Valid LargeProperty> largeProperties,
+      List<String> languages,
+      String labels)
       implements Settings {}
 
   /**
@@ -165,6 +173,7 @@ public record SpiegelProperties(
   /**
    * Its {@link Settings} are optional.
    *
+   * @param name the name of the tenant on its pages; the host name of {@code base} if there is none
    * @param base the public address of the tenant
    * @param match how to recognise a request for this tenant; optional for a tenant that is alone
    * @param defaultDataSource the data source of endpoints that name none
@@ -173,6 +182,7 @@ public record SpiegelProperties(
    * @param jsonLd the contexts for JSON-LD; optional
    */
   public record Tenant(
+      TextPerLanguage name,
       @NotNull(message = REQUIRED) URI base,
       Match match,
       String defaultDataSource,
@@ -186,7 +196,9 @@ public record SpiegelProperties(
       @Valid RateLimits rateLimits,
       Integer pageSize,
       Map<String, String> prefixes,
-      List<@Valid LargeProperty> largeProperties)
+      List<@Valid LargeProperty> largeProperties,
+      List<String> languages,
+      String labels)
       implements Settings {
 
     public Tenant {

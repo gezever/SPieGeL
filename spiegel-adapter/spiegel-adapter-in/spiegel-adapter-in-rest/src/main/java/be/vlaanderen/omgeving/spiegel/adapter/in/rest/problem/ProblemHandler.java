@@ -3,7 +3,6 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.TenantFinder;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceOverloadedException;
@@ -13,7 +12,6 @@ import java.net.URI;
 import java.time.Duration;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
@@ -23,74 +21,73 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 /**
- * Turns every exception into a problem (RFC 9457, ADR 0016). It sets the media type itself, so that
- * Spring does not negotiate the format of an error. The body says nothing of an exception, except
- * the detail of a {@link ProblemException}.
+ * Turns every exception into a problem (RFC 9457, ADR 0016), or into a page for a client that would
+ * have got one. It sets the media type itself, so that Spring does not negotiate the format of an
+ * error. The body says nothing of an exception, except the detail of a {@link ProblemException}.
  */
 @RestControllerAdvice
 class ProblemHandler {
 
   private final RestAdapterConfiguration configuration;
-  private final TenantFinder tenants;
+  private final ErrorPages pages;
 
-  ProblemHandler(RestAdapterConfiguration configuration, TenantFinder tenants) {
+  ProblemHandler(RestAdapterConfiguration configuration, ErrorPages pages) {
     this.configuration = configuration;
-    this.tenants = tenants;
+    this.pages = pages;
   }
 
   @ExceptionHandler
-  ResponseEntity<ProblemDetail> handle(
+  ResponseEntity<Object> handle(
       HttpRequestMethodNotSupportedException exception, HttpServletRequest request) {
     String[] allowed = exception.getSupportedMethods();
-    return problem(ProblemType.METHOD_NOT_ALLOWED, request)
-        .header(HttpHeaders.ALLOW, allowed == null ? "" : String.join(", ", allowed))
-        .body(body(ProblemType.METHOD_NOT_ALLOWED, request));
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.ALLOW, allowed == null ? "" : String.join(", ", allowed));
+    return answer(ProblemType.METHOD_NOT_ALLOWED, null, null, headers, request);
   }
 
   @ExceptionHandler
-  ResponseEntity<ProblemDetail> handle(ProblemException exception, HttpServletRequest request) {
-    ProblemDetail body = body(exception.type(), request);
-    body.setDetail(exception.getMessage());
-    ResponseEntity.BodyBuilder response = problem(exception.type(), request);
+  ResponseEntity<Object> handle(ProblemException exception, HttpServletRequest request) {
+    HttpHeaders headers = new HttpHeaders();
     if (!exception.isCacheable()) {
-      response.cacheControl(CacheControl.noStore());
+      headers.setCacheControl(CacheControl.noStore());
     }
-    return (exception.variesOnAccept() ? response.varyBy(HttpHeaders.ACCEPT) : response).body(body);
+    if (exception.variesOnAccept()) {
+      headers.set(HttpHeaders.VARY, HttpHeaders.ACCEPT);
+    }
+    return answer(exception.type(), exception.getMessage(), null, headers, request);
   }
 
   @ExceptionHandler
-  ResponseEntity<ProblemDetail> handle(
-      SourceOverloadedException exception, HttpServletRequest request) {
+  ResponseEntity<Object> handle(SourceOverloadedException exception, HttpServletRequest request) {
     RequestFilter.logFailure(request, exception);
     return retryAfter(exception.retryAfter(), ProblemType.OVERLOADED, request);
   }
 
   @ExceptionHandler
-  ResponseEntity<ProblemDetail> handle(RetryLaterException exception, HttpServletRequest request) {
+  ResponseEntity<Object> handle(RetryLaterException exception, HttpServletRequest request) {
     if (exception.type().status().is5xxServerError()) {
       RequestFilter.logFailure(request, exception);
     }
     return retryAfter(exception.retryAfter(), exception.type(), request);
   }
 
-  private ResponseEntity<ProblemDetail> retryAfter(
+  private ResponseEntity<Object> retryAfter(
       Duration wait, ProblemType type, HttpServletRequest request) {
     // In whole seconds, rounded up
     long seconds = wait.plusNanos(999_999_999).toSeconds();
-    return problem(type, request)
-        .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
-        .body(body(type, request));
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(seconds));
+    return answer(type, null, seconds, headers, request);
   }
 
   @ExceptionHandler
-  ResponseEntity<ProblemDetail> handle(
-      ResourceNotFoundException exception, HttpServletRequest request) {
+  ResponseEntity<Object> handle(ResourceNotFoundException exception, HttpServletRequest request) {
     RequestFilter.logCache(request, exception.isFromCache());
     return answer(ProblemType.NOT_FOUND, request);
   }
 
   @ExceptionHandler
-  ResponseEntity<ProblemDetail> handle(Exception exception, HttpServletRequest request) {
+  ResponseEntity<Object> handle(Exception exception, HttpServletRequest request) {
     ProblemType type =
         switch (exception) {
           case SourceTimeoutException e -> ProblemType.SOURCE_TIMEOUT;
@@ -108,32 +105,51 @@ class ProblemHandler {
   @ExceptionHandler
   void handle(AsyncRequestNotUsableException exception) {}
 
-  ResponseEntity<ProblemDetail> answer(ProblemType type, HttpServletRequest request) {
-    return problem(type, request).body(body(type, request));
+  ResponseEntity<Object> answer(ProblemType type, HttpServletRequest request) {
+    return answer(type, null, null, new HttpHeaders(), request);
   }
 
-  private ResponseEntity.BodyBuilder problem(ProblemType type, HttpServletRequest request) {
-    ResponseEntity.BodyBuilder response =
-        ResponseEntity.status(type.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON);
+  /**
+   * @param detail what the client can do about it, or {@code null}. A page does not show it,
+   *     because it is in English and about parameters
+   * @param seconds after how many seconds the client can try again, or {@code null}
+   * @param headers the headers for this error, which win over those for its type
+   */
+  private ResponseEntity<Object> answer(
+      ProblemType type,
+      String detail,
+      Long seconds,
+      HttpHeaders headers,
+      HttpServletRequest request) {
+    ErrorPages.Answer answer = pages.answer(type, seconds, request);
+    HttpHeaders all = new HttpHeaders();
+    all.setCacheControl(cacheControl(type, request));
+    // One by one, so that a header such as Vary is not there twice
+    answer.headers().forEach(all::put);
+    headers.forEach(all::put);
+    return ResponseEntity.status(type.status())
+        .headers(all)
+        .body(answer.page() != null ? answer.page() : body(type, detail, request));
+  }
+
+  private CacheControl cacheControl(ProblemType type, HttpServletRequest request) {
     if (type.status().is5xxServerError() || type == ProblemType.RATE_LIMITED) {
-      return response.cacheControl(CacheControl.noStore());
+      return CacheControl.noStore();
     }
     if (type == ProblemType.NOT_FOUND) {
       // The same for every cause, so that it does not show why nothing was found (NFR-SEC-07)
       Duration maxAge =
-          tenants
-              .find(request.getServerName(), RequestFilter.path(request))
-              .map(TenantConfiguration::maxAge)
-              .orElse(configuration.maxAge());
-      return response.cacheControl(CacheControl.maxAge(maxAge).cachePublic());
+          pages.tenant(request).map(TenantConfiguration::maxAge).orElse(configuration.maxAge());
+      return CacheControl.maxAge(maxAge).cachePublic();
     }
-    return response;
+    return CacheControl.empty();
   }
 
-  private static ProblemDetail body(ProblemType type, HttpServletRequest request) {
+  private static ProblemDetail body(ProblemType type, String detail, HttpServletRequest request) {
     ProblemDetail problem = ProblemDetail.forStatus(type.status());
     problem.setType(type.uri());
     problem.setTitle(type.title());
+    problem.setDetail(detail);
     problem.setInstance(URI.create(RequestFilter.identifier(request)));
     return problem;
   }

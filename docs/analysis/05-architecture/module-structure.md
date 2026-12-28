@@ -56,12 +56,13 @@ All packages start with `be.vlaanderen.omgeving.spiegel`, left out below.
 | `adapter.in.rest.configuration` | What the web adapter needs to know: the tenants, their endpoints and their templates |
 | `adapter.in.rest.controller` | One web controller per kind of endpoint, registered as a route per configured endpoint ([ADR 0031](../../adr/0031-configure-endpoints-by-kind.md)); entity tags; the check of the limits per client, before the controllers |
 | `adapter.in.rest.filter` | What every request needs: identifier, CORS headers and log entry; the warning about a reverse proxy that is not configured |
+| `adapter.in.rest.html` | Pages in HTML: the model of a page, with its names and order, and rendering it; the stylesheet and the icon. The templates and the texts are resources of the module |
 | `adapter.in.rest.jsonld` | JSON-LD and JSON: reading and checking the contexts of a tenant, and writing the documents |
-| `adapter.in.rest.problem` | Errors as `application/problem+json` ([ADR 0016](../../adr/0016-problem-details-for-errors.md)) |
+| `adapter.in.rest.problem` | Errors as a page or as `application/problem+json` ([ADR 0016](../../adr/0016-problem-details-for-errors.md)) |
 | `adapter.in.rest.mapper` | Mapping between requests and the domain model |
 | `adapter.in.rest.model` | The REST model |
 | `adapter.in.rest.model.exception` | Exceptions of the REST model |
-| `adapter.in.rest.view` | RDF serialisation with Jena RIOT, HTML templates |
+| `adapter.in.rest.view` | RDF serialisation with Jena RIOT |
 
 ### `spiegel-adapter-out-sparqlendpoint`
 
@@ -111,7 +112,7 @@ The modules are a direct consequence of the [hexagonal design](hexagonal-design.
 
 1. **The compiler guards the boundaries.** A module can only use what its own POM declares. Jena's HTTP client is only in `spiegel-adapter-out-sparqlendpoint` and `spiegel-adapter-out-virtuoso`, Jena's serialisers (RIOT), the template engine, Spring MVC and Spring Security only in `spiegel-adapter-in-rest`. The model and application modules cannot import a Spring or Jena HTTP class by accident, because it would not compile. With packages in one module, such a boundary is only a convention.
 2. **A test guards what the compiler cannot see.** `ArchitectureTest` (ArchUnit) checks on every build that the model and application modules stay free of frameworks and that adapters do not depend on each other.
-3. **Adapters can be replaced.** A second store type is a second implementation of the same outbound port, without any change to the model or application modules. A relational source needs not even that: Ontop offers a SPARQL endpoint, so the SPARQL adapter reads it ([ADR 0009](../../adr/0009-ontop-for-relational-sources.md)). The template engine, which is still to be chosen ([open question 9](../06-open-questions.md#front-end)), is used only inside `spiegel-adapter-in-rest`, so choosing or replacing it changes no other module.
+3. **Adapters can be replaced.** A second store type is a second implementation of the same outbound port, without any change to the model or application modules. A relational source needs not even that: Ontop offers a SPARQL endpoint, so the SPARQL adapter reads it ([ADR 0009](../../adr/0009-ontop-for-relational-sources.md)). The template engine, Thymeleaf, is used only inside `spiegel-adapter-in-rest`, so replacing it changes no other module.
 4. **The model and use cases can be tested without infrastructure.** The use cases and the domain model (`Resource`, `UserContext`, `Profile`, the checks on a description) are tested without a server, a store or a browser (NFR-Q-01, NFR-Q-02). Endpoints and their URI templates are tested with the web adapter, and the choice of queries with the SPARQL adapter.
 5. **Each technology stays in its own module.** Rendering and authentication are part of the web adapter, not adapters of their own, so their technology stays in `spiegel-adapter-in-rest`. This matters especially for the front-end build (Node.js, pnpm, Flux; see [Design system: Flux](../03-requirements/design-system.md#consequences-for-the-design)), which runs in that module and must not leak into the rest of the build.
 6. **Modules and dependencies arrive by phase.** Modules are added when they are needed ([ADR 0004](../../adr/0004-technology-baseline.md)), and so are dependencies within a module: phase 1 needs no authentication, so Spring Security is added to `spiegel-adapter-in-rest` in phase 2.

@@ -1,7 +1,8 @@
 # 0027. Render HTML on the server, as one more format of the same description, with islands for interaction
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-27
+- **Accepted:** 2026-12-28, with the [specification of feature 005](../specs/005-html-pages/spec.md), and amended at the end
 
 ## Context
 
@@ -45,3 +46,9 @@ The one real advantage of a one-page application is that the global header and f
     - **crawlable list pages**, while [ADR 0019](0019-findability.md) excludes `?_page`, `?_property` and `?_inverse` in `robots.txt` and lists only entry points in the sitemap.
 
   How an HTTP cache in front of SPieGeL handles negotiated responses is [open question 43](../analysis/06-open-questions.md#architecture-and-operations). Whether to reuse an existing identifier for the profile widget, and login in the header, belong to access levels in phase 2 (FR-AC-01).
+
+*Amended on 2026-12-28, with [feature 005](../specs/005-html-pages/spec.md#questions-and-answers):*
+
+- **Flux comes in the feature after the first pages.** Feature 005 makes the pages in semantic HTML with a small stylesheet of SPieGeL's own. The Flux tags of decision 2, the global header and footer of decision 3, and the Speculation Rules of decision 5 follow with the front-end build. Flux's packages need a personal token, which the build of a public repository cannot ask for. Whether SPieGeL then uses tags such as `<vl-properties>`, which have no meaning without JavaScript, or only the styles of Flux, is tried first.
+- **The template engine is Thymeleaf** (decision 6), for the reasons in the [plan](../specs/005-html-pages/plan.md#design-choices).
+- **The pages of a list are not for search engines**, as [ADR 0019](0019-findability.md) has it.

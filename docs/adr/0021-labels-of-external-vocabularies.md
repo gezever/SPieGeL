@@ -41,3 +41,5 @@ The *RDF and SPARQL* plugin for IntelliJ IDEA solves the same problem for an edi
 - A domain still wins over the shared source, so it can give its own labels for external terms.
 - SPieGeL ships one more tool, next to the context generator of [ADR 0017](0017-framed-json-ld-with-a-frozen-context.md). Both read vocabularies and shapes, and could share code.
 - Labels of resources of other domains stay unsolved until open question 42 is answered: until then their links show the IRI, unless the domain's own store holds a label.
+
+*Amended on 2026-12-28, with [feature 005](../specs/005-html-pages/spec.md#questions-and-answers):* the labels of properties from the domain's own data source (decision 1) come from a query of their own, which SPieGeL sends only for HTML and stores per property and data version. A query of the HTML profile would put them in the description, and so in every RDF format.

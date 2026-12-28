@@ -91,6 +91,7 @@ class FormatTest {
     assertThat(read(response).isIsomorphicWith(expected)).as(response.body()).isTrue();
     assertThat(response.headers().allValues("Link"))
         .containsExactly(
+            "<" + DOCUMENT + ".html>; rel=\"alternate\"; type=\"text/html\"",
             "<" + DOCUMENT + ".ttl>; rel=\"alternate\"; type=\"text/turtle\"",
             "<" + DOCUMENT + ".jsonld>; rel=\"alternate\"; type=\"application/ld+json\"",
             "<" + DOCUMENT + ".nt>; rel=\"alternate\"; type=\"application/n-triples\"",
@@ -99,14 +100,15 @@ class FormatTest {
   }
 
   @Test
-  @DisplayName("AC-3.4 without an Accept header, or with */*, the format is Turtle")
-  void prefersTurtle() {
+  @DisplayName("AC-3.4 (feature 005, AC-3.1) without an Accept header, or with */*, it is HTML")
+  void prefersHtml() {
     for (var response :
         List.of(
-            http.get("/doc/organisatie/42"), http.get("/doc/organisatie/42", "Accept", "*/*"))) {
-      assertThat(header(response, "Content-Type")).isEqualTo("text/turtle");
+            http.exchange("GET", HOST, "/doc/organisatie/42"),
+            http.get("/doc/organisatie/42", "Accept", "*/*"))) {
+      assertThat(header(response, "Content-Type")).isEqualTo("text/html;charset=UTF-8");
       assertThat(header(response, "Vary")).isEqualTo("Accept");
-      assertThat(header(response, "Content-Location")).isEqualTo(DOCUMENT + ".ttl");
+      assertThat(header(response, "Content-Location")).isEqualTo(DOCUMENT + ".html");
     }
   }
 
@@ -134,7 +136,7 @@ class FormatTest {
 
     assertThat(header(response, "Content-Location")).isEqualTo(DOCUMENT + ".ttl");
     assertThat(response.headers().allValues("Link"))
-        .hasSize(5)
+        .hasSize(6)
         .allMatch(link -> link.startsWith("<" + DOCUMENT + "."));
   }
 
@@ -148,7 +150,7 @@ class FormatTest {
     assertThat(response.headers().allValues("Link"))
         .first()
         .asString()
-        .startsWith("<https://data.example.org/deep/organisatie/42.ttl>");
+        .startsWith("<https://data.example.org/deep/organisatie/42.html>");
     assertThat(response.body()).contains("<https://data.example.org/id/organisatie/42>");
   }
 
@@ -185,7 +187,7 @@ class FormatTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"text/html", "application/json"})
+  @ValueSource(strings = {"image/png", "application/json"})
   @DisplayName("AC-3.11 a format that SPieGeL does not offer gives 406, without a query")
   void refusesOtherFormats(String accept) {
     var response = http.get("/doc/organisatie/42", "Accept", accept);
@@ -205,8 +207,9 @@ class FormatTest {
       assertProblem(response, 406, "not-acceptable");
       assertThat(response.body())
           .contains(
-              "\"detail\":\"The value of _format is not one of ttl, jsonld, nt, rdf and rj.\"");
-      assertThat(header(response, "Vary")).isNull();
+              "\"detail\":\"The value of _format is not one of html, ttl, jsonld, nt, rdf and rj.\"");
+      // The error itself has the form that Accept asks for
+      assertThat(header(response, "Vary")).isEqualTo("Accept");
     }
   }
 
@@ -221,7 +224,7 @@ class FormatTest {
   void refusesContradiction(String path) throws Exception {
     // Java's HTTP client refuses to send a broken percent-encoding
     if (path.contains("%zz")) {
-      assertThat(http.raw(path))
+      assertThat(http.rawRequest("GET " + path + " HTTP/1.1", "Accept: text/turtle"))
           .startsWith("HTTP/1.1 400")
           .contains(
               "https://w3id.org/spiegel/problem/invalid-request",

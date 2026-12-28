@@ -143,8 +143,7 @@ class DescriptionTest {
   @Test
   @DisplayName("AC-1.5, AC-2.10 the subject has the configured base and is encoded as sent")
   void queriesSubjectAsSent() {
-    var response =
-        http.send("GET", "internal-node:8080", "/defaults/doc/organisatie/a%20b", "Accept", "*/*");
+    var response = http.send("GET", "internal-node:8080", "/defaults/doc/organisatie/a%20b");
 
     assertDescription(
         response,
