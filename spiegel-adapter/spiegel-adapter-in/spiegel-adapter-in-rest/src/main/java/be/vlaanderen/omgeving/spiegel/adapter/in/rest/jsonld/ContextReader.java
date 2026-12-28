@@ -54,6 +54,20 @@ final class ContextReader {
     this.text = text;
   }
 
+  /** Whether a prefix of a description can be one in a context. */
+  static boolean canBePrefix(String name, String iri) {
+    return NAME.matcher(name).matches()
+        && !name.equals(ID)
+        && !name.equals(TYPE)
+        && !isScheme(name)
+        && iri.contains("://")
+        && !NOT_IN_IRI.matcher(iri).find();
+  }
+
+  private static boolean isScheme(String name) {
+    return OPAQUE_SCHEMES.contains(name) || HIERARCHICAL_SCHEMES.contains(name);
+  }
+
   JsonLdContext read() {
     JsonNode document;
     try {
@@ -118,7 +132,7 @@ final class ContextReader {
     if (!PREFIX_END.matcher(iri).matches()) {
       return new Definition.Name(iri);
     }
-    if (OPAQUE_SCHEMES.contains(name) || HIERARCHICAL_SCHEMES.contains(name)) {
+    if (isScheme(name)) {
       throw refused("'" + name + "' cannot be a prefix, because it is a common scheme");
     }
     return new Definition.Prefix(iri);

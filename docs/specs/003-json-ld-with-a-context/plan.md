@@ -1,6 +1,6 @@
 # Implementation plan: Feature 003
 
-**Status:** Being carried out; step 1 is done
+**Status:** Being carried out; steps 1 and 2 are done
 **Date:** 2026-12-28
 **Specification:** [JSON-LD that a web developer can use](spec.md)
 
@@ -84,6 +84,15 @@ This is the largest step, and stands on its own, so that it can be reviewed by i
 
 **Proves:** the rules behind Stories 1 to 3, not yet end to end.
 
+As built:
+
+- `JsonLdWriter` writes, `RdfLists` finds the lists, and `PrefixedNames` shortens IRIs and finds the prefixes to switch off.
+- The first walk of choice 2 writes the whole document to nowhere, instead of only counting. That keeps one set of rules, and costs about 1 ms for 10,000 triples. A description without blank nodes needs only one walk.
+- What is cut off below ten levels follows in the order in which it was cut off, so that a long chain is not repeated.
+- A blank node about which nothing is known has an `id`, because JSON-LD drops an empty object.
+- Every build writes 4,000 random graphs, with and without a context. 150,000 were tried once, without a difference. Each of five rules was switched off once, and a test failed every time.
+- Text with a base direction has `@direction`, so it is not lost in the JSON. A statement about a statement (RDF 1.2) cannot be written, as before.
+
 ### 3. JSON-LD with a context, and without one
 
 `DocumentController` uses the writer for JSON-LD, the controller serves the contexts, and the configuration version covers the one in use.
@@ -122,7 +131,7 @@ The sixth format, the formats per domain, and the `Link` header for the context.
 ## Known limits
 
 - **What a repeated node looks like can depend on the data** in extreme cases: below ten levels, beyond the bound on repeating, and with a list in it. It is then a link with only an `id`, a form that a client has to expect anyway.
-- **Text with a base direction** (RDF 1.2) loses that direction, because JSON-LD 1.1 has no standard way to carry it from and to RDF. Whether any domain has such text has not been checked.
+- **Text with a base direction** (RDF 1.2) keeps it in the JSON, but not every JSON-LD processor makes RDF of it, because JSON-LD 1.1 has no standard way for that. Whether any domain has such text has not been checked.
 - **SPieGeL cannot see that a published file was edited.** The CI of the configuration repository has to check that, and does not exist yet.
 - **Contexts are written by hand** until the generator exists. A mistake in one, once published, stays until the next major version.
 

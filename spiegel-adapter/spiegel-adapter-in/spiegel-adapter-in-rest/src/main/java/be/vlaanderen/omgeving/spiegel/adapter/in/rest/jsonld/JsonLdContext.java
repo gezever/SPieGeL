@@ -1,9 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld;
 
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * What a context says, as far as SPieGeL supports it: the short names for predicates, classes and
@@ -13,8 +11,8 @@ public final class JsonLdContext {
 
   private final Map<String, Definition> definitions;
   private final Map<PredicateAndKind, Term> terms = new HashMap<>();
-  private final Map<String, String> names = new HashMap<>();
-  private final Map<String, String> prefixes = new TreeMap<>();
+  private final Map<String, String> names;
+  private final Map<String, String> prefixes;
 
   /**
    * @param definitions what each name in the context stands for, without {@code id} and {@code
@@ -23,8 +21,12 @@ public final class JsonLdContext {
    */
   JsonLdContext(Map<String, Definition> definitions) {
     this.definitions = Map.copyOf(definitions);
+    Map<String, String> names = new HashMap<>();
+    Map<String, String> prefixes = new HashMap<>();
     // In the order of the file, for the messages
-    new LinkedHashMap<>(definitions).forEach(this::add);
+    definitions.forEach((name, definition) -> add(name, definition, names, prefixes));
+    this.names = Map.copyOf(names);
+    this.prefixes = Map.copyOf(prefixes);
   }
 
   /**
@@ -38,7 +40,23 @@ public final class JsonLdContext {
     return new ContextReader(text).read();
   }
 
-  private void add(String name, Definition definition) {
+  /**
+   * Makes a context of only prefixes, those of a description. It leaves out the ones that JSON-LD
+   * cannot have.
+   */
+  static JsonLdContext ofPrefixes(Map<String, String> prefixes) {
+    Map<String, Definition> definitions = new HashMap<>();
+    prefixes.forEach(
+        (name, iri) -> {
+          if (ContextReader.canBePrefix(name, iri)) {
+            definitions.put(name, new Definition.Prefix(iri));
+          }
+        });
+    return new JsonLdContext(definitions);
+  }
+
+  private void add(
+      String name, Definition definition, Map<String, String> names, Map<String, String> prefixes) {
     switch (definition) {
       case Definition.Prefix prefix -> prefixes.put(name, prefix.iri());
       case Definition.Name type -> {
@@ -77,12 +95,12 @@ public final class JsonLdContext {
 
   /** The names of classes and datatypes, by their IRI. */
   Map<String, String> names() {
-    return Map.copyOf(names);
+    return names;
   }
 
   /** The IRIs for which the prefixes stand, by prefix. */
   Map<String, String> prefixes() {
-    return Map.copyOf(prefixes);
+    return prefixes;
   }
 
   /** What each name stands for, with IRIs in full. */
