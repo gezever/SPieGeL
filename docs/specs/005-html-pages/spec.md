@@ -84,13 +84,13 @@ Its `<head>`:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-1.1** Given a resource and a domain without any setting for HTML When a browser opens its `/id/` or `/doc/` URI Then it gets an HTML page with the name of the resource as `<h1>` and in `<title>`, and the URI of the resource as text
-- [ ] **AC-1.2** Given a description When its page is read Then every triple about the resource that the RDF formats hold is on it: each property once, with all its values, except the links that SPieGeL itself added
-- [ ] **AC-1.3** Given a text with a language, a text without one, a number, a date and a value with an unknown datatype When they are shown Then each is shown as it is in the data, a text with its language, and a value with its datatype unless that is a plain string or one that speaks for itself, such as a number or a date
-- [ ] **AC-1.4** Given nested blank nodes When the page is shown Then each is shown inside the value that holds it, as deep as the description goes. One that refers back to itself does not repeat without end
-- [ ] **AC-1.5** Given a description that also has statements about other resources, such as those of an endpoint with queries of its own When the page is shown Then these follow in a section per resource, after the resource itself. The label and type of a linked resource do not get a section
-- [ ] **AC-1.6** Given an incomplete description When its page is shown Then a notice at the top says in words that data is missing
-- [ ] **AC-1.7** Given the same description twice, from different nodes or in another order When its page is made Then the properties and values are in the same order: type and names first, then the others by name; values by name, and numbers by size
+- [x] **AC-1.1** Given a resource and a domain without any setting for HTML When a browser opens its `/id/` or `/doc/` URI Then it gets an HTML page with the name of the resource as `<h1>` and in `<title>`, and the URI of the resource as text
+- [x] **AC-1.2** Given a description When its page is read Then every triple about the resource that the RDF formats hold is on it: each property once, with all its values, except the links that SPieGeL itself added
+- [x] **AC-1.3** Given a text with a language, a text without one, a number, a date and a value with an unknown datatype When they are shown Then each is shown as it is in the data, a text with its language, and a value with its datatype unless that is a plain string or one that speaks for itself, such as a number or a date
+- [x] **AC-1.4** Given nested blank nodes When the page is shown Then each is shown inside the value that holds it, as deep as the description goes. One that refers back to itself does not repeat without end
+- [x] **AC-1.5** Given a description that also has statements about other resources, such as those of an endpoint with queries of its own When the page is shown Then these follow in a section per resource, after the resource itself. The label and type of a linked resource do not get a section
+- [x] **AC-1.6** Given an incomplete description When its page is shown Then a notice at the top says in words that data is missing
+- [x] **AC-1.7** Given the same description twice, from different nodes or in another order When its page is made Then the properties and values are in the same order: type and names first, then the others by name; values by name, and numbers by size
 
 ### Story 2: Understand names and follow links
 
@@ -100,13 +100,13 @@ Its `<head>`:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-2.1** Given a linked resource with labels in several languages When the page is shown Then its link has the label in the first language of the domain that it has, then one without a language, then any other. Among labels in that language, `skos:prefLabel` comes before `rdfs:label` and `dct:title`
-- [ ] **AC-2.2** Given a linked resource without a label When the page is shown Then its link has the full IRI as text. A link is never empty, also if the label is
-- [ ] **AC-2.3** Given a property When it is shown Then it has its label from the data source of the domain, or else from a label file, or else its prefixed name, or else its full IRI, and links to its IRI
-- [ ] **AC-2.4** Given a linked resource of the domain When a visitor clicks it Then the browser asks for the IRI itself, and ends on its page through the redirect
-- [ ] **AC-2.5** Given a value that is an IRI with another scheme than `http` or `https`, such as `urn:` or `javascript:` When it is shown Then it is text and not a link
-- [ ] **AC-2.6** Given a data source that does not answer the question for labels of properties When a page is requested whose description is stored Then the page is shown with the names that are known, and no client keeps it: the next request can have the labels
-- [ ] **AC-2.7** Given a data version When a hundred pages with the same properties are requested Then the data source is asked for the label of each property at most once
+- [x] **AC-2.1** Given a linked resource with labels in several languages When the page is shown Then its link has the label in the first language of the domain that it has, then one without a language, then any other. Among labels in that language, `skos:prefLabel` comes before `rdfs:label` and `dct:title`
+- [x] **AC-2.2** Given a linked resource without a label When the page is shown Then its link has the full IRI as text. A link is never empty, also if the label is
+- [x] **AC-2.3** Given a property When it is shown Then it has its label from the data source of the domain, or else from a label file, or else its prefixed name, or else its full IRI, and links to its IRI
+- [x] **AC-2.4** Given a linked resource of the domain When a visitor clicks it Then the browser asks for the IRI itself, and ends on its page through the redirect
+- [x] **AC-2.5** Given a value that is an IRI with another scheme than `http` or `https`, such as `urn:` or `javascript:` When it is shown Then it is text and not a link
+- [x] **AC-2.6** Given a data source that does not answer the question for labels of properties When a page is requested whose description is stored Then the page is shown with the names that are known, and no client keeps it: the next request can have the labels
+- [x] **AC-2.7** Given a data version When a hundred pages with the same properties are requested Then the data source is asked for the label of each property at most once
 
 ### Story 3: Keep the RDF for programs
 
@@ -116,13 +116,13 @@ Its `<head>`:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-3.1** Given a request without `Accept`, or with only `*/*` When a description is requested Then the response is HTML (FR-CN-08). Until now it was Turtle
-- [ ] **AC-3.2** Given the `Accept` header of Chrome, Firefox or Safari When a description is requested Then the response is HTML. Given that of Jena, RDFLib or a request for any single RDF format Then the response is what it was before this feature
-- [ ] **AC-3.3** Given `/doc/x.html`, `/id/x.html` or `?_format=html` When it is requested Then the format is HTML, and all rules for suffixes and `_format` hold
-- [ ] **AC-3.4** Given a response in any format When its headers are read Then `Link` with `rel="alternate"` names HTML too, and those of a page name all others
-- [ ] **AC-3.5** Given a page When its `ETag` is sent back Then the response is `304` with an empty body, without a query. The tag differs from those of the other formats, and changes with the data, the languages and the label files
-- [ ] **AC-3.6** Given a description that is stored When it is requested as HTML after Turtle Then no query for the description is sent
-- [ ] **AC-3.7** Given a description that one of the RDF formats cannot express When it is requested as HTML Then the page shows it
+- [x] **AC-3.1** Given a request without `Accept`, or with only `*/*` When a description is requested Then the response is HTML (FR-CN-08). Until now it was Turtle
+- [x] **AC-3.2** Given the `Accept` header of Chrome, Firefox or Safari When a description is requested Then the response is HTML. Given that of Jena, RDFLib or a request for any single RDF format Then the response is what it was before this feature
+- [x] **AC-3.3** Given `/doc/x.html`, `/id/x.html` or `?_format=html` When it is requested Then the format is HTML, and all rules for suffixes and `_format` hold
+- [x] **AC-3.4** Given a response in any format When its headers are read Then `Link` with `rel="alternate"` names HTML too, and those of a page name all others
+- [x] **AC-3.5** Given a page When its `ETag` is sent back Then the response is `304` with an empty body, without a query. The tag differs from those of the other formats, and changes with the data, the languages and the label files
+- [x] **AC-3.6** Given a description that is stored When it is requested as HTML after Turtle Then no query for the description is sent
+- [x] **AC-3.7** Given a description that one of the RDF formats cannot express When it is requested as HTML Then the page shows it
 
 ### Story 4: Go through a long list
 
@@ -132,10 +132,10 @@ Its `<head>`:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-4.1** Given a large property with more values than the description holds When the page of the resource is shown Then the last of its values is a link to the list
-- [ ] **AC-4.2** Given `?_property=…&_page=2` When a browser requests it Then it gets a page with the name of the resource, which links back to it, the name of the property, the number of the page, the members as links with their names and types, and links to the first, the previous and the next page, as far as these exist
-- [ ] **AC-4.3** Given a list page When it is shown Then its members are in the order of their IRIs, as in JSON-LD, because that is how they are divided over the pages
-- [ ] **AC-4.4** Given a list page When its `<head>` is read Then its canonical URL is that of the page itself, without a format, and it asks search engines not to index it ([question 5](#questions-and-answers))
+- [x] **AC-4.1** Given a large property with more values than the description holds When the page of the resource is shown Then the last of its values is a link to the list
+- [x] **AC-4.2** Given `?_property=…&_page=2` When a browser requests it Then it gets a page with the name of the resource, which links back to it, the name of the property, the number of the page, the members as links with their names and types, and links to the first, the previous and the next page, as far as these exist
+- [x] **AC-4.3** Given a list page When it is shown Then its members are in the order of their IRIs, as in JSON-LD, because that is how they are divided over the pages
+- [x] **AC-4.4** Given a list page When its `<head>` is read Then its canonical URL is that of the page itself, without a format, and it asks search engines not to index it ([question 5](#questions-and-answers))
 
 ### Story 5: Understand what went wrong
 
@@ -145,11 +145,11 @@ Its `<head>`:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-5.1** Given a URL that does not exist When a browser opens it Then it gets a `404` with a page in the language of the domain, which does not say why. Without a domain, the page is in English
-- [ ] **AC-5.2** Given each other error of [ADR 0016](../../adr/0016-problem-details-for-errors.md) When a client gets it that would have got HTML Then the response has the same status and headers as now, and a page that says in words what happened, whether it helps to try again, and the identifier of the request
-- [ ] **AC-5.3** Given a client that asked for another format, by `Accept`, suffix or `_format` When an error occurs Then it gets `application/problem+json`, as before
-- [ ] **AC-5.4** Given a request whose path, parameters or `Accept` header hold HTML or a script When the error page is shown Then nothing of the request is in it
-- [ ] **AC-5.5** Given an error while a page is being made When the response is sent Then it is a whole error page with status `500`, and never half a page with status `200`
+- [x] **AC-5.1** Given a URL that does not exist When a browser opens it Then it gets a `404` with a page in the language of the domain, which does not say why. Without a domain, the page is in English
+- [x] **AC-5.2** Given each other error of [ADR 0016](../../adr/0016-problem-details-for-errors.md) When a client gets it that would have got HTML Then the response has the same status and headers as now, and a page that says in words what happened, whether it helps to try again, and the identifier of the request
+- [x] **AC-5.3** Given a client that asked for another format, by `Accept`, suffix or `_format` When an error occurs Then it gets `application/problem+json`, as before
+- [x] **AC-5.4** Given a request whose path, parameters or `Accept` header hold HTML or a script When the error page is shown Then nothing of the request is in it
+- [x] **AC-5.5** Given an error while a page is being made When the response is sent Then it is a whole error page with status `500`, and never half a page with status `200`
 
 ### Story 6: Find the data in the page
 
@@ -159,10 +159,10 @@ Its `<head>`:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-6.1** Given a page When its `<head>` is read Then it has the canonical URL, which is the URI of the document without a format, and a `<link rel="alternate">` with its type for each other format
-- [ ] **AC-6.2** Given a page When its block of type `application/ld+json` is read Then that is the document that the `.jsonld` URL gives
-- [ ] **AC-6.3** Given data with `</script>`, `<!--` or quotes in a text When the page is read by a browser Then the block ends where it should, and holds the text unchanged
-- [ ] **AC-6.4** Given a description that JSON-LD cannot express When its page is made Then the page has no such block and no link to JSON-LD, and is otherwise whole
+- [x] **AC-6.1** Given a page When its `<head>` is read Then it has the canonical URL, which is the URI of the document without a format, and a `<link rel="alternate">` with its type for each other format
+- [x] **AC-6.2** Given a page When its block of type `application/ld+json` is read Then that is the document that the `.jsonld` URL gives
+- [x] **AC-6.3** Given data with `</script>`, `<!--` or quotes in a text When the page is read by a browser Then the block ends where it should, and holds the text unchanged
+- [x] **AC-6.4** Given a description that JSON-LD cannot express When its page is made Then the page has no such block and no link to JSON-LD, and is otherwise whole
 
 ### Story 7: Use the page, whoever and wherever you are
 
@@ -172,12 +172,12 @@ Its `<head>`:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-7.1** Given a page of a resource, a list or an error When an automated check for WCAG 2.1 A and AA runs on it Then it finds nothing
-- [ ] **AC-7.2** Given a page When it is used with only a keyboard Then every link can be reached and seen to be reached, and the first one skips to the content
-- [ ] **AC-7.3** Given a text or label in another language than the page When its markup is read Then it has its own `lang`
-- [ ] **AC-7.4** Given a screen of 320 pixels wide, and a long IRI or text When the page is shown Then nothing has to be scrolled sideways
-- [ ] **AC-7.5** Given a page When it is loaded Then the browser asks nothing from another host and runs no script, and the `Content-Security-Policy` allows neither
-- [ ] **AC-7.6** Given data that holds HTML, a script or an attribute with a quote, in a label, a text, a language, a datatype or an IRI When it is shown Then it is visible as text and nothing of it runs
+- [x] **AC-7.1** Given a page of a resource, a list or an error When an automated check for WCAG 2.1 A and AA runs on it Then it finds nothing
+- [x] **AC-7.2** Given a page When it is used with only a keyboard Then every link can be reached and seen to be reached, and the first one skips to the content
+- [x] **AC-7.3** Given a text or label in another language than the page When its markup is read Then it has its own `lang`
+- [x] **AC-7.4** Given a screen of 320 pixels wide, and a long IRI or text When the page is shown Then nothing has to be scrolled sideways
+- [x] **AC-7.5** Given a page When it is loaded Then the browser asks nothing from another host and runs no script, and the `Content-Security-Policy` allows neither
+- [x] **AC-7.6** Given data that holds HTML, a script or an attribute with a quote, in a label, a text, a language, a datatype or an IRI When it is shown Then it is visible as text and nothing of it runs
 
 ### Story 8: Configure the pages of a domain
 
@@ -187,11 +187,11 @@ Its `<head>`:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-8.1** Given a configuration of feature 004, unchanged When SPieGeL starts Then it starts, and every document has a page, with the host name as the name of the domain, and the languages Dutch and then English
-- [ ] **AC-8.2** Given the languages of a domain When a page is shown Then the texts of SPieGeL itself are in the first of them that SPieGeL speaks, which are Dutch and English, and otherwise in English. `<html lang>` and `Content-Language` say which
-- [ ] **AC-8.3** Given a name for the domain, per language or as one text When a page is shown Then the name is at the top and in the title
-- [ ] **AC-8.4** Given label files in the shared defaults and in a domain When a property has a label in both Then that of the domain wins. Labels from files are not in any RDF response
-- [ ] **AC-8.5** Given a label file that cannot be read or is not Turtle, or a language that is not a valid tag When SPieGeL starts Then it refuses the configuration and names each violation
+- [x] **AC-8.1** Given a configuration of feature 004, unchanged When SPieGeL starts Then it starts, and every document has a page, with the host name as the name of the domain, and the languages Dutch and then English
+- [x] **AC-8.2** Given the languages of a domain When a page is shown Then the texts of SPieGeL itself are in the first of them that SPieGeL speaks, which are Dutch and English, and otherwise in English. `<html lang>` and `Content-Language` say which
+- [x] **AC-8.3** Given a name for the domain, per language or as one text When a page is shown Then the name is at the top and in the title
+- [x] **AC-8.4** Given label files in the shared defaults and in a domain When a property has a label in both Then that of the domain wins. Labels from files are not in any RDF response
+- [x] **AC-8.5** Given a label file that cannot be read or is not Turtle, or a language that is not a valid tag When SPieGeL starts Then it refuses the configuration and names each violation
 
 ## Functional Requirements
 
@@ -227,7 +227,7 @@ An identifier that ends in `.html` is now read as an identifier with a format, a
 
 ### FR-3: Names
 
-The name of a resource that is the subject or a value comes from the description. The name of a property comes from, in this order:
+The name of a resource that is the subject or a value comes from the description. If the description is incomplete and the name of its subject is among what is missing, it comes from the data source. The name of a property comes from, in this order:
 
 1. the description itself;
 2. the data source of the domain;

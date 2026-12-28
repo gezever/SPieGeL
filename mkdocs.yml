@@ -58,6 +58,7 @@ nav:
   - Home: index.md
   - Hexagonal architecture: hexagonal-architecture.md
   - JSON-LD contexts: json-ld-contexts.md
+  - Names and labels: names-and-labels.md
   - Vocabulary: vocabulary.md
   - Analysis:
       - analysis/README.md
@@ -150,3 +151,4 @@ nav:
       - 005 HTML pages for people:
           - Specification: specs/005-html-pages/spec.md
           - Plan: specs/005-html-pages/plan.md
+          - API contract: specs/005-html-pages/contracts/api.md

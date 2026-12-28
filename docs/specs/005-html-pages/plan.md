@@ -1,6 +1,6 @@
 # Implementation plan: Feature 005
 
-**Status:** Approved on 2026-12-28
+**Status:** Carried out, except the checks by hand and the code review of step 7
 **Date:** 2026-12-28
 **Specification:** [HTML pages for people](spec.md)
 
@@ -117,6 +117,7 @@ As built:
 - **An asset that this node does not have gives a `404` that nobody may keep.** During a roll-out, a page of a new node can ask an old one for its stylesheet.
 - **A condition and a fragment are never on the same element** in the templates, because Thymeleaf inserts the fragment first. The first version failed on that.
 - **Text of several lines keeps its lines**, and text with a direction gets it as `dir`.
+- **The name of an incomplete description is asked for** if it is among what was left out. The page of `/doc/installatie/3` in the development dataset showed that it can be.
 - The log has `spiegel.labels_missing` for a page without the labels of its properties.
 - An existing test of the cache failed now and then on a busy machine, because the cache makes room in the background. It now allows for that, in a commit of its own.
 
@@ -168,6 +169,39 @@ As built:
 - Tick the criteria, and run a code review in a fresh session.
 
 **Proves:** the non-functional requirements.
+
+As built:
+
+- All 919 tests pass on Java 21 and on Java 27, and the 86 in Chromium and Firefox too. The run on Java 21 found an error that Java 27 does not have: it could not read the text of an error page with a time to wait, so that such errors were JSON.
+- [The measurements](#measured-performance) meet all requirements.
+- The pages of the development dataset were looked at in Chromium, wide and narrow. That showed that the name of an incomplete description can be missing, which is solved (step 3).
+- **Not done:** the stories by hand in Firefox and Safari, and with VoiceOver. That takes a person. Whether Jenkins can run the profile `browser` has not been tried either.
+- The code review in a fresh session follows.
+
+## Measured performance
+
+Measured on 2026-12-28 with the executable jar on Java 21, limited to 2 processors and a heap of 1 GB, on a laptop (Apple M5 Pro), with a stub as data source on the same machine. Each row is 1,000 requests after a warm-up. The rows of what is stored ran at the same time, together 200 requests per second, and so did the others, together 150. The description has 1,000 triples: 100 linked resources with a type and two labels, and 600 texts, in 30 properties. A page of a list has 100 members.
+
+| Request | Median | 95th percentile | Required |
+|---|---|---|---|
+| Description as HTML, stored | 5.5 ms | 6.5 ms | 50 ms |
+| Not stored, labels of the properties known | 5.8 ms | 6.8 ms | 50 ms |
+| `304` | 0.3 ms | 0.6 ms | 20 ms |
+| Page of a list, stored | 1.5 ms | 1.8 ms | 50 ms |
+| Not stored | 2.2 ms | 2.8 ms | 50 ms |
+| Error page (`404`) | 0.4 ms | 0.5 ms | |
+| For comparison, the description as Turtle, stored | 0.7 ms | 0.8 ms | |
+
+The times of what is not stored include those of the stub. All requirements are met.
+
+At the ceiling of 10,000 triples, the median of five requests:
+
+| Description | HTML | Turtle |
+|---|---|---|
+| Ordinary, stored | 41 ms, 0.6 MB | 3 ms, 0.3 MB |
+| With texts of 2 kB, stored | 103 ms, 25 MB | 72 ms, 12.5 MB |
+
+Twenty of the largest pages at the same time were all answered, the slowest after 0.7 s, without running out of memory.
 
 ## What was tried
 
