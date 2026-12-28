@@ -2,14 +2,18 @@ package be.vlaanderen.omgeving.spiegel;
 
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataVersion;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Defaults;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.RateLimit;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.RateLimits;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -26,7 +30,10 @@ final class TenantSettingsResolver {
           Duration.ofMinutes(5),
           Duration.ofMinutes(10),
           new DataVersion(Duration.ofSeconds(60), null),
-          new RateLimits(new RateLimit(600, 100), new RateLimit(1200, 200)));
+          new RateLimits(new RateLimit(600, 100), new RateLimit(1200, 200)),
+          100,
+          Map.of(),
+          List.of());
 
   private final Defaults shared;
 
@@ -45,6 +52,24 @@ final class TenantSettingsResolver {
 
   Duration maxAge(Tenant tenant) {
     return find(tenant, Settings::maxAge);
+  }
+
+  int pageSize(Tenant tenant) {
+    return find(tenant, Settings::pageSize);
+  }
+
+  /** The prefixes of the tenant and the shared ones. The tenant's own win. */
+  Map<String, String> prefixes(Tenant tenant) {
+    Map<String, String> prefixes = new TreeMap<>();
+    Stream.of(shared, tenant)
+        .map(Settings::prefixes)
+        .filter(Objects::nonNull)
+        .forEach(prefixes::putAll);
+    return prefixes;
+  }
+
+  List<LargeProperty> largeProperties(Tenant tenant) {
+    return find(tenant, Settings::largeProperties);
   }
 
   /** Returns the query that reads the data version, or {@code null} if there is none. */

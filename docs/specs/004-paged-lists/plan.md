@@ -79,6 +79,12 @@ The settings, the levels, and the checks at the start: unknown prefixes, names, 
 
 **Proves:** AC-5.2, AC-5.4 to AC-5.6.
 
+As built:
+
+- What is wrong with an inherited list is reported for each tenant that uses it, and not under `defaults`, because the prefixes and the ceiling of the tenant decide it.
+- The configuration version of a tenant without large properties stays what it was, so that its entity tags do not change by this feature alone.
+- The prefixes are part of that version only as far as a large property uses them.
+
 ### 2. A page, from the data source to the core
 
 The query for a page, the member too many, the second query at the ceiling, and the service with its key. Unit tests for what has many cases: the order of unusual characters, a list that ends exactly at a page, a member with two reasons to be there, and an answer that is cut off.

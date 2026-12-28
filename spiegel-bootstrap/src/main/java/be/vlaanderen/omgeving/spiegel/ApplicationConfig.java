@@ -12,6 +12,7 @@ import be.vlaanderen.omgeving.spiegel.application.service.GetResourceService;
 import com.github.benmanes.caffeine.cache.Ticker;
 import java.util.HashMap;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -29,6 +30,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * Configures, instantiates, and wires the (framework-free) application services, in- and outbound
  * adapters into the Spring context.
  */
+@Slf4j
 @Configuration
 @EnableScheduling
 @ComponentScan(basePackages = {"be.vlaanderen.omgeving.spiegel"})
@@ -43,7 +45,9 @@ public class ApplicationConfig {
 
   @Bean
   ConfigurationMapper.Result adapterConfiguration(SpiegelProperties properties) {
-    return ConfigurationMapper.map(properties);
+    ConfigurationMapper.Result configuration = ConfigurationMapper.map(properties);
+    configuration.warnings().forEach(log::warn);
+    return configuration;
   }
 
   @Bean

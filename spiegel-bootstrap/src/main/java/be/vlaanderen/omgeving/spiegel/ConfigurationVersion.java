@@ -4,6 +4,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConf
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -92,6 +93,12 @@ final class ConfigurationVersion {
               add(profile.getValue().size());
               profile.getValue().forEach(this::add);
             });
+    // Nothing for none, so that the version of a tenant without them stays as it was
+    for (LargeProperty property : queries.largeProperties()) {
+      add(property.name());
+      add(property.iri());
+      add(property.pageSize());
+    }
   }
 
   private void add(Object part) {

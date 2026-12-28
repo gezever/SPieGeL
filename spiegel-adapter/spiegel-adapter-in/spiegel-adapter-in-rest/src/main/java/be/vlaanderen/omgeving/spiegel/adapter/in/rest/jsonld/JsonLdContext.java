@@ -1,7 +1,9 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * What a context says, as far as SPieGeL supports it: the short names for predicates, classes and
@@ -98,8 +100,22 @@ public final class JsonLdContext {
     return names;
   }
 
+  /**
+   * Finds what the context has no name for.
+   *
+   * @param classes the IRIs of classes
+   * @param links the IRIs of predicates whose values are links
+   * @return the ones without a name, in the same order
+   */
+  public List<String> missing(List<String> classes, List<String> links) {
+    return Stream.concat(
+            classes.stream().filter(iri -> !names.containsKey(iri)),
+            links.stream().filter(iri -> term(iri, ValueKind.LINK) == null))
+        .toList();
+  }
+
   /** The IRIs for which the prefixes stand, by prefix. */
-  Map<String, String> prefixes() {
+  public Map<String, String> prefixes() {
     return prefixes;
   }
 

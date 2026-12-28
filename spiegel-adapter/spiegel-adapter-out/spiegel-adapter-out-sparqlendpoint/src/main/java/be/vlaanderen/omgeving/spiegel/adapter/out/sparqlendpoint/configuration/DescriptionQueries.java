@@ -13,9 +13,15 @@ import java.util.stream.Collectors;
  * {@code ?resource} stands for the resource, and they define what the description holds (ADR 0032).
  *
  * @param byProfile the queries by the name of the profile
+ * @param shipped whether these are {@link #SHIPPED}. Only then does SPieGeL decide what they hold
  * @param maxTriples the ceiling: the highest number of triples that they may return together
+ * @param largeProperties the properties of which a description holds only the first values
  */
-public record DescriptionQueries(Map<String, List<String>> byProfile, int maxTriples) {
+public record DescriptionQueries(
+    Map<String, List<String>> byProfile,
+    boolean shipped,
+    int maxTriples,
+    List<LargeProperty> largeProperties) {
 
   /** The profile of an endpoint that configures none. */
   public static final String DEFAULT_PROFILE = "default";
@@ -28,6 +34,7 @@ public record DescriptionQueries(Map<String, List<String>> byProfile, int maxTri
         byProfile.entrySet().stream()
             .collect(
                 Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> List.copyOf(e.getValue())));
+    largeProperties = List.copyOf(largeProperties);
   }
 
   private static String read(String file) {

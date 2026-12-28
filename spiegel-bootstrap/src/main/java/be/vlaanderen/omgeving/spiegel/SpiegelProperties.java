@@ -69,6 +69,15 @@ public record SpiegelProperties(
 
     /** The limits per client. */
     RateLimits rateLimits();
+
+    /** The number of members on a page of a list, for large properties that set none. */
+    Integer pageSize();
+
+    /** The namespaces by their prefix. Those of a tenant are added to the shared ones. */
+    Map<String, String> prefixes();
+
+    /** The properties with a paged list. An empty list is a value too: it means none. */
+    List<LargeProperty> largeProperties();
   }
 
   /** The settings for all tenants, under {@code spiegel.defaults}. */
@@ -77,8 +86,19 @@ public record SpiegelProperties(
       Duration maxAge,
       Duration cacheLifetime,
       DataVersion dataVersion,
-      @Valid RateLimits rateLimits)
+      @Valid RateLimits rateLimits,
+      Integer pageSize,
+      Map<String, String> prefixes,
+      List<@Valid LargeProperty> largeProperties)
       implements Settings {}
+
+  /**
+   * A property that can have many values, which get a paged list (ADR 0015).
+   *
+   * @param property its prefixed name, which is part of the URI of the list
+   * @param pageSize the number of members on a page
+   */
+  public record LargeProperty(@NotBlank(message = REQUIRED) String property, Integer pageSize) {}
 
   /**
    * How the data version is read from the tenant's default data source (ADR 0033).
@@ -163,7 +183,10 @@ public record SpiegelProperties(
       Duration maxAge,
       Duration cacheLifetime,
       DataVersion dataVersion,
-      @Valid RateLimits rateLimits)
+      @Valid RateLimits rateLimits,
+      Integer pageSize,
+      Map<String, String> prefixes,
+      List<@Valid LargeProperty> largeProperties)
       implements Settings {
 
     public Tenant {
@@ -194,6 +217,7 @@ public record SpiegelProperties(
    * @param dataSource for a document: the data source to read from
    * @param defaultProfile for a document with several profiles: which one is the default
    * @param profiles for a document: the profiles by name
+   * @param largeProperties for a document: replaces the large properties of the tenant
    */
   public record Endpoint(
       @NotNull(message = REQUIRED) EndpointKind kind,
@@ -202,7 +226,8 @@ public record SpiegelProperties(
       String resource,
       String dataSource,
       String defaultProfile,
-      Map<String, @Valid Profile> profiles) {
+      Map<String, @Valid Profile> profiles,
+      List<@Valid LargeProperty> largeProperties) {
 
     public Endpoint {
       profiles = copy(profiles);
