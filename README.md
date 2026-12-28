@@ -173,4 +173,4 @@ SPieGeL owes a debt to existing Linked Data front ends: [Pubby](https://github.c
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Vlaamse Overheid, Departement Omgeving.
+[EUROPEAN UNION PUBLIC LICENCE](LICENSE) © 2026 Vlaamse Overheid, Departement Omgeving.
