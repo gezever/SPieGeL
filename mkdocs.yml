@@ -57,6 +57,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Hexagonal architecture: hexagonal-architecture.md
+  - Vocabulary: vocabulary.md
   - Analysis:
       - analysis/README.md
       - Context:
@@ -136,3 +137,4 @@ nav:
       - 002 Cache descriptions and bound the load:
           - Specification: specs/002-cache-and-limits/spec.md
           - Plan: specs/002-cache-and-limits/plan.md
+          - API contract: specs/002-cache-and-limits/contracts/api.md

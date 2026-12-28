@@ -1,6 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.RateLimitedException;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.RetryLaterException;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -42,7 +43,8 @@ class RateLimitInterceptor implements HandlerInterceptor, WebMvcConfigurer {
       controller.route().read(request);
       Optional<Duration> wait = count(request, controller);
       if (wait.isPresent()) {
-        throw new RateLimitedException(wait.get());
+        throw new RetryLaterException(
+            ProblemType.RATE_LIMITED, "The client is over its limit", wait.get());
       }
     }
     return true;

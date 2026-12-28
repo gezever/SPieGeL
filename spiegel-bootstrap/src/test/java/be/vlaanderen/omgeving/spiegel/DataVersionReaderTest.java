@@ -16,7 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** Which answers of a data source hold a version (ADR 0033, decision 1). */
+/** Which answers of a data source hold a version (feature 002, FR-2; ADR 0033, decision 1). */
 class DataVersionReaderTest {
 
   private static final String JSON = "application/sparql-results+json";

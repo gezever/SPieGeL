@@ -32,16 +32,19 @@ class EndpointRegistrar implements SmartInitializingSingleton {
 
   private final RestAdapterConfiguration configuration;
   private final GetResourceUseCase getResource;
+  private final LargeResponses largeResponses;
   private final TenantFinder tenants;
   private final RequestMappingHandlerMapping mapping;
 
   EndpointRegistrar(
       RestAdapterConfiguration configuration,
       GetResourceUseCase getResource,
+      LargeResponses largeResponses,
       TenantFinder tenants,
       @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mapping) {
     this.configuration = configuration;
     this.getResource = getResource;
+    this.largeResponses = largeResponses;
     this.tenants = tenants;
     this.mapping = mapping;
   }
@@ -64,7 +67,10 @@ class EndpointRegistrar implements SmartInitializingSingleton {
       }
       case Document document -> {
         for (EndpointRoute route : routes(tenant, document)) {
-          register(route, new DocumentController(route, document, getResource), DESCRIBE);
+          register(
+              route,
+              new DocumentController(route, document, getResource, largeResponses),
+              DESCRIBE);
         }
       }
     }

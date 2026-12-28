@@ -1,0 +1,20 @@
+# A resource whose description is too large for the buffers between SPieGeL and a client.
+spiegel:
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/numbers/nt" }
+  tenants:
+    example:
+      base: https://data.example.org
+      default-data-source: store
+      max-triples: 200000
+      endpoints:
+        large:
+          kind: document
+          path: /large/{id}
+          resource: "{base}/id/number/{id}"
+          profiles: { only: { queries: [ "CONSTRUCT WHERE { ?resource ?p ?o } # from 1 to 150000" ] } }
+        small:
+          kind: document
+          path: /small/{id}
+          resource: "{base}/id/number/{id}"
+          profiles: { only: { queries: [ "CONSTRUCT WHERE { ?resource ?p ?o } # from 1 to 10" ] } }

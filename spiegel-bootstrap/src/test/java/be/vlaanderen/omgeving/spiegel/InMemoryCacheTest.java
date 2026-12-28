@@ -16,6 +16,7 @@ import org.apache.jena.graph.NodeFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** What the cache keeps and forgets (feature 002, FR-1). */
 class InMemoryCacheTest {
 
   private static final CacheEntry NOTHING = new CacheEntry(Optional.empty(), "1");

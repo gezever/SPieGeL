@@ -43,11 +43,17 @@ final class DocumentController implements EndpointController {
   private final EndpointRoute route;
   private final Document endpoint;
   private final GetResourceUseCase getResource;
+  private final LargeResponses largeResponses;
 
-  DocumentController(EndpointRoute route, Document endpoint, GetResourceUseCase getResource) {
+  DocumentController(
+      EndpointRoute route,
+      Document endpoint,
+      GetResourceUseCase getResource,
+      LargeResponses largeResponses) {
     this.route = route;
     this.endpoint = endpoint;
     this.getResource = getResource;
+    this.largeResponses = largeResponses;
   }
 
   @Override
@@ -99,14 +105,19 @@ final class DocumentController implements EndpointController {
 
     for (MediaType mediaType : acceptable) {
       RdfFormat format = RdfFormat.of(mediaType);
-      byte[] body = write(description.graph(), format);
+      Graph graph = description.graph();
+      byte[] body = largeResponses.write(format, graph.size(), () -> write(graph, format));
       if (body != null) {
         ETag tag = EntityTag.of(described.version(), resource, profile, format);
         // Spring compares the tag with those of the client, but does not know "*".
         HttpStatus status = known.isAny() ? HttpStatus.NOT_MODIFIED : HttpStatus.OK;
         ResponseEntity.BodyBuilder response =
             response(status, resource, format, tag, negotiated, description.complete());
-        return known.isAny() ? response.build() : response.body(body);
+        if (known.isAny()) {
+          return response.build();
+        }
+        largeResponses.hold(request.getRequest(), body);
+        return response.body(body);
       }
     }
     ProblemException problem =

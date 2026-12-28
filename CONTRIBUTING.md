@@ -112,7 +112,9 @@ A configuration of the type *Spring Boot* works too, with `dev,local` as active 
 | `DocumentController.describe` | the whole course of a description |
 | `RedirectController.redirect` | the `303` from `/id/` to `/doc/` |
 | `FormatNegotiation.resolveMediaTypes` | the choice of the format from `_format` or `Accept` |
-| `SparqlEndpointRepository.send` | the query to the triple store |
+| `RateLimitInterceptor.preHandle` | the limits per client, before the controller |
+| `GetResourceService.getResourceDescription` | the cache, and fetching what it does not have |
+| `SparqlClient.run` | the query to the triple store |
 | `ProblemHandler.handle` | every error within Spring MVC |
 | `ConfigurationMapper.map` | reading and checking the configuration, at start-up |
 
@@ -157,11 +159,11 @@ In IntelliJ, use the icon next to a test class or method. The tests need neither
 | `spiegel-bootstrap` | the acceptance criteria, with real HTTP requests; the configuration; the architecture rules |
 | `spiegel-adapter-in-rest` and the other modules | unit tests of parts with many cases |
 
-The name of a test starts with the acceptance criterion that it proves, such as `AC-3.4`. The criteria are in the [specification](docs/specs/001-dereference-resource-as-rdf/spec.md).
+The name of a test starts with the acceptance criterion that it proves, such as `AC-3.4`. The criteria are in the [specification](docs/specs) of the feature that the test class names; without a name, it is feature 001.
 
 ### By hand
 
-Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The [API contract](docs/specs/001-dereference-resource-as-rdf/contracts/api.md) says what to expect.
+Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md) and [feature 002](docs/specs/002-cache-and-limits/contracts/api.md) say what to expect.
 
 To see what is in the triple store, ask it directly:
 
@@ -200,6 +202,8 @@ Pull requests from forks are not built automatically ([ADR 0003](docs/adr/0003-b
 | `Docker is not running` | Start Docker. |
 | `Port 8080 was already in use` | Stop the other program, perhaps another SPieGeL, or [use another port](#changing-the-data-and-the-configuration). |
 | `ports are not available: exposing port TCP 127.0.0.1:3030` | Another program uses port 3030, perhaps a Fuseki of your own. Stop it. |
+| A change in the triple store does not show | SPieGeL has the description stored. Restart SPieGeL, or change the version of the data in `local/dataset.ttl`. |
+| `429` while you are testing | You are over the limit per client. Raise `spiegel.defaults.rate-limits` in `application-local.yml`. |
 | `504` while you are debugging | The time-out of the data source passed while you were at a breakpoint. [Make it longer](#debugging). |
 | `Could not resolve dependencies` or `Module parents have been found which could not be found in the reactor` | Add `-am` to the Maven command, so that it also builds the other modules. |
 | `No tests matching pattern …` | Add `-Dsurefire.failIfNoSpecifiedTests=false`, because the other modules do not have that test. |

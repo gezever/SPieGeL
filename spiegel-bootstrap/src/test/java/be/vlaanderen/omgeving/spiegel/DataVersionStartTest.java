@@ -17,7 +17,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** What happens with the data version when SPieGeL starts. */
+/** What happens with the data version when SPieGeL starts (feature 002, FR-2). */
 @ExtendWith(OutputCaptureExtension.class)
 class DataVersionStartTest {
 

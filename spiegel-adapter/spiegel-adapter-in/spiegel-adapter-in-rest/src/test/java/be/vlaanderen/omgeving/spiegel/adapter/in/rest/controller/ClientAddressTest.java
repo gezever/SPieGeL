@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+/** How clients are told apart (feature 002, FR-6). */
 class ClientAddressTest {
 
   @ParameterizedTest

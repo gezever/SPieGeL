@@ -20,6 +20,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 /**
  * Turns every exception into a problem (RFC 9457, ADR 0016). It sets the media type itself, so that
@@ -62,8 +63,11 @@ class ProblemHandler {
   }
 
   @ExceptionHandler
-  ResponseEntity<ProblemDetail> handle(RateLimitedException exception, HttpServletRequest request) {
-    return retryAfter(exception.retryAfter(), ProblemType.RATE_LIMITED, request);
+  ResponseEntity<ProblemDetail> handle(RetryLaterException exception, HttpServletRequest request) {
+    if (exception.type().status().is5xxServerError()) {
+      RequestFilter.logFailure(request, exception);
+    }
+    return retryAfter(exception.retryAfter(), exception.type(), request);
   }
 
   private ResponseEntity<ProblemDetail> retryAfter(
@@ -96,6 +100,10 @@ class ProblemHandler {
     }
     return answer(type, request);
   }
+
+  /** The client has gone while its response was being sent, so there is nobody to answer. */
+  @ExceptionHandler
+  void handle(AsyncRequestNotUsableException exception) {}
 
   ResponseEntity<ProblemDetail> answer(ProblemType type, HttpServletRequest request) {
     return problem(type, request).body(body(type, request));

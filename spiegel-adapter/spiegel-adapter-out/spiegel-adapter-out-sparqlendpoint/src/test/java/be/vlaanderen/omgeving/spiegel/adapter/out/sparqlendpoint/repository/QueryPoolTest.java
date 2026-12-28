@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** Who gets a place in the pool, and when it comes back (feature 002, FR-5). */
 class QueryPoolTest {
 
   private final QueryPool pool =

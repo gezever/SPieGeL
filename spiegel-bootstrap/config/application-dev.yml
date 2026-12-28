@@ -13,6 +13,12 @@ spiegel:
     example:
       base: http://localhost:8080
       default-data-source: fuseki
+      max-triples: 50                # low, to see an incomplete description: /doc/installatie/3
+      data-version:
+        query: |
+          PREFIX owl: <http://www.w3.org/2002/07/owl#>
+          SELECT ?version
+          WHERE { <http://localhost:8080/id/dataset/example> owl:versionInfo ?version }
       endpoints:
         thing:
           kind: redirect

@@ -58,16 +58,16 @@ This feature makes SPieGeL do the work once per version of the data, and refuse 
 
 **Acceptance criteria:**
 
-- [ ] **AC-1.1** Given any `200` response for a description When its headers are read Then it has a weak `ETag` (`W/"…"`) and `Cache-Control: public, max-age=300, must-revalidate`, where the number of seconds is configurable per domain
-- [ ] **AC-1.2** Given a client got a description with an `ETag` When it repeats the request with `If-None-Match` set to that tag, and the data version has not changed Then the response is `304` with an empty body, with the same `ETag`, `Cache-Control`, `Vary` and `Content-Location` as the `200` would have
-- [ ] **AC-1.3** Given a domain with a data version, and a description that SPieGeL no longer has stored When a client sends its current tag in `If-None-Match` Then the response is `304`, and no description query is sent
-- [ ] **AC-1.4** Given the data version has changed When a client sends its old tag Then the response is `200` with the new description and another `ETag`
-- [ ] **AC-1.5** Given one description in two formats When their tags are compared Then they differ; and `/doc/organisatie/42.ttl` with the tag of the N-Triples response gives `200`
-- [ ] **AC-1.6** Given the domain's configuration changes, such as a query of an endpoint, but the data does not When SPieGeL has restarted Then the old tag gives `200` with a new `ETag`; given nothing changed, in a domain with a data version Then the tag is the same after a restart and on every node
-- [ ] **AC-1.7** Given `If-None-Match` with several tags, with a tag without `W/`, or with `*` When the description exists and one of them matches Then the response is `304`; given `*` for a resource that does not exist Then it is `404`
-- [ ] **AC-1.8** Given a description that cannot be written as RDF/XML When it is requested with `Accept: application/rdf+xml, text/turtle;q=0.5` and the tag of the Turtle response Then the response is `304`
-- [ ] **AC-1.9** Given a `HEAD` request When it is answered, with or without `If-None-Match` Then its status and headers are those of the same `GET`
-- [ ] **AC-1.10** Given a script in a browser on another host When it reads the response Then `ETag` and `Retry-After` are among the headers that `Access-Control-Expose-Headers` names
+- [x] **AC-1.1** Given any `200` response for a description When its headers are read Then it has a weak `ETag` (`W/"…"`) and `Cache-Control: public, max-age=300, must-revalidate`, where the number of seconds is configurable per domain
+- [x] **AC-1.2** Given a client got a description with an `ETag` When it repeats the request with `If-None-Match` set to that tag, and the data version has not changed Then the response is `304` with an empty body, with the same `ETag`, `Cache-Control`, `Vary` and `Content-Location` as the `200` would have
+- [x] **AC-1.3** Given a domain with a data version, and a description that SPieGeL no longer has stored When a client sends its current tag in `If-None-Match` Then the response is `304`, and no description query is sent
+- [x] **AC-1.4** Given the data version has changed When a client sends its old tag Then the response is `200` with the new description and another `ETag`
+- [x] **AC-1.5** Given one description in two formats When their tags are compared Then they differ; and `/doc/organisatie/42.ttl` with the tag of the N-Triples response gives `200`
+- [x] **AC-1.6** Given the domain's configuration changes, such as a query of an endpoint, but the data does not When SPieGeL has restarted Then the old tag gives `200` with a new `ETag`; given nothing changed, in a domain with a data version Then the tag is the same after a restart and on every node
+- [x] **AC-1.7** Given `If-None-Match` with several tags, with a tag without `W/`, or with `*` When the description exists and one of them matches Then the response is `304`; given `*` for a resource that does not exist Then it is `404`
+- [x] **AC-1.8** Given a description that cannot be written as RDF/XML When it is requested with `Accept: application/rdf+xml, text/turtle;q=0.5` and the tag of the Turtle response Then the response is `304`
+- [x] **AC-1.9** Given a `HEAD` request When it is answered, with or without `If-None-Match` Then its status and headers are those of the same `GET`
+- [x] **AC-1.10** Given a script in a browser on another host When it reads the response Then `ETag` and `Retry-After` are among the headers that `Access-Control-Expose-Headers` names
 
 ### Story 2: Get a description fast, and never an outdated one for long
 
@@ -77,18 +77,18 @@ This feature makes SPieGeL do the work once per version of the data, and refuse 
 
 **Acceptance criteria:**
 
-- [ ] **AC-2.1** Given a description was returned in Turtle When it is requested again, in Turtle or in another format Then no query is sent to the data source, and the graph is the same
-- [ ] **AC-2.2** Given a domain whose data version is read every 60 seconds When the loading chain publishes a new version Then a request more than 60 seconds later returns the new data
-- [ ] **AC-2.3** Given a domain without a configured data version When a description has been stored for longer than the configured lifetime (10 minutes by default) Then the next request fetches it again; and `If-None-Match` gives `304` only while the same stored description is there
-- [ ] **AC-2.4** Given a resource about which the data source holds nothing When it is requested twice within one data version Then both responses are `404`, and the second sends no query; after a new data version it is looked up again
-- [ ] **AC-2.5** Given a description request that failed with `502`, `503` or `504` When it is repeated Then it is tried again: a failure is never stored
-- [ ] **AC-2.6** Given ten requests for the same resource at the same time, and nothing stored When they are answered Then each query of the endpoint is sent once, and all ten get the result; if it fails, all ten get the same status
-- [ ] **AC-2.7** Given two endpoints that describe the same resource with different queries When both are requested Then each returns its own description
-- [ ] **AC-2.8** Given the data version changes while a description is being fetched When that description is complete Then it is not used for requests under the new version
-- [ ] **AC-2.9** Given the data source is down When a stored description is requested Then the response is `200`; the data version last read stays in use until it can be read again
-- [ ] **AC-2.10** Given a data source that is down when SPieGeL starts, so that the data version cannot be read When requests arrive Then SPieGeL has started, and works as in AC-2.3 until the version has been read
-- [ ] **AC-2.11** Given more descriptions are requested than the cache may hold When it is full Then the ones that were not used recently make room, and the memory in use stays bounded; the same holds for requests for a million resources that do not exist
-- [ ] **AC-2.12** Given an answered request When its log entry is read Then it says whether the description came from the cache
+- [x] **AC-2.1** Given a description was returned in Turtle When it is requested again, in Turtle or in another format Then no query is sent to the data source, and the graph is the same
+- [x] **AC-2.2** Given a domain whose data version is read every 60 seconds When the loading chain publishes a new version Then a request more than 60 seconds later returns the new data
+- [x] **AC-2.3** Given a domain without a configured data version When a description has been stored for longer than the configured lifetime (10 minutes by default) Then the next request fetches it again; and `If-None-Match` gives `304` only while the same stored description is there
+- [x] **AC-2.4** Given a resource about which the data source holds nothing When it is requested twice within one data version Then both responses are `404`, and the second sends no query; after a new data version it is looked up again
+- [x] **AC-2.5** Given a description request that failed with `502`, `503` or `504` When it is repeated Then it is tried again: a failure is never stored
+- [x] **AC-2.6** Given ten requests for the same resource at the same time, and nothing stored When they are answered Then each query of the endpoint is sent once, and all ten get the result; if it fails, all ten get the same status
+- [x] **AC-2.7** Given two endpoints that describe the same resource with different queries When both are requested Then each returns its own description
+- [x] **AC-2.8** Given the data version changes while a description is being fetched When that description is complete Then it is not used for requests under the new version
+- [x] **AC-2.9** Given the data source is down When a stored description is requested Then the response is `200`; the data version last read stays in use until it can be read again
+- [x] **AC-2.10** Given a data source that is down when SPieGeL starts, so that the data version cannot be read When requests arrive Then SPieGeL has started, and works as in AC-2.3 until the version has been read
+- [x] **AC-2.11** Given more descriptions are requested than the cache may hold When it is full Then the ones that were not used recently make room, and the memory in use stays bounded; the same holds for requests for a million resources that do not exist
+- [x] **AC-2.12** Given an answered request When its log entry is read Then it says whether the description came from the cache
 
 ### Story 3: Know that a description is not complete
 
@@ -98,13 +98,13 @@ This feature makes SPieGeL do the work once per version of the data, and refuse 
 
 **Acceptance criteria:**
 
-- [ ] **AC-3.1** Given a ceiling of 100 triples and a resource with 1,000 When its description is requested Then the response is `200` with 100 triples from the data source, plus the links between document and resource and the mark of AC-3.2
-- [ ] **AC-3.2** Given an incomplete description When it is returned in any RDF format Then its graph contains `<…/doc/organisatie/42> a <https://w3id.org/spiegel/ns#IncompleteDescription>`, and the response has the header `Link: <https://w3id.org/spiegel/ns#IncompleteDescription>; rel="type"`
-- [ ] **AC-3.3** Given a resource with exactly as many triples as the ceiling When its description is requested Then it is complete, without the mark
-- [ ] **AC-3.4** Given a profile with two queries that return some of the same triples When their number is compared with the ceiling Then a triple that both return counts once, and the ceiling holds for the two together
-- [ ] **AC-3.5** Given a data source that keeps sending triples without end When the ceiling is reached Then SPieGeL stops reading and closes the connection, and the memory in use does not depend on how much the data source would have sent
-- [ ] **AC-3.6** Given an incomplete description When it is requested again Then it comes from the cache, still marked, and `HEAD` and `304` have the `Link` header too when the description is stored
-- [ ] **AC-3.7** Given an incomplete description is fetched When the log is read Then the entry of that request names the endpoint and says that the ceiling was reached
+- [x] **AC-3.1** Given a ceiling of 100 triples and a resource with 1,000 When its description is requested Then the response is `200` with 100 triples from the data source, plus the links between document and resource and the mark of AC-3.2
+- [x] **AC-3.2** Given an incomplete description When it is returned in any RDF format Then its graph contains `<…/doc/organisatie/42> a <https://w3id.org/spiegel/ns#IncompleteDescription>`, and the response has the header `Link: <https://w3id.org/spiegel/ns#IncompleteDescription>; rel="type"`
+- [x] **AC-3.3** Given a resource with exactly as many triples as the ceiling When its description is requested Then it is complete, without the mark
+- [x] **AC-3.4** Given a profile with two queries that return some of the same triples When their number is compared with the ceiling Then a triple that both return counts once, and the ceiling holds for the two together
+- [x] **AC-3.5** Given a data source that keeps sending triples without end When the ceiling is reached Then SPieGeL stops reading and closes the connection, and the memory in use does not depend on how much the data source would have sent
+- [x] **AC-3.6** Given an incomplete description When it is requested again Then it comes from the cache, still marked, and `HEAD` and `304` have the `Link` header too when the description is stored
+- [x] **AC-3.7** Given an incomplete description is fetched When the log is read Then the entry of that request names the endpoint and says that the ceiling was reached
 
 ### Story 4: Keep a slow data source from taking everything down
 
@@ -114,14 +114,14 @@ This feature makes SPieGeL do the work once per version of the data, and refuse 
 
 **Acceptance criteria:**
 
-- [ ] **AC-4.1** Given a data source with at most 10 queries at the same time When 50 different descriptions are requested at once Then the data source never has more than 10 queries running, and all 50 are answered with `200` if it is fast enough
-- [ ] **AC-4.2** Given all places are taken and the queue is full When another description is requested Then the response is `503` with problem type `overloaded`, `Retry-After` and `Cache-Control: no-store`, within 100 ms, and no query is sent
-- [ ] **AC-4.3** Given a request whose query has been in the queue for longer than the configured wait (2 seconds by default) When the wait ends Then the response is `503` as in AC-4.2, and the query leaves the queue
-- [ ] **AC-4.4** Given one data source that does not answer, with a full queue When a description from another data source, a stored description, a `304` or an `id` redirect is requested Then it is answered as usual
-- [ ] **AC-4.5** Given a profile with three queries that take 200 ms each, and free places When its description is requested Then the queries run at the same time, and the response takes well under 600 ms
-- [ ] **AC-4.6** Given a profile with more queries than the data source has places When its description is requested Then it is answered: the queries take turns
-- [ ] **AC-4.7** Given a profile with several queries of which one fails, times out or is refused When the request ends Then its other queries are cancelled and give their places back
-- [ ] **AC-4.8** Given a full queue When SPieGeL reads the data version Then that query is not held up by the queue
+- [x] **AC-4.1** Given a data source with at most 10 queries at the same time When 50 different descriptions are requested at once Then the data source never has more than 10 queries running, and all 50 are answered with `200` if it is fast enough
+- [x] **AC-4.2** Given all places are taken and the queue is full When another description is requested Then the response is `503` with problem type `overloaded`, `Retry-After` and `Cache-Control: no-store`, within 100 ms, and no query is sent
+- [x] **AC-4.3** Given a request whose query has been in the queue for longer than the configured wait (2 seconds by default) When the wait ends Then the response is `503` as in AC-4.2, and the query leaves the queue
+- [x] **AC-4.4** Given one data source that does not answer, with a full queue When a description from another data source, a stored description, a `304` or an `id` redirect is requested Then it is answered as usual
+- [x] **AC-4.5** Given a profile with three queries that take 200 ms each, and free places When its description is requested Then the queries run at the same time, and the response takes well under 600 ms
+- [x] **AC-4.6** Given a profile with more queries than the data source has places When its description is requested Then it is answered: the queries take turns
+- [x] **AC-4.7** Given a profile with several queries of which one fails, times out or is refused When the request ends Then its other queries are cancelled and give their places back
+- [x] **AC-4.8** Given a full queue When SPieGeL reads the data version Then that query is not held up by the queue
 
 ### Story 5: Get a fair share
 
@@ -131,17 +131,17 @@ This feature makes SPieGeL do the work once per version of the data, and refuse 
 
 **Acceptance criteria:**
 
-- [ ] **AC-5.1** Given a limit of 60 requests per minute with a burst of 10 When a client sends 11 description requests within a second Then the first 10 are answered as usual, and the 11th gets `429` with problem type `rate-limited`, `Retry-After: 1` and `Cache-Control: no-store`, and causes no query
-- [ ] **AC-5.2** Given a client that got `429` When it waits as long as `Retry-After` says and tries again Then it is answered as usual
-- [ ] **AC-5.3** Given one client is over its limit When another client sends a request Then it is answered as usual
-- [ ] **AC-5.4** Given a client is over its limit for descriptions When it requests an `id` URI, or a description of another domain Then it is answered as usual: each domain and each kind of endpoint has its own limit
-- [ ] **AC-5.5** Given requests through the configured reverse proxy When clients are told apart Then the address that the proxy reports counts, not that of the proxy; an `X-Forwarded-For` that the client sent itself does not change who it is
-- [ ] **AC-5.6** Given two IPv6 addresses in the same `/64` network When both send requests Then they count as one client
-- [ ] **AC-5.7** Given a request that matches no domain or no endpoint, or a request to the health endpoint When it is answered Then it does not count
-- [ ] **AC-5.8** Given a limit of 600 per minute and a deployment configured with 3 nodes When one node counts Then it allows 200 per minute
-- [ ] **AC-5.9** Given a request that is answered from the cache, with `304` or with `HEAD` When requests are counted Then it counts like any other
-- [ ] **AC-5.10** Given a request with `X-Forwarded-For` from an address that is not a configured proxy When it is the first one Then the log warns that all clients behind that address count as one, without the client's address
-- [ ] **AC-5.11** Given any request, refused or not When the log is read Then no counter is in it, and no full IP address
+- [x] **AC-5.1** Given a limit of 60 requests per minute with a burst of 10 When a client sends 11 description requests within a second Then the first 10 are answered as usual, and the 11th gets `429` with problem type `rate-limited`, `Retry-After: 1` and `Cache-Control: no-store`, and causes no query
+- [x] **AC-5.2** Given a client that got `429` When it waits as long as `Retry-After` says and tries again Then it is answered as usual
+- [x] **AC-5.3** Given one client is over its limit When another client sends a request Then it is answered as usual
+- [x] **AC-5.4** Given a client is over its limit for descriptions When it requests an `id` URI, or a description of another domain Then it is answered as usual: each domain and each kind of endpoint has its own limit
+- [x] **AC-5.5** Given requests through the configured reverse proxy When clients are told apart Then the address that the proxy reports counts, not that of the proxy; an `X-Forwarded-For` that the client sent itself does not change who it is
+- [x] **AC-5.6** Given two IPv6 addresses in the same `/64` network When both send requests Then they count as one client
+- [x] **AC-5.7** Given a request that matches no domain or no endpoint, or a request to the health endpoint When it is answered Then it does not count
+- [x] **AC-5.8** Given a limit of 600 per minute and a deployment configured with 3 nodes When one node counts Then it allows 200 per minute
+- [x] **AC-5.9** Given a request that is answered from the cache, with `304` or with `HEAD` When requests are counted Then it counts like any other
+- [x] **AC-5.10** Given a request with `X-Forwarded-For` from an address that is not a configured proxy When it is the first one Then the log warns that all clients behind that address count as one, without the client's address
+- [x] **AC-5.11** Given any request, refused or not When the log is read Then no counter is in it, and no full IP address
 
 ### Story 6: Set the limits by configuration
 
@@ -151,11 +151,11 @@ This feature makes SPieGeL do the work once per version of the data, and refuse 
 
 **Acceptance criteria:**
 
-- [ ] **AC-6.1** Given a configuration of feature 001, without any of the new settings When SPieGeL starts Then it starts, with the defaults of [Settings](#settings)
-- [ ] **AC-6.2** Given shared defaults and a domain that sets one of the values itself When it is used Then the domain's value holds for that setting, and the shared defaults for the others
-- [ ] **AC-6.3** Given a setting that cannot be used, such as a ceiling of zero, a negative lifetime or a data version without a query When the service starts Then it refuses the configuration and names each violation, as in feature 001
-- [ ] **AC-6.4** Given a data version query that returns no row, several rows or an error When it is read Then the last known version stays in use, and the log says so once until it works again, without the query text
-- [ ] **AC-6.5** Given a started service, and later a new data version When the log is read Then it holds, per domain, the configuration version at the start and each change of the data version
+- [x] **AC-6.1** Given a configuration of feature 001, without any of the new settings When SPieGeL starts Then it starts, with the defaults of [Settings](#settings)
+- [x] **AC-6.2** Given shared defaults and a domain that sets one of the values itself When it is used Then the domain's value holds for that setting, and the shared defaults for the others
+- [x] **AC-6.3** Given a setting that cannot be used, such as a ceiling of zero, a negative lifetime or a data version without a query When the service starts Then it refuses the configuration and names each violation, as in feature 001
+- [x] **AC-6.4** Given a data version query that returns no row, several rows or an error When it is read Then the last known version stays in use, and the log says so once until it works again, without the query text
+- [x] **AC-6.5** Given a started service, and later a new data version When the log is read Then it holds, per domain, the configuration version at the start and each change of the data version
 
 ## Functional Requirements
 

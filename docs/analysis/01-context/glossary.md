@@ -3,6 +3,9 @@
 **Access level**
 :   A classification of data by sensitivity. The predecessor uses five levels: *public*, *internal*, *confidential*, *secret* and *top secret*. A user's level is derived from roles in an identity token. *Public*, the lowest level, is the level of an unauthenticated client.
 
+**Ceiling**
+:   The highest number of triples from the data source that a description may have, configured per domain. A description that reaches it is an *incomplete description*.
+
 **Content negotiation**
 :   The HTTP mechanism by which one URI returns different representations, chosen by the client's `Accept` header. See [RFC 9110 §12](https://www.rfc-editor.org/rfc/rfc9110#section-12).
 
@@ -11,6 +14,9 @@
 
 **Data source**
 :   A store that SPieGeL reads from. Initially a SPARQL endpoint; later possibly a relational database exposed as a SPARQL endpoint by Ontop through an R2RML mapping. Other non-RDF sources (files, Web APIs) reach SPieGeL only after an RML processor has loaded them into a store.
+
+**Data version**
+:   A value that identifies the state of a domain's data, such as a release number or the time of the last load. The loading chain writes it to the store, and SPieGeL reads it there. See [ADR 0033](../../adr/0033-data-version-from-the-store-and-incomplete-mark.md).
 
 **Dereference**
 :   To look up a URI over HTTP and get something useful back.
@@ -27,6 +33,9 @@
 **Endpoint**
 :   A URI template of a domain with the configuration to handle the requests that match it. Its *kind* says what it does: describe a resource (*document endpoint*), redirect, run SPARQL queries, show a page or serve static files. See [ADR 0031](../../adr/0031-configure-endpoints-by-kind.md). Not to be confused with a *SPARQL endpoint* that SPieGeL reads from, which is a data source.
 
+**Entity tag** (also *ETag*)
+:   A short text that identifies one version of a representation. A client sends it back in `If-None-Match` to ask whether its copy is still current, and gets `304 Not Modified` if so. See [ADR 0020](../../adr/0020-cache-key-and-entity-tag.md).
+
 **Event stream** (also *LDES*)
 :   A [Linked Data Event Stream](https://semiceu.github.io/LinkedDataEventStreams/): an append-only collection of versions of resources, fragmented so that a client can replicate it and stay in sync. Complementary to SPieGeL's resource endpoints, which serve the current state (see [ADR 0006](../../adr/0006-resources-and-event-streams.md)).
 
@@ -39,6 +48,9 @@
 **`id` / `doc` / `ns`**
 :   The three URI types of the Flemish URI standard for data. `id` identifies a thing, `doc` is the web document about it, and `ns` is a vocabulary namespace. A request for an `id` URI is answered with `303 See Other` to the matching `doc` URI. They are SPieGeL's defaults; a domain can configure other patterns.
 
+**Incomplete description**
+:   A description that leaves out a part of what its queries return, because it reached the ceiling. It always says so, with a term from [SPieGeL's vocabulary](../../vocabulary.md).
+
 **Predecessor**
 :   The NetKernel-based Linked Open Data platform that SPieGeL replaces.
 
@@ -48,6 +60,9 @@
 **R2RML**
 :   [RDB to RDF Mapping Language](https://www.w3.org/TR/r2rml/). A W3C Recommendation (2012) for exposing relational data as RDF. Generalised by RML. Ontop uses R2RML to translate SPARQL queries into SQL per request.
 
+**Rate limit**
+:   The number of requests that one client may send in a period. SPieGeL answers what exceeds it with `429 Too Many Requests`. See [ADR 0022](../../adr/0022-edge-concerns.md).
+
 **Resource URI template**
 :   The template with which a document endpoint builds the URI of the resource it describes, from the variables of its own URI template.
 
@@ -56,6 +71,9 @@
 
 **Skolem IRI**
 :   An IRI that replaces a blank node, conventionally under `/.well-known/genid/`. See [RDF 1.1 Concepts §3.5](https://www.w3.org/TR/rdf11-concepts/#section-skolemization).
+
+**Stored description**
+:   A description that SPieGeL keeps in its cache.
 
 **URI template**
 :   A pattern such as `/doc/{concept}/{id}` that SPieGeL matches against incoming requests. It may hold variables and patterns. Each endpoint has one.

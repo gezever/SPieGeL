@@ -1,6 +1,6 @@
 # Implementation plan: Feature 002
 
-**Status:** Accepted
+**Status:** Carried out
 **Date:** 2026-12-24
 **Specification:** [Cache descriptions and bound the load](spec.md)
 
@@ -40,7 +40,7 @@ Choices 1, 2, 5, 8, 9, 11, 12 and 15 to 17 rest on a throwaway program that was 
 12. **SPieGeL's time-out closes the stream.** That ends a parser that waits for data. It covers sending, waiting and reading, as in feature 001. A query is sent once more when the connection closes before any answer: it goes as a `POST`, which Java does not repeat by itself.
 13. **A description waits for a place, not a query.** It takes one place in the data source's pool, or waits for it in the queue. Once it has one, it takes as many further places as are free for its other queries, and never waits again. A profile with more queries than places thus always finishes (AC-4.6), and a description never fails halfway for lack of a place. The queue therefore counts descriptions.
 14. **The pool is a fair `Semaphore` with a count of who waits.** Spring's `@ConcurrencyLimit` either blocks without end or refuses at once; it has no queue with a length and a longest wait.
-15. **Requests run on virtual threads** (`spring.threads.virtual.enabled`), as they do since feature 001. With Tomcat's 200 threads, 200 requests for one slow data source would hold up all others, which AC-4.4 forbids. Tomcat's `max-connections` then takes over as the bound on requests in progress; step 8 sets it.
+15. **Requests run on virtual threads** (`spring.threads.virtual.enabled`), as they do since feature 001. With Tomcat's 200 threads, 200 requests for one slow data source would hold up all others, which AC-4.4 forbids. Tomcat's `max-connections` then takes over as the bound on requests in progress; step 8 sets it, next to choice 20.
 16. **Rate limits are checked by a Spring `HandlerInterceptor`**, which runs once the endpoint is known and only for SPieGeL's own controllers. It asks `RateLimitPort`. The adapter in `spiegel-bootstrap` keeps one number per client, domain and kind (a token bucket), in a bounded Caffeine cache that forgets clients after minutes. If it fails, the request goes through and the failure is logged.
 17. **The client's address comes from Tomcat**, which already handles the headers of a trusted proxy. An IPv6 address is cut to its `/64`; no name is ever looked up. When `X-Forwarded-For` is present and Tomcat did not handle it, the proxy is not configured, and the warning of AC-5.10 follows.
 
@@ -65,6 +65,15 @@ spiegel:
     store:
       pool: { size: 10, queue: 50, max-wait: 2s }
 ```
+
+### Large responses
+
+Added in step 8, because the [measurements](#measured-performance) showed that the limits so far left two gaps.
+
+19. **Large descriptions are written as JSON-LD in turn**: on half of the processors at most, for a description of more than 1,000 triples. A request waits at most 2 seconds for its turn, and then gets `503`. Other formats and smaller descriptions never wait.
+20. **The large responses that are being sent together take an eighth of the memory at most.** What does not fit gets `503`. A response of less than 32 kB does not count, and one large response is always allowed. Without this, a client that reads slowly keeps its whole response in memory, and 200 of them brought down a node of 1 GB. Tomcat's `max-connections` alone cannot prevent that: it would have to be so low that one slow client could take all connections. It is 2,000.
+
+Neither is a setting, because both follow from the machine.
 
 ## Steps
 
@@ -178,6 +187,58 @@ As built:
 
 **Proves:** the non-functional requirements.
 
+As built:
+
+- The default ceiling stays at 10,000 triples. JSON-LD is only slow for a property with thousands of values, and choice 19 bounds what that costs others. A lower ceiling would leave out data in every format.
+- A client that goes away before it has its response no longer gives a warning in the log.
+- The tests also pass on Java 21.
+- The review in a fresh session is still to be done.
+
+## Measured performance
+
+Measured on 2026-12-28 with the executable jar on Java 21, limited to 2 processors and a heap of 1 GB, on a laptop (Apple M5 Pro). The data source was a stub on the same machine, and the clients ran there too. Each row is 1,040 requests, 16 per second, after a warm-up. *Added* is the time of the whole request minus the time that the stub spent on it.
+
+| Request | Median | 95th percentile | Required |
+|---|---|---|---|
+| Not stored, 100 triples, added: Turtle | 4.4 ms | 5.7 ms | 50 ms |
+| RDF/XML | 4.0 ms | 5.1 ms | |
+| JSON-LD | 4.3 ms | 4.9 ms | |
+| Stored, 1,000 triples: Turtle | 3.3 ms | 4.0 ms | 50 ms |
+| N-Triples | 2.5 ms | 3.0 ms | |
+| RDF/XML | 6.5 ms | 8.0 ms | |
+| JSON-LD | 8.7 ms | 10.0 ms | |
+| RDF/JSON | 4.5 ms | 5.4 ms | |
+| `304` | 1.8 ms | 2.2 ms | 20 ms |
+| `303` | 1.6 ms | 2.0 ms | 20 ms |
+
+All requirements are met. These rows were measured before choices 19 and 20. Afterwards, the two that these could affect were measured again, with 4.8 ms for Turtle and 11.7 ms for JSON-LD at the 95th percentile of stored descriptions. The numbers say nothing about a real store or a network.
+
+### One client that asks for much
+
+One client asked for the same stored description of 10,000 triples as JSON-LD, 100 times at once and then 8 times per second, which its limit allows. Others meanwhile asked for small descriptions.
+
+| Description | Others, 95th percentile, before choice 19 | After |
+|---|---|---|
+| 20 properties | 4.8 s | 2 ms |
+| One property with 10,000 values | 175 s | 2 ms |
+
+Writing the first takes 145 ms, and the second 1.3 s; as Turtle, 13 and 16 ms.
+
+### Memory, with a heap of 1 GB
+
+| Situation | Live heap |
+|---|---|
+| After the start | 21 MB |
+| Full cache: 100 triples each | 169 MB |
+| Full cache: 10 triples each | 198 MB |
+| Full cache: literals of almost 400 characters, the largest that count as one triple | 352 MB |
+| The last, with 200 slow clients for responses of 4 MB, before choice 20 | out of memory |
+| The same, after choice 20 | 490 MB |
+| With 1,900 slow clients for responses of 1.3 MB | 556 MB |
+| With a full cache, 1,000 slow clients, a full queue for a data source that does not answer, and 40 clients that keep asking for new descriptions of 4 MB | up to 957 MB |
+
+The last was run three times. SPieGeL survived, and answered a small stored description in 10 ms, but nothing was left to spare. A deployment with more than a few busy data sources, or a larger cache, needs a larger heap.
+
 ## What was tried
 
 | Question | Result |
@@ -195,7 +256,8 @@ As built:
 ## Known limits
 
 - **The ceiling counts triples, not bytes.** A single literal without end is stopped by the time-out only. Very large geometries weigh in the cache, but not towards the ceiling.
-- **JSON-LD is slow for a property with thousands of values** ([feature 001](../001-dereference-resource-as-rdf/plan.md#known-limits)), and the ceiling only bounds how slow: a single property with 8,000 values adds about 750 ms.
+- **JSON-LD is slow for a property with thousands of values** ([feature 001](../001-dereference-resource-as-rdf/plan.md#known-limits)): 1.3 s for 10,000 values. The library compares each value with all earlier ones, which is never needed for a graph. Others no longer notice (choice 19), but whoever asks for such descriptions as JSON-LD can get a `503` while someone else does the same. Feature 003, which builds JSON-LD in another way, can solve this.
+- **A client that reads slowly without end** can keep others from getting large responses, though not small ones. The reverse proxy has to take the response over at once, or drop such a client (ADR 0022, decision 4).
 - **Cancelling closes the connection.** Whether the store then stops the query is up to the store.
 - **The loading chains have not been checked.** Each has to write its version last (ADR 0033, decision 6). A domain for which that is not certain leaves the query out.
 
