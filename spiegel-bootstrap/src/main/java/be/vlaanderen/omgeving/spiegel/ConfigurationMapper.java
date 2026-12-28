@@ -13,12 +13,16 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Profile;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PageConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PagedProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.LabelFiles;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Languages;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Text;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.Credentials;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
@@ -43,6 +47,7 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.apache.jena.graph.Graph;
 
 /**
  * Translates the configuration in YAML to that of the adapters. It fills in the defaults and checks
@@ -78,6 +83,9 @@ final class ConfigurationMapper {
   private final List<String> warnings = new ArrayList<>();
   private final Map<String, Map<String, DescriptionQueries>> queriesByDataSource = new HashMap<>();
 
+  /** The shared label files, which are read once for all tenants. */
+  private Graph sharedLabels;
+
   private ConfigurationMapper(SpiegelProperties properties) {
     this.properties = properties;
     this.settings = new TenantSettingsResolver(properties.defaults());
@@ -108,6 +116,7 @@ final class ConfigurationMapper {
 
   private Result map() {
     checkSettings("defaults", properties.defaults());
+    sharedLabels = labels("defaults", properties.defaults());
     List<TenantConfiguration> tenants = new ArrayList<>();
     properties.tenants().forEach((name, tenant) -> tenants.add(tenant(name, tenant)));
     checkTenantsDiffer(tenants);
@@ -171,6 +180,7 @@ final class ConfigurationMapper {
       }
     }
     checkPageSize(where + ": the page-size", own.pageSize());
+    checkLanguages(where, own.languages());
     if (own.prefixes() != null) {
       own.prefixes()
           .forEach(
@@ -187,6 +197,24 @@ final class ConfigurationMapper {
   private void checkPageSize(String what, Integer size) {
     if (size != null && (size < 1 || size > MAX_PAGE_SIZE)) {
       violations.add("%s must be from 1 to %d, not %d".formatted(what, MAX_PAGE_SIZE, size));
+    }
+  }
+
+  private void checkLanguages(String where, List<String> languages) {
+    if (languages == null) {
+      return;
+    }
+    if (languages.isEmpty()) {
+      violations.add(where + ": the languages must name at least one language");
+    }
+    for (String language : languages) {
+      checkLanguage(where + ": the languages", language);
+    }
+  }
+
+  private void checkLanguage(String where, String language) {
+    if (!Languages.isTag(language)) {
+      violations.add("%s: '%s' is not a language tag, such as nl".formatted(where, language));
     }
   }
 
@@ -262,14 +290,70 @@ final class ConfigurationMapper {
         });
     checkEndpointsDoNotConflict(where, endpoints);
     checkTermsForLists(where, contexts, endpoints.values());
+    URI base = base(where, tenant.base());
     return new TenantConfiguration(
         name,
-        base(where, tenant.base()),
+        base,
         match(where, tenant.match()),
         settings.maxAge(tenant),
         settings.maxTriples(tenant),
         contexts,
+        pages(where, tenant, base, contexts),
         List.copyOf(endpoints.values()));
+  }
+
+  private PageConfiguration pages(String where, Tenant tenant, URI base, JsonLdContexts contexts) {
+    List<Text> names = new ArrayList<>();
+    if (tenant.name() != null) {
+      tenant
+          .name()
+          .forEach(
+              (language, name) -> {
+                if (!language.isEmpty()) {
+                  checkLanguage(where + ": the name", language);
+                }
+                if (name.isBlank()) {
+                  violations.add(where + ": the name must not be blank");
+                }
+                names.add(new Text(name, language.isEmpty() ? null : language));
+              });
+    }
+    if (names.isEmpty()) {
+      names.add(new Text(base == null ? "" : String.valueOf(base.getHost()), null));
+    }
+    Languages languages = new Languages(settings.languages(tenant));
+    // Those of the configuration win
+    Map<String, String> prefixes = new HashMap<>();
+    if (contexts != null) {
+      prefixes.putAll(contexts.current().prefixes());
+    }
+    prefixes.putAll(settings.prefixes(tenant));
+    List<Graph> labels = List.of(labels(where, tenant), sharedLabels);
+    return new PageConfiguration(
+        names,
+        languages,
+        prefixes,
+        labels,
+        ConfigurationVersion.ofPages(names, languages, prefixes, labels));
+  }
+
+  /** Reads the label files of a tenant or the shared ones. Without a setting, there are none. */
+  private Graph labels(String where, Settings own) {
+    if (own.labels() == null) {
+      return LabelFiles.NONE;
+    }
+    String what = where + ": the labels in '" + own.labels() + "': ";
+    if (!ConfigurationFolder.isLocation(own.labels())) {
+      violations.add(what + "the location does not start with file: or classpath:");
+      return LabelFiles.NONE;
+    }
+    try {
+      return LabelFiles.read(
+          ConfigurationFolder.read(own.labels()), violation -> violations.add(what + violation));
+    } catch (IOException e) {
+      violations.add(what + e.getMessage());
+      return LabelFiles.NONE;
+    }
   }
 
   private URI base(String where, URI base) {
@@ -325,7 +409,7 @@ final class ConfigurationMapper {
       return null;
     }
     String location = jsonLd.contexts();
-    if (!ContextFiles.isLocation(location)) {
+    if (!ConfigurationFolder.isLocation(location)) {
       violations.add(
           where
               + ": the location '"
@@ -336,7 +420,7 @@ final class ConfigurationMapper {
     Consumer<String> inContexts =
         violation -> violations.add(where + ": the contexts in '" + location + "': " + violation);
     try {
-      return JsonLdContexts.read(ContextFiles.read(location), jsonLd.version(), inContexts);
+      return JsonLdContexts.read(ConfigurationFolder.read(location), jsonLd.version(), inContexts);
     } catch (IOException e) {
       inContexts.accept(e.getMessage());
       return null;

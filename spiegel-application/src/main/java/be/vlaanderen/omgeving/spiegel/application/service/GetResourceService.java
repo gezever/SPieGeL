@@ -20,7 +20,6 @@ import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -30,7 +29,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
@@ -48,7 +46,6 @@ import org.apache.jena.graph.Triple;
  * the same time. That there is nothing about a resource is stored as well; a failure never is. The
  * cache is an aid: when it fails, the description is fetched.
  */
-@Slf4j
 public class GetResourceService implements GetResourceUseCase {
 
   private static final String FOAF = "http://xmlns.com/foaf/0.1/";
@@ -58,8 +55,6 @@ public class GetResourceService implements GetResourceUseCase {
   private static final Node TYPE =
       NodeFactory.createURI("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
   private static final Node INCOMPLETE = NodeFactory.createURI(Description.INCOMPLETE);
-
-  private static final Duration NO_END = ChronoUnit.FOREVER.getDuration();
 
   private final ResourceRepository resourceRepository;
   private final CachePort cache;
@@ -72,7 +67,7 @@ public class GetResourceService implements GetResourceUseCase {
   public GetResourceService(
       ResourceRepository resourceRepository, CachePort cache, VersionPort versions) {
     this.resourceRepository = Objects.requireNonNull(resourceRepository, "resourceRepository");
-    this.cache = Objects.requireNonNull(cache, "cache");
+    this.cache = new ForgivingCache(cache);
     this.versions = Objects.requireNonNull(versions, "versions");
   }
 
@@ -161,7 +156,8 @@ public class GetResourceService implements GetResourceUseCase {
       return new Outcome(entry.get(), false);
     }
     CacheKey key = keyOf.apply(version);
-    return find(key).orElseGet(() -> fetchOnce(key, version.lifetime().orElse(NO_END), entry));
+    return find(key)
+        .orElseGet(() -> fetchOnce(key, version.lifetime().orElse(ForgivingCache.NO_END), entry));
   }
 
   private static CacheKey key(SpResource resource, Profile profile, Version version) {
@@ -195,7 +191,7 @@ public class GetResourceService implements GetResourceUseCase {
       // Another request may have stored it after this one looked
       Outcome outcome = find(key).orElseGet(() -> new Outcome(source.get(), false));
       if (!outcome.fromCache()) {
-        store(key, outcome.entry(), lifetime);
+        cache.store(key, outcome.entry(), lifetime);
       }
       own.complete(outcome);
       return outcome;
@@ -221,20 +217,7 @@ public class GetResourceService implements GetResourceUseCase {
   }
 
   private Optional<Outcome> find(CacheKey key) {
-    try {
-      return cache.find(key).map(entry -> new Outcome(entry, true));
-    } catch (RuntimeException e) {
-      log.warn("The cache cannot be read", e);
-      return Optional.empty();
-    }
-  }
-
-  private void store(CacheKey key, CacheEntry entry, Duration lifetime) {
-    try {
-      cache.store(key, entry, lifetime);
-    } catch (RuntimeException e) {
-      log.warn("The cache cannot be written", e);
-    }
+    return cache.find(key).map(entry -> new Outcome(entry, true));
   }
 
   private static CacheEntry fetch(Supplier<Optional<Description>> source, Version version) {

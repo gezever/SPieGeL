@@ -1,0 +1,22 @@
+package be.vlaanderen.omgeving.spiegel.application.port.out;
+
+import be.vlaanderen.omgeving.spiegel.model.UserContext;
+import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
+import java.util.Collection;
+import org.apache.jena.graph.Graph;
+
+/** Reads the labels of terms, such as properties and classes, from a data source. */
+public interface LabelRepository {
+
+  /**
+   * Finds labels.
+   *
+   * @param userContext the context of the user performing the request
+   * @param endpoint the key of the endpoint whose data source is asked
+   * @param terms the IRIs of the terms; at least one
+   * @return a triple per label: the term, the property that gives it the label, and the text
+   * @throws SourceFailedException if the data source fails, is too slow, or already runs too many
+   *     queries
+   */
+  Graph findLabels(UserContext userContext, String endpoint, Collection<String> terms);
+}

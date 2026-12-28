@@ -10,10 +10,10 @@ import java.util.Map;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
-/** Reads the files with a tenant's JSON-LD contexts, from a folder on disk or on the class path. */
-final class ContextFiles {
+/** Reads the files in a folder of the configuration, on disk or on the class path. */
+final class ConfigurationFolder {
 
-  private ContextFiles() {}
+  private ConfigurationFolder() {}
 
   /** Whether a location is one that is allowed. Nothing is read over a network (NFR-SEC-06). */
   static boolean isLocation(String location) {
@@ -22,8 +22,8 @@ final class ContextFiles {
 
   /**
    * Reads all files in a folder, except hidden ones. Kubernetes puts a hidden folder next to the
-   * files of a ConfigMap. A file that cannot be read is never skipped, because an older context
-   * would then silently come into use.
+   * files of a ConfigMap. A file that cannot be read is never skipped, because an older JSON-LD
+   * context would then silently come into use, or a label would be missing.
    *
    * @param folder a location for which {@link #isLocation} holds
    * @return the content of each file, by its name; none if the folder does not exist

@@ -33,7 +33,9 @@ final class TenantSettingsResolver {
           new RateLimits(new RateLimit(600, 100), new RateLimit(1200, 200)),
           100,
           Map.of(),
-          List.of());
+          List.of(),
+          List.of("nl", "en"),
+          null);
 
   private final Defaults shared;
 
@@ -70,6 +72,10 @@ final class TenantSettingsResolver {
 
   List<LargeProperty> largeProperties(Tenant tenant) {
     return find(tenant, Settings::largeProperties);
+  }
+
+  List<String> languages(Tenant tenant) {
+    return find(tenant, Settings::languages);
   }
 
   /** Returns the query that reads the data version, or {@code null} if there is none. */

@@ -81,6 +81,15 @@ The settings with their checks, the label files, the choice of a label by langua
 
 **Proves:** AC-8.5, and the rules behind AC-2.1 to AC-2.3, AC-2.6, AC-2.7 and AC-8.4.
 
+As built:
+
+- **Labels are graphs everywhere.** Those in the description, in the answer of the data source and in the files are found with the same rule. The cache stores the labels of a term as a small description, so that its bound on memory holds for them too.
+- **Classes get their names in the same way as properties**, because a label file has labels for both. Without any label, a class has its full IRI, like every link.
+- `name` can be one text or one per language, without a converter of our own: Spring finds the method that makes the setting out of a text.
+- A language has a name of two or three letters. `dutch` has the form of a language tag, but there is no such language.
+- A folder with label files that is empty, does not exist, or holds a file with another name than `*.ttl` is refused, as with contexts. A typing error is thus found.
+- A term gets at most 100 labels on average from the data source. That is enough for a few in every language of the European Union.
+
 ### 2. The model of a page
 
 From a description, a language and names to records: order, links, nesting, other subjects, and what is left out. Unit tests for the many cases, and the test with random descriptions.

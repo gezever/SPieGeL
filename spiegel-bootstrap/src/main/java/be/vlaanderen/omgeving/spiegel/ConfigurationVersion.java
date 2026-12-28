@@ -2,6 +2,8 @@ package be.vlaanderen.omgeving.spiegel;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Languages;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Text;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
@@ -13,6 +15,9 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Triple;
 
 /**
  * Derives the version of a tenant's configuration from everything in it that determines a
@@ -61,7 +66,32 @@ final class ConfigurationVersion {
       version.add(contexts.inUse());
       version.add(contexts.files().get(contexts.inUse()));
     }
-    return HexFormat.of().formatHex(version.digest.digest()).substring(0, LENGTH);
+    return version.value();
+  }
+
+  /**
+   * Returns the version of what only the pages of a tenant show. It is apart from the other, so
+   * that a new label changes no RDF.
+   */
+  static String ofPages(
+      List<Text> names, Languages languages, Map<String, String> prefixes, List<Graph> labels) {
+    ConfigurationVersion version = new ConfigurationVersion();
+    names.forEach(
+        name -> {
+          version.add(name.language() == null ? "" : name.language());
+          version.add(name.text());
+        });
+    version.add(languages.tags());
+    version.add(new TreeMap<>(prefixes));
+    for (Graph graph : labels) {
+      version.add(graph.size());
+      graph.stream().map(Triple::toString).sorted().forEach(version::add);
+    }
+    return version.value();
+  }
+
+  private String value() {
+    return HexFormat.of().formatHex(digest.digest()).substring(0, LENGTH);
   }
 
   private void add(EndpointConfiguration endpoint, List<SparqlEndpointConfiguration> dataSources) {
