@@ -52,6 +52,9 @@ class ProblemHandler {
     ProblemDetail body = body(exception.type(), request);
     body.setDetail(exception.getMessage());
     ResponseEntity.BodyBuilder response = problem(exception.type(), request);
+    if (!exception.isCacheable()) {
+      response.cacheControl(CacheControl.noStore());
+    }
     return (exception.variesOnAccept() ? response.varyBy(HttpHeaders.ACCEPT) : response).body(body);
   }
 

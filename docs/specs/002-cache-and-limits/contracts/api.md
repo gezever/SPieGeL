@@ -38,7 +38,7 @@ Which triples are left out is not defined, and can differ between two requests. 
 | 303 | as in feature 001 | `Cache-Control: public` with the domain's `max-age` |
 | 404 | as in feature 001 | `Cache-Control: public` with the domain's `max-age`, whatever the cause |
 | 429 | this client sent more requests than the domain allows | problem `rate-limited`, `Retry-After`, `Cache-Control: no-store` |
-| 503 | too many descriptions are waiting for the data source, or this one has waited too long; for a large response also: too many others are being written as JSON-LD, or being sent | problem `overloaded`, `Retry-After`, `Cache-Control: no-store` |
+| 503 | too many descriptions are waiting for the data source, or this one has waited too long; for a large response also: too many others are being sent | problem `overloaded`, `Retry-After`, `Cache-Control: no-store` |
 
 - `Retry-After` is a number of whole seconds. After a `429`, a request that comes after that time is answered.
 - A `429` concerns one client, a `503` the service. A client is an IPv4 address or an IPv6 `/64` network. Descriptions and redirects have a limit of their own, in each domain.

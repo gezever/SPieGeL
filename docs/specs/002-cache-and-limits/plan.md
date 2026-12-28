@@ -73,7 +73,7 @@ Added in step 8, because the [measurements](#measured-performance) showed that t
 19. **Large descriptions are written as JSON-LD in turn**: on half of the processors at most, for a description of more than 1,000 triples. A request waits at most 2 seconds for its turn, and then gets `503`. Other formats and smaller descriptions never wait.
 20. **The large responses that are being sent together take an eighth of the memory at most.** What does not fit gets `503`. A response of less than 32 kB does not count, and one large response is always allowed. Without this, a client that reads slowly keeps its whole response in memory, and 200 of them brought down a node of 1 GB. Tomcat's `max-connections` alone cannot prevent that: it would have to be so low that one slow client could take all connections. It is 2,000.
 
-Neither is a setting, because both follow from the machine.
+Neither is a setting, because both follow from the machine. *[Feature 003](../003-json-ld-with-a-context/plan.md) has removed choice 19: SPieGeL now writes JSON-LD itself, as fast as the other formats.*
 
 ## Steps
 
@@ -265,7 +265,7 @@ With the prefixes back, stored descriptions of 1,000 triples were measured again
 ## Known limits
 
 - **The ceiling counts triples, not bytes.** A single literal without end is stopped by the time-out only. Very large geometries weigh in the cache, but not towards the ceiling.
-- **JSON-LD is slow for a property with thousands of values** ([feature 001](../001-dereference-resource-as-rdf/plan.md#known-limits)): 1.3 s for 10,000 values. The library compares each value with all earlier ones, which is never needed for a graph. Others no longer notice (choice 19), but whoever asks for such descriptions as JSON-LD can get a `503` while someone else does the same. Feature 003, which builds JSON-LD in another way, can solve this.
+- **JSON-LD is slow for a property with thousands of values** ([feature 001](../001-dereference-resource-as-rdf/plan.md#known-limits)): 1.3 s for 10,000 values. The library compares each value with all earlier ones, which is never needed for a graph. Others no longer notice (choice 19), but whoever asks for such descriptions as JSON-LD can get a `503` while someone else does the same. *Solved in [feature 003](../003-json-ld-with-a-context/plan.md#measured-performance), and with it that `503`.*
 - **A client that reads slowly without end** can keep others from getting large responses, though not small ones. The reverse proxy has to take the response over at once, or drop such a client (ADR 0022, decision 4).
 - **Cancelling closes the connection.** Whether the store then stops the query is up to the store.
 - **The loading chains have not been checked.** Each has to write its version last (ADR 0033, decision 6). A domain for which that is not certain leaves the query out.

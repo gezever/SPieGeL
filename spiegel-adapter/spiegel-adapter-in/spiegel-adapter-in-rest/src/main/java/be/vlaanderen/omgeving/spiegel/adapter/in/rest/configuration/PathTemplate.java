@@ -174,6 +174,13 @@ public final class PathTemplate {
     return order != compare(withSuffix(), other.withSuffix());
   }
 
+  /** Whether every path that this template matches is one below a first segment. */
+  public boolean isBelow(String firstSegment) {
+    return segments.size() > 1
+        && segments.getFirst() instanceof Segment.Literal(String literal)
+        && literal.equals(firstSegment);
+  }
+
   private static int compare(PathPattern left, PathPattern right) {
     return Integer.signum(PathPattern.SPECIFICITY_COMPARATOR.compare(left, right));
   }

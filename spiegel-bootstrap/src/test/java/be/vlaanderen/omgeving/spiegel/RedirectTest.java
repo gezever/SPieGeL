@@ -67,6 +67,7 @@ class RedirectTest {
     // AC-1.9 and so is a format suffix
     "/id/organisatie/42.ttl, https://data.example.org/doc/organisatie/42.ttl",
     "/id/organisatie/42.jsonld?x=1, https://data.example.org/doc/organisatie/42.jsonld?x=1",
+    "/id/organisatie/42.json, https://data.example.org/doc/organisatie/42.json",
     "/number/organisatie/42.rj, https://data.example.org/doc/organisatie/42.rj",
     "/eli/besluit/2026/1.nt, https://data.example.org/doc/eli/besluit/2026/1.nt",
     // a dot that is not a format suffix belongs to the value

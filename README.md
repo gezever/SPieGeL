@@ -1,12 +1,12 @@
 # SPieGeL
 
-**SPieGeL** is an open-source, configurable Linked Data publishing server. Every resource is served in the representation the client asks for: HTML for people, and Turtle, RDF/XML, N-Triples, JSON-LD or RDF/JSON for machines.
+**SPieGeL** is an open-source, configurable Linked Data publishing server. Every resource is served in the representation the client asks for: HTML for people, and Turtle, RDF/XML, N-Triples, JSON-LD, JSON or RDF/JSON for machines.
 
 > *Spiegel* is Dutch for *mirror*. A mirror shows the same thing in a different form, which is what content negotiation does for a resource on `/doc/` and `/ns/`. The capitals honour the founders (**S**tijn, **Pie**ter and **Ge**ert), and the **L** stands for Linked Data.
 
 ## Status
 
-Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). There is no HTML, SPARQL endpoint or access control yet.
+Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in five RDF formats ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). There is no HTML, SPARQL endpoint or access control yet.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 
@@ -42,7 +42,8 @@ This also starts an Apache Jena Fuseki on port 3030 with a small, invented datas
 
 ```shell
 curl -iL http://localhost:8080/id/organisatie/42           # 303 to /doc/, and the description in Turtle
-curl http://localhost:8080/doc/organisatie/42.jsonld       # another format, by suffix
+curl http://localhost:8080/doc/organisatie/42.json         # plain JSON, by suffix
+curl http://localhost:8080/context/v1.0.jsonld             # what the names in it stand for
 curl 'http://localhost:8080/doc/organisatie/42?_format=nt' # or by parameter
 curl -H 'Accept: application/rdf+xml' http://localhost:8080/doc/organisatie/42
 curl http://localhost:8080/doc/installatie/1               # an endpoint with queries of its own
@@ -76,6 +77,8 @@ spiegel:
       base: https://data.example.org    # every public URL starts with this
       match: { host: data.example.org } # or path-prefix; optional for a single tenant
       default-data-source: store
+      json-ld:                          # optional: short names in JSON-LD, and plain JSON
+        contexts: file:/etc/spiegel/contexts/example/
       endpoints:                        # optional: these two are the defaults
         thing:
           kind: redirect
@@ -92,6 +95,7 @@ spiegel:
 ```
 
 - The description of a resource is the combined result of the `CONSTRUCT` queries of its endpoint, in which SPieGeL fills in `?resource` ([ADR 0032](docs/adr/0032-configured-queries-define-a-description.md)). Endpoints are described in [ADR 0031](docs/adr/0031-configure-endpoints-by-kind.md).
+- **JSON-LD contexts** give the properties of a domain short names. [How to write and extend one](docs/json-ld-contexts.md) has its own page: a published context never changes.
 - SPieGeL checks the configuration when it starts. If something is wrong, it names every problem and does not start.
 - **Accounts** for data sources come from the platform's secret store, as the properties `spiegel.credentials.<key>.username` and `.password`. Keep them out of this file. SPieGeL sends them with every query, as HTTP Basic authentication.
 - **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default. Without it, all visitors count as one client for the limits, and SPieGeL logs a warning.

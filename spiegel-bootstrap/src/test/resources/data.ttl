@@ -43,3 +43,29 @@ org:8 a ex:Region ;
 org:43 rdfs:label "Drieënveertig" ;
   <https://example.org/ns/eigenschap/123> "not possible in RDF/XML" .
 org:44 rdfs:label "control \u0001 character" .
+
+# For JSON-LD with the context in contexts/example: the example of the specification of feature 003
+PREFIX vb: <https://data.example.org/ns/example#>
+PREFIX vorm: <https://data.example.org/id/vorm/>
+
+<https://data.example.org/id/bedrijf/42> a vb:Organisatie ;
+  rdfs:label "Voorbeeldbedrijf"@nl , "Example company"@en ;
+  vb:adres [ a vb:Adres ; vb:postcode "1000" ] ;
+  vb:partner <https://data.example.org/id/bedrijf/7> , <https://other.example/8> ;
+  vb:werknemers 42 , "ongeveer veertig" .
+<https://data.example.org/id/bedrijf/7> a vb:Organisatie ; rdfs:label "Zeven" .
+<https://data.example.org/id/installatie/1> vb:exploitant <https://data.example.org/id/bedrijf/42> .
+
+vorm:lijst vb:stappen ( "een" "twee" "drie" ) .
+vorm:gedeeld vb:adres _:gedeeld ; vb:postadres _:gedeeld ; vb:partner vorm:genest ; vb:klant vorm:genest .
+_:gedeeld vb:postcode "1000" .
+vorm:genest vb:adres [ vb:postcode "2000" ] .
+vorm:kring vb:partner vorm:kring , vorm:terug ; vb:adres _:kring .
+vorm:terug vb:partner vorm:kring , vorm:terug .
+_:kring vb:deel _:kring .
+vorm:vergeten a <ex:Organisatie> ; vb:andere "a" .
+vorm:tekst vb:postcode "é \"\\\n\t😀 ex:x _:b @id" ; vb:werknemers "01"^^xsd:integer ;
+  vb:bedrag 1.10 ; vb:actief true ; vb:jaar "2026"^^xsd:gYear ; rdfs:label "a"@zh-Hant-TW .
+vorm:meer vb:sinds "2026-01-01"^^xsd:date , "2027-01-01"^^xsd:date ; vb:naam "naam" .
+vorm:een vb:sinds "2026-01-01"^^xsd:date .
+vorm:uitspraak vb:bron <<( vorm:een vb:sinds "2026" )>> .

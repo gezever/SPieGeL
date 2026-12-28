@@ -5,6 +5,7 @@ public final class ProblemException extends RuntimeException {
 
   private final ProblemType type;
   private boolean variesOnAccept;
+  private boolean cacheable = true;
 
   public ProblemException(ProblemType type) {
     this(type, null);
@@ -24,11 +25,23 @@ public final class ProblemException extends RuntimeException {
     return this;
   }
 
+  /**
+   * Says that the same request can soon have another answer, so that no cache may keep this one.
+   */
+  public ProblemException notCacheable() {
+    cacheable = false;
+    return this;
+  }
+
   public ProblemType type() {
     return type;
   }
 
   boolean variesOnAccept() {
     return variesOnAccept;
+  }
+
+  boolean isCacheable() {
+    return cacheable;
   }
 }

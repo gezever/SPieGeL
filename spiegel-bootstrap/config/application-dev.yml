@@ -13,6 +13,8 @@ spiegel:
     example:
       base: http://localhost:8080
       default-data-source: fuseki
+      json-ld:
+        contexts: file:local/contexts/ # below this folder, where SPieGeL starts
       max-triples: 50                # low, to see an incomplete description: /doc/installatie/3
       data-version:
         query: |

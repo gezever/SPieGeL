@@ -12,6 +12,9 @@
 **Content negotiation by profile**
 :   Negotiating not only the *format* but also the *profile* of a representation, such as a lighter or richer description, or the same data in another model. See the W3C draft [Content Negotiation by Profile](https://www.w3.org/TR/dx-prof-conneg/).
 
+**Context** (of JSON-LD)
+:   A file that gives short names, its *terms*, to IRIs, and says what kind of values each has. A domain publishes numbered versions, which never change; the *context in use* is the one that descriptions refer to. See [JSON-LD contexts](../../json-ld-contexts.md).
+
 **Data source**
 :   A store that SPieGeL reads from. Initially a SPARQL endpoint; later possibly a relational database exposed as a SPARQL endpoint by Ontop through an R2RML mapping. Other non-RDF sources (files, Web APIs) reach SPieGeL only after an RML processor has loaded them into a store.
 
@@ -53,6 +56,9 @@
 
 **Predecessor**
 :   The NetKernel-based Linked Open Data platform that SPieGeL replaces.
+
+**Prefixed name**
+:   A name such as `skos:prefLabel`, which stands for an IRI by way of the prefix `skos`.
 
 **Profile**
 :   A named specification that a representation conforms to, for example "summary" or "full", or "Data Cube" versus "SOSA observation". In SPieGeL, each profile of a document endpoint has its own queries, and one of them is the default.

@@ -13,9 +13,9 @@ import org.springframework.web.accept.ContentNegotiationStrategy;
 import org.springframework.web.context.request.NativeWebRequest;
 
 /**
- * Lists the RDF formats that a client accepts, the best first: the one of {@code _format}, or else
- * those of {@code Accept}. The client's quality counts first, and SPieGeL's own preference decides
- * between equals (FR-CN-08). Spring's own strategies keep the client's order instead.
+ * Lists the formats of a tenant that a client accepts, the best first: the one of {@code _format},
+ * or else those of {@code Accept}. The client's quality counts first, and SPieGeL's own preference
+ * decides between equals (FR-CN-08). Spring's own strategies keep the client's order instead.
  */
 final class FormatNegotiation implements ContentNegotiationStrategy {
 
@@ -27,6 +27,15 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
               range -> range.isWildcardType() ? 0 : range.isWildcardSubtype() ? 1 : 2)
           .thenComparingDouble(MediaType::getQualityValue);
 
+  private final List<RdfFormat> formats;
+
+  /**
+   * @param formats the formats of the tenant, in the order of preference
+   */
+  FormatNegotiation(List<RdfFormat> formats) {
+    this.formats = formats;
+  }
+
   /**
    * @return media types of {@link RdfFormat}; at least one
    * @throws ProblemException if the client accepts none of the formats, or if its request cannot be
@@ -36,7 +45,7 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
   public List<MediaType> resolveMediaTypes(NativeWebRequest request) {
     String parameter = parameter(request);
     if (parameter != null) {
-      return Arrays.stream(RdfFormat.values())
+      return formats.stream()
           .filter(format -> format.extension().equals(parameter))
           .findFirst()
           .map(format -> List.of(format.mediaType()))
@@ -44,11 +53,11 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
               () ->
                   new ProblemException(
                       ProblemType.NOT_ACCEPTABLE,
-                      "The value of _format is not one of ttl, jsonld, nt, rdf and rj."));
+                      "The value of _format is not one of " + extensions() + "."));
     }
     List<MediaType> ranges = accept(request);
     Map<RdfFormat, Double> qualities = new EnumMap<>(RdfFormat.class);
-    for (RdfFormat format : RdfFormat.values()) {
+    for (RdfFormat format : formats) {
       ranges.stream()
           .filter(range -> range.includes(format.mediaType()))
           .max(LEAST_SPECIFIC_FIRST)
@@ -65,6 +74,13 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
         .sorted(Map.Entry.<RdfFormat, Double>comparingByValue().reversed())
         .map(entry -> entry.getKey().mediaType())
         .toList();
+  }
+
+  private String extensions() {
+    List<String> extensions = formats.stream().map(RdfFormat::extension).toList();
+    return String.join(", ", extensions.subList(0, extensions.size() - 1))
+        + " and "
+        + extensions.getLast();
   }
 
   /** The value of {@code _format}, or {@code null} if a request has none. */

@@ -1,0 +1,93 @@
+# JSON-LD with and without a context. The path prefix stands for the domain in a request.
+spiegel:
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+  defaults:
+    rate-limits: { document: { burst: 10000 } } # the tests are one client
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      json-ld: { contexts: "classpath:contexts/example/" }
+      endpoints:
+        company: # with what refers to it
+          kind: document
+          path: /doc/bedrijf/{id}
+          resource: "{base}/id/bedrijf/{id}"
+          profiles:
+            full:
+              queries:
+                # One query, because a blank node from two queries would be two nodes
+                - |
+                  CONSTRUCT { ?resource ?p ?o . ?o ?p2 ?o2 . ?s ?p3 ?resource }
+                  WHERE {
+                    { ?resource ?p ?o OPTIONAL { ?o ?p2 ?o2 } }
+                    UNION
+                    { ?s ?p3 ?resource }
+                  }
+        shape: &shape # with everything to which it leads
+          kind: document
+          path: /doc/vorm/{id}
+          resource: "{base}/id/vorm/{id}"
+          profiles:
+            full:
+              queries:
+                - "CONSTRUCT { ?s ?p ?o } WHERE { ?resource (!<urn:example:none>)* ?s . ?s ?p ?o }"
+        many-paths: # 2 to the power 1,000 of them, in 4,000 triples
+          kind: document
+          path: /doc/paden/{id}
+          resource: "{base}/id/paden/{id}"
+          profiles:
+            full:
+              queries:
+                - |
+                  PREFIX ex: <https://data.example.org/ns/example#>
+                  CONSTRUCT { ?resource ex:partner ?first . ?from ex:partner ?to }
+                  WHERE {
+                    VALUES ?a { 0 1 2 3 4 5 6 7 8 9 }
+                    VALUES ?b { 0 1 2 3 4 5 6 7 8 9 }
+                    VALUES ?c { 0 1 2 3 4 5 6 7 8 9 }
+                    VALUES ?x { "links" "rechts" }
+                    VALUES ?y { "links" "rechts" }
+                    BIND (100 * ?a + 10 * ?b + ?c AS ?n)
+                    BIND (IRI(CONCAT("https://data.example.org/id/", ?x, "/0")) AS ?first)
+                    BIND (IRI(CONCAT("https://data.example.org/id/", ?x, "/", STR(?n))) AS ?from)
+                    BIND (IRI(CONCAT("https://data.example.org/id/", ?y, "/", STR(?n + 1))) AS ?to)
+                  }
+        wide: # also matches the paths of the contexts
+          kind: document
+          path: /{concept}/{id}
+          resource: "{base}/id/{concept}/{id}"
+    # An older context stays in use, and one term is for one value
+    older:
+      base: https://data.example.org/older
+      match: { path-prefix: /older }
+      default-data-source: store
+      json-ld: { contexts: "classpath:contexts/versions/", version: v1.0 }
+      rate-limits: { document: { per-minute: 1, burst: 20 } }
+      endpoints:
+        shape:
+          kind: document
+          path: /doc/vorm/{id}
+          resource: "https://data.example.org/id/vorm/{id}"
+    incomplete:
+      base: https://data.example.org
+      match: { path-prefix: /incomplete }
+      default-data-source: store
+      json-ld: { contexts: "classpath:contexts/example/" }
+      max-triples: 2
+    plain: # without a context
+      base: https://data.example.org
+      match: { path-prefix: /plain }
+      default-data-source: store
+      endpoints:
+        company:
+          kind: document
+          path: /doc/bedrijf/{id}
+          resource: "{base}/id/bedrijf/{id}"
+          profiles:
+            full:
+              queries:
+                - "PREFIX vb: <https://data.example.org/ns/example#> CONSTRUCT { ?resource ?p ?o } WHERE { ?resource ?p ?o }"
+        shape: *shape

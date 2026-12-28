@@ -5,6 +5,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConf
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Redirect;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdWriter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.TenantFinder;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +31,9 @@ class EndpointRegistrar implements SmartInitializingSingleton {
   private static final Method DESCRIBE =
       ClassUtils.getMethod(DocumentController.class, "describe", ServletWebRequest.class);
 
+  private static final Method CONTEXT =
+      ClassUtils.getMethod(ContextController.class, "context", HttpServletRequest.class);
+
   private final RestAdapterConfiguration configuration;
   private final GetResourceUseCase getResource;
   private final LargeResponses largeResponses;
@@ -52,24 +56,34 @@ class EndpointRegistrar implements SmartInitializingSingleton {
   @Override
   public void afterSingletonsInstantiated() {
     for (TenantConfiguration tenant : configuration.tenants()) {
+      ContextController contexts = new ContextController(tenant);
+      register(tenant, contexts.pattern(), contexts, CONTEXT);
+      JsonLdWriter jsonLd =
+          tenant.contexts() == null ? new JsonLdWriter() : tenant.contexts().writer(tenant.base());
       for (EndpointConfiguration endpoint : tenant.endpoints()) {
-        register(tenant, endpoint);
+        register(tenant, endpoint, jsonLd);
       }
     }
   }
 
-  private void register(TenantConfiguration tenant, EndpointConfiguration endpoint) {
+  private void register(
+      TenantConfiguration tenant, EndpointConfiguration endpoint, JsonLdWriter jsonLd) {
     switch (endpoint) {
       case Redirect redirect -> {
         for (EndpointRoute route : routes(tenant, redirect)) {
-          register(route, new RedirectController(route, redirect.location()), REDIRECT);
+          register(
+              tenant,
+              route.pattern(),
+              new RedirectController(route, redirect.location()),
+              REDIRECT);
         }
       }
       case Document document -> {
         for (EndpointRoute route : routes(tenant, document)) {
           register(
-              route,
-              new DocumentController(route, document, getResource, largeResponses),
+              tenant,
+              route.pattern(),
+              new DocumentController(route, document, getResource, largeResponses, jsonLd),
               DESCRIBE);
         }
       }
@@ -80,10 +94,11 @@ class EndpointRegistrar implements SmartInitializingSingleton {
    * Registers a route for every method, because the controller refuses the wrong ones itself.
    * Spring answers {@code OPTIONS} on its own, unless a route names it.
    */
-  private void register(EndpointRoute route, Object controller, Method method) {
+  private void register(
+      TenantConfiguration tenant, String pattern, Object controller, Method method) {
     RequestMappingInfo info =
-        RequestMappingInfo.paths(route.pattern())
-            .customCondition(new TenantCondition(route.tenant().name(), tenants))
+        RequestMappingInfo.paths(pattern)
+            .customCondition(new TenantCondition(tenant.name(), tenants))
             .options(mapping.getBuilderConfiguration())
             .build();
     mapping.registerMapping(info, controller, method);

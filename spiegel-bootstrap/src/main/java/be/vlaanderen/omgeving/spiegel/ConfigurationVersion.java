@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.nio.charset.StandardCharsets;
@@ -53,6 +54,12 @@ final class ConfigurationVersion {
     tenant.endpoints().stream()
         .sorted(Comparator.comparing(EndpointConfiguration::key))
         .forEach(endpoint -> version.add(endpoint, dataSources));
+    JsonLdContexts contexts = tenant.contexts();
+    if (contexts != null) {
+      // Only the one in use. The others change no description
+      version.add(contexts.inUse());
+      version.add(contexts.files().get(contexts.inUse()));
+    }
     return HexFormat.of().formatHex(version.digest.digest()).substring(0, LENGTH);
   }
 

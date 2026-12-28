@@ -196,3 +196,5 @@ flowchart LR
 - **Without a configured tenant, SPieGeL does not start.** The packaged configuration holds no tenant and no address, so that a forgotten configuration shows at once. Local development has a configuration of its own.
 
 *Amended on 2026-12-26:* the shared defaults of [ADR 0028](0028-tenant-configuration-in-yaml.md), `spiegel.defaults`, came with [feature 002](../specs/002-cache-and-limits/plan.md#settings), for the settings of the cache and the limits.
+
+*Amended on 2026-12-28:* a tenant's JSON-LD contexts are not served by an endpoint of the kind `static`, as in the sketch, but have a setting of their own ([ADR 0017](0017-framed-json-ld-with-a-frozen-context.md), amended). The path `/context/` belongs to SPieGeL for every tenant, like the paths that a standard fixes.

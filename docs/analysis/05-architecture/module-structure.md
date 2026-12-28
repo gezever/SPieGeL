@@ -56,6 +56,7 @@ All packages start with `be.vlaanderen.omgeving.spiegel`, left out below.
 | `adapter.in.rest.configuration` | What the web adapter needs to know: the tenants, their endpoints and their templates |
 | `adapter.in.rest.controller` | One web controller per kind of endpoint, registered as a route per configured endpoint ([ADR 0031](../../adr/0031-configure-endpoints-by-kind.md)); entity tags; the check of the limits per client, before the controllers |
 | `adapter.in.rest.filter` | What every request needs: identifier, CORS headers and log entry; the warning about a reverse proxy that is not configured |
+| `adapter.in.rest.jsonld` | JSON-LD and JSON: reading and checking the contexts of a tenant, and writing the documents |
 | `adapter.in.rest.problem` | Errors as `application/problem+json` ([ADR 0016](../../adr/0016-problem-details-for-errors.md)) |
 | `adapter.in.rest.mapper` | Mapping between requests and the domain model |
 | `adapter.in.rest.model` | The REST model |

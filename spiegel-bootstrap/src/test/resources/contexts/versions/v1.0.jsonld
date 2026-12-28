@@ -1,0 +1,8 @@
+{
+  "@context": {
+    "id": "@id",
+    "type": { "@id": "@type", "@container": "@set" },
+    "vb": "https://data.example.org/ns/example#",
+    "sinds": { "@id": "vb:sinds", "@type": "http://www.w3.org/2001/XMLSchema#date" }
+  }
+}
