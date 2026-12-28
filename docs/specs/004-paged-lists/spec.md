@@ -153,16 +153,16 @@ The same page as JSON, for a domain whose context has the [terms for lists](#fr-
 
 **Acceptance criteria:**
 
-- [ ] **AC-1.1** Given a large property with 250 IRIs as values and a page size of 100 When a client requests the list and follows `hydra:next` until there is none Then it has had three pages, of 100, 100 and 50 members, and every value exactly once
-- [ ] **AC-1.2** Given any page When it is read Then the list is a `hydra:Collection` with its `hydra:member`s, a `hydra:memberAssertion` with the resource and the property, and a `hydra:view` to the page; the page is a `hydra:PartialCollectionView` with `hydra:first`, with `hydra:previous` except on the first page, and with `hydra:next` except on the last
-- [ ] **AC-1.3** Given all pages of a list When their graphs are merged Then the result holds the triple of the data itself, such as `<…/id/collectie/dossier> skos:member <…/id/dossier/3>`, for every member
-- [ ] **AC-1.4** Given a list with exactly 100 or 200 members and a page size of 100 When its last page is requested Then it has 100 members and no `hydra:next`
-- [ ] **AC-1.5** Given the list without `_page`, and with `_page=1` When both are requested Then they return the same graph, in which the page is the URI with `_page=1`
-- [ ] **AC-1.6** Given one version of the data When the same page is requested on two nodes, or again after it has left the cache Then it holds the same members: they are divided over the pages in the order of their IRIs
-- [ ] **AC-1.7** Given a data source that returns the same value from two named graphs When the list is requested Then it is one member, on one page
-- [ ] **AC-1.8** Given a member with labels in several languages and a type When a page is requested Then it holds them all: `rdfs:label`, `skos:prefLabel`, `dct:title` and `rdf:type`, as for a linked resource in a description, and nothing else about the member
-- [ ] **AC-1.9** Given a page that does not exist, such as `_page=4` of three When it is requested Then the response is `404` with problem type `not-found`; the same holds for a list without members, whether or not the resource exists
-- [ ] **AC-1.10** Given `/id/collectie/dossier?_property=skos:member&_page=2` When it is requested Then `Location` is the same page under `/doc/`
+- [x] **AC-1.1** Given a large property with 250 IRIs as values and a page size of 100 When a client requests the list and follows `hydra:next` until there is none Then it has had three pages, of 100, 100 and 50 members, and every value exactly once
+- [x] **AC-1.2** Given any page When it is read Then the list is a `hydra:Collection` with its `hydra:member`s, a `hydra:memberAssertion` with the resource and the property, and a `hydra:view` to the page; the page is a `hydra:PartialCollectionView` with `hydra:first`, with `hydra:previous` except on the first page, and with `hydra:next` except on the last
+- [x] **AC-1.3** Given all pages of a list When their graphs are merged Then the result holds the triple of the data itself, such as `<…/id/collectie/dossier> skos:member <…/id/dossier/3>`, for every member
+- [x] **AC-1.4** Given a list with exactly 100 or 200 members and a page size of 100 When its last page is requested Then it has 100 members and no `hydra:next`
+- [x] **AC-1.5** Given the list without `_page`, and with `_page=1` When both are requested Then they return the same graph, in which the page is the URI with `_page=1`
+- [x] **AC-1.6** Given one version of the data When the same page is requested on two nodes, or again after it has left the cache Then it holds the same members: they are divided over the pages in the order of their IRIs
+- [x] **AC-1.7** Given a data source that returns the same value from two named graphs When the list is requested Then it is one member, on one page
+- [x] **AC-1.8** Given a member with labels in several languages and a type When a page is requested Then it holds them all: `rdfs:label`, `skos:prefLabel`, `dct:title` and `rdf:type`, as for a linked resource in a description, and nothing else about the member
+- [x] **AC-1.9** Given a page that does not exist, such as `_page=4` of three When it is requested Then the response is `404` with problem type `not-found`; the same holds for a list without members, whether or not the resource exists
+- [x] **AC-1.10** Given `/id/collectie/dossier?_property=skos:member&_page=2` When it is requested Then `Location` is the same page under `/doc/`
 
 ### Story 2: See in the description that there is more
 
@@ -172,13 +172,13 @@ The same page as JSON, for a domain whose context has the [terms for lists](#fr-
 
 **Acceptance criteria:**
 
-- [ ] **AC-2.1** Given an endpoint with SPieGeL's default queries, and a large property with more values than the page size When the description is requested Then it holds exactly the members of the first page, with their labels and types, and the link `hydra:collection` from the resource to the list, which has its `hydra:memberAssertion`
-- [ ] **AC-2.2** Given that endpoint, and a resource with as many values as the page size or fewer When the description is requested Then it holds all of them, and no link to a list. The list can still be requested
-- [ ] **AC-2.3** Given that endpoint, a ceiling of 10,000 triples and a resource with 50,000 members and little else When its description is requested Then it is complete, without the mark of [ADR 0033](../../adr/0033-data-version-from-the-store-and-incomplete-mark.md), and no answer of the data source held more than one member above the page size
-- [ ] **AC-2.4** Given a large property that also has texts, numbers or blank nodes as values When the description is requested Then these are all in it, as before this feature; only the values that are IRIs are paged
-- [ ] **AC-2.5** Given a nested blank node or a linked resource with a property that is declared as large When the description is requested Then that property is treated as any other: only the values of the resource itself are paged
-- [ ] **AC-2.6** Given an endpoint with queries of its own When the description is requested Then it holds what those queries return, no more and no less, and a link to the list of each large property of which it holds a value that is an IRI
-- [ ] **AC-2.7** Given a resource that has several large properties When its description is requested Then each has its own first values and link, and SPieGeL sent at most one query more than without large properties
+- [x] **AC-2.1** Given an endpoint with SPieGeL's default queries, and a large property with more values than the page size When the description is requested Then it holds exactly the members of the first page, with their labels and types, and the link `hydra:collection` from the resource to the list, which has its `hydra:memberAssertion`
+- [x] **AC-2.2** Given that endpoint, and a resource with as many values as the page size or fewer When the description is requested Then it holds all of them, and no link to a list. The list can still be requested
+- [x] **AC-2.3** Given that endpoint, a ceiling of 10,000 triples and a resource with 50,000 members and little else When its description is requested Then it is complete, without the mark of [ADR 0033](../../adr/0033-data-version-from-the-store-and-incomplete-mark.md), and no answer of the data source held more than one member above the page size
+- [x] **AC-2.4** Given a large property that also has texts, numbers or blank nodes as values When the description is requested Then these are all in it, as before this feature; only the values that are IRIs are paged
+- [x] **AC-2.5** Given a nested blank node or a linked resource with a property that is declared as large When the description is requested Then that property is treated as any other: only the values of the resource itself are paged
+- [x] **AC-2.6** Given an endpoint with queries of its own When the description is requested Then it holds what those queries return, no more and no less, and a link to the list of each large property of which it holds a value that is an IRI
+- [x] **AC-2.7** Given a resource that has several large properties When its description is requested Then each has its own first values and link, and SPieGeL sent at most one query more than without large properties
 
 ### Story 3: Show a list in a page
 
@@ -188,12 +188,12 @@ The same page as JSON, for a domain whose context has the [terms for lists](#fr-
 
 **Acceptance criteria:**
 
-- [ ] **AC-3.1** Given a page When it is requested with `Accept`, a format suffix or `_format`, in each format that the domain has Then it is returned in that format, with the same graph in each
-- [ ] **AC-3.2** Given a page in JSON-LD or JSON When it is read Then the first object in `@graph` is the list, with its members nested in the order of their IRIs, and the second is the resource; in all other places both have only their `id`
-- [ ] **AC-3.3** Given a context with the terms of [FR-4](#fr-4-lists-in-json-ld) When a page is read as JSON Then `data["@graph"][0].member` is always an array, and `data["@graph"][0].view.next` is an object with an `id`, or is not there
-- [ ] **AC-3.4** Given a domain without a context When a page is requested as JSON-LD Then it has the same structure with the names `hydra:member`, `hydra:view` and so on
-- [ ] **AC-3.5** Given the second of three pages When its headers are read Then `Link` has `rel="first"`, `rel="prev"` and `rel="next"`, each to that page in the same way as this one was requested: with the format suffix or `_format` if the request had it, and otherwise without
-- [ ] **AC-3.6** Given any page When its headers are read Then `rel="alternate"` and, where the format was negotiated, `Content-Location` lead to this same page in a format, such as `/doc/collectie/dossier.ttl?_property=skos:member&_page=2`
+- [x] **AC-3.1** Given a page When it is requested with `Accept`, a format suffix or `_format`, in each format that the domain has Then it is returned in that format, with the same graph in each
+- [x] **AC-3.2** Given a page in JSON-LD or JSON When it is read Then the first object in `@graph` is the list, with its members nested in the order of their IRIs, and the second is the resource; in all other places both have only their `id`
+- [x] **AC-3.3** Given a context with the terms of [FR-4](#fr-4-lists-in-json-ld) When a page is read as JSON Then `data["@graph"][0].member` is always an array, and `data["@graph"][0].view.next` is an object with an `id`, or is not there
+- [x] **AC-3.4** Given a domain without a context When a page is requested as JSON-LD Then it has the same structure with the names `hydra:member`, `hydra:view` and so on
+- [x] **AC-3.5** Given the second of three pages When its headers are read Then `Link` has `rel="first"`, `rel="prev"` and `rel="next"`, each to that page in the same way as this one was requested: with the format suffix or `_format` if the request had it, and otherwise without
+- [x] **AC-3.6** Given any page When its headers are read Then `rel="alternate"` and, where the format was negotiated, `Content-Location` lead to this same page in a format, such as `/doc/collectie/dossier.ttl?_property=skos:member&_page=2`
 
 ### Story 4: Page without harm to others
 
@@ -203,14 +203,14 @@ The same page as JSON, for a domain whose context has the [terms for lists](#fr-
 
 **Acceptance criteria:**
 
-- [ ] **AC-4.1** Given a page was returned When it is requested again within one data version, in any format Then no query is sent
-- [ ] **AC-4.2** Given a page with an `ETag` When the client sends it in `If-None-Match` Then the response is `304` as for a description; the tags of two pages, of two lists and of a list and its description differ
-- [ ] **AC-4.3** Given a new data version, or another page size When a page is requested Then it is fetched again, with another `ETag`
-- [ ] **AC-4.4** Given a page that does not exist When it is requested twice within one data version Then the second response is `404` without a query
-- [ ] **AC-4.5** Given ten requests for the same page at the same time, and nothing stored When they are answered Then one query is sent
-- [ ] **AC-4.6** Given a client that pages quickly When its requests are counted Then each page counts as one request for a description, against the same limit
-- [ ] **AC-4.7** Given a data source that is slow, down or has a full queue When a page is requested Then the response is `504`, `502` or `503`, as for a description
-- [ ] **AC-4.8** Given a page whose labels bring it above the ceiling When it is requested Then it has all its members and its `hydra:next`, and only labels are missing; the page has the mark of an incomplete description, in the RDF and in the header
+- [x] **AC-4.1** Given a page was returned When it is requested again within one data version, in any format Then no query is sent
+- [x] **AC-4.2** Given a page with an `ETag` When the client sends it in `If-None-Match` Then the response is `304` as for a description; the tags of two pages, of two lists and of a list and its description differ
+- [x] **AC-4.3** Given a new data version, or another page size When a page is requested Then it is fetched again, with another `ETag`
+- [x] **AC-4.4** Given a page that does not exist When it is requested twice within one data version Then the second response is `404` without a query
+- [x] **AC-4.5** Given ten requests for the same page at the same time, and nothing stored When they are answered Then one query is sent
+- [x] **AC-4.6** Given a client that pages quickly When its requests are counted Then each page counts as one request for a description, against the same limit
+- [x] **AC-4.7** Given a data source that is slow, down or has a full queue When a page is requested Then the response is `504`, `502` or `503`, as for a description
+- [x] **AC-4.8** Given a page whose labels bring it above the ceiling When it is requested Then it has all its members and its `hydra:next`, and only labels are missing; the page has the mark of an incomplete description, in the RDF and in the header
 
 ### Story 5: Declare a large property
 
@@ -220,14 +220,14 @@ The same page as JSON, for a domain whose context has the [terms for lists](#fr-
 
 **Acceptance criteria:**
 
-- [ ] **AC-5.1** Given a prefix and a large property in the configuration of a domain When SPieGeL has started Then descriptions and lists behave as in Stories 1 and 2
-- [ ] **AC-5.2** Given a configuration of feature 003, unchanged When SPieGeL starts Then it starts, no property is paged, and every description is as it was
-- [ ] **AC-5.3** Given large properties in the shared defaults, on a domain and on an endpoint When one of them is used Then the most specific level that names any replaces the others as a whole; an empty list on an endpoint turns paging off there
-- [ ] **AC-5.4** Given a property with a prefix that is not configured, the same property twice, or a page size below 1, above the maximum or not below the ceiling When SPieGeL starts Then it refuses the configuration and names each violation
-- [ ] **AC-5.5** Given a prefix that means something else in the domain's JSON-LD context When SPieGeL starts Then it refuses the configuration, because one name would have two meanings
-- [ ] **AC-5.6** Given a domain with large properties whose context lacks one of the terms for lists When SPieGeL starts Then it starts, and the log names the missing terms once
-- [ ] **AC-5.7** Given a request with `_property` for a property that is not declared When it is answered Then the response is `404` with problem type `not-found`, and no query is sent
-- [ ] **AC-5.8** Given `_property` empty or more than once, `_page` that is not a whole number from 1, `_page` more than once, or `_page` without `_property` When the request is answered Then the response is `400` with problem type `invalid-request`, and no query is sent
+- [x] **AC-5.1** Given a prefix and a large property in the configuration of a domain When SPieGeL has started Then descriptions and lists behave as in Stories 1 and 2
+- [x] **AC-5.2** Given a configuration of feature 003, unchanged When SPieGeL starts Then it starts, no property is paged, and every description is as it was
+- [x] **AC-5.3** Given large properties in the shared defaults, on a domain and on an endpoint When one of them is used Then the most specific level that names any replaces the others as a whole; an empty list on an endpoint turns paging off there
+- [x] **AC-5.4** Given a property with a prefix that is not configured, the same property twice, or a page size below 1, above the maximum or not below the ceiling When SPieGeL starts Then it refuses the configuration and names each violation
+- [x] **AC-5.5** Given a prefix that means something else in the domain's JSON-LD context When SPieGeL starts Then it refuses the configuration, because one name would have two meanings
+- [x] **AC-5.6** Given a domain with large properties whose context lacks one of the terms for lists When SPieGeL starts Then it starts, and the log names the missing terms once
+- [x] **AC-5.7** Given a request with `_property` for a property that is not declared When it is answered Then the response is `404` with problem type `not-found`, and no query is sent
+- [x] **AC-5.8** Given `_property` empty or more than once, `_page` that is not a whole number from 1, `_page` more than once, or `_page` without `_property` When the request is answered Then the response is `400` with problem type `invalid-request`, and no query is sent
 
 ## Functional Requirements
 

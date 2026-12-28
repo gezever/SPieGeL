@@ -1,6 +1,6 @@
 # Implementation plan: Feature 004
 
-**Status:** Approved on 2026-12-28
+**Status:** Carried out, except for the code review in a fresh session
 **Date:** 2026-12-28
 **Specification:** [Page through large properties](spec.md)
 
@@ -133,6 +133,44 @@ As built:
 
 **Proves:** the non-functional requirements.
 
+As built:
+
+- All 717 tests pass on Java 21 and on Java 27.
+- Every story was followed by hand on the development dataset in Fuseki, and Stories 1 and 2 also with the list of the trial, on both stores. By following `next`, with pages of 1,000, each of its 100,000 members was found exactly once on both. The four members with the characters of step 2 were too, with pages of 2.
+- What a store does with a limit on the size of a result was tried after all, and is no problem: see [the known limits](#known-limits).
+
+## Measured performance
+
+Measured on 2026-12-28 with the executable jar on Java 21, limited to 2 processors and a heap of 1 GB, on a laptop (Apple M5 Pro), with a stub as data source on the same machine. Each row is 1,040 requests after a warm-up. Unlike in the earlier features, the rows of a table ran at the same time, together 160 requests per second, or 120 for the last three rows of stored pages. A page has 100 members, each with a type and two labels.
+
+| Request | Median | 95th percentile | Required |
+|---|---|---|---|
+| Page, not stored: Turtle | 2.0 ms | 3.1 ms | 50 ms |
+| JSON-LD | 1.8 ms | 2.8 ms | 50 ms |
+| JSON | 1.8 ms | 2.6 ms | 50 ms |
+| Page, stored: Turtle | 0.7 ms | 1.1 ms | 50 ms |
+| JSON-LD | 0.7 ms | 1.1 ms | 50 ms |
+| JSON | 0.7 ms | 1.3 ms | 50 ms |
+| N-Triples | 0.9 ms | 2.0 ms | 50 ms |
+| RDF/XML | 2.6 ms | 4.1 ms | 50 ms |
+| RDF/JSON | 1.9 ms | 3.1 ms | 50 ms |
+| `304` for a page | 0.4 ms | 0.8 ms | 20 ms |
+| Description with three large properties of 100 members each, not stored: Turtle | 4.2 ms | 6.4 ms | 50 ms |
+| The same, stored: Turtle | 1.4 ms | 2.3 ms | |
+| JSON | 0.9 ms | 1.4 ms | |
+
+The times of what is not stored include those of the stub, so SPieGeL adds less than this. All requirements are met.
+
+With a real store, the time is that of the store. For the list of 100,000 members, not stored, the median of three pages:
+
+| Pages of 100 members | Fuseki | Virtuoso |
+|---|---|---|
+| The first | 0.59 s | 0.16 s |
+| In the middle | 0.54 s | 0.15 s |
+| The last | 0.53 s | 0.15 s |
+| Beyond the last (`404`), one request | 0.52 s | 0.17 s |
+| The description, one request | 0.32 s | 0.08 s |
+
 ## What was tried
 
 One resource with 100,000 IRIs as values of `skos:member`, in random order and some with unusual characters, plus one text and one blank node. Each member had two labels and a type. Both stores ran in Docker on a laptop (Apple M5 Pro), with their default settings. The times are medians of three to five requests, so they give an order of magnitude and no more.
@@ -157,7 +195,7 @@ With this query, the time hardly depends on the page: the store sorts the whole 
 
 - **The time for a page grows with the length of the list.** A list of a million members can take several seconds and reach the time-out, on every page that is not stored. A cursor is the way out, and changes only the URIs that clients follow.
 - **A harvester that goes through a long list makes the store sort it once per page.** The pool and the limit per client bound that.
-- **A store can have a limit on the size of a result**, such as `ResultSetMaxRows` in Virtuoso, which public endpoints often set. Whether it also cuts off the sorted subquery has not been tried. It would end a list too soon, without an error. This has to be checked for each domain that declares a large property.
+- **A store can have a limit on the size of a result**, such as `ResultSetMaxRows` in Virtuoso, which public endpoints often set. With that limit at 10,000, Virtuoso gave every page of the list of 100,000 members, so it does not count what a subquery sorts. A limit below the number of labels and types on one page would still cut off that page. Other stores have not been tried.
 - **A description that reaches the ceiling can lack the link to a list**, because the other queries are stopped. If the labels of the first members alone take more than twice the ceiling, members can be missing as well. It has its mark, and the list can still be requested.
 - **Which stores the domains use, and which properties are large in them**, has not been checked.
 

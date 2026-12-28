@@ -1,0 +1,61 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "id": "@id",
+    "type": { "@id": "@type", "@container": "@set" },
+
+    "dct": "http://purl.org/dc/terms/",
+    "ex": "http://localhost:8080/ns/example#",
+    "foaf": "http://xmlns.com/foaf/0.1/",
+    "geo": "http://www.w3.org/2003/01/geo/wgs84_pos#",
+    "hydra": "http://www.w3.org/ns/hydra/core#",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "spiegel": "https://w3id.org/spiegel/ns#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+
+    "Adres": "ex:Adres",
+    "Collectie": "ex:Collectie",
+    "Dataset": "ex:Dataset",
+    "Emissie": "ex:Emissie",
+    "Installatie": "ex:Installatie",
+    "Organisatie": "ex:Organisatie",
+    "IncompleteDescription": "spiegel:IncompleteDescription",
+
+    "label": { "@id": "rdfs:label", "@container": ["@language", "@set"] },
+    "prefLabel": { "@id": "skos:prefLabel", "@container": ["@language", "@set"] },
+    "description": { "@id": "dct:description", "@container": ["@language", "@set"] },
+    "created": { "@id": "dct:created", "@type": "xsd:date", "@container": "@set" },
+    "versionInfo": { "@id": "owl:versionInfo", "@container": "@set" },
+    "lat": { "@id": "geo:lat", "@type": "xsd:decimal", "@container": "@set" },
+    "long": { "@id": "geo:long", "@type": "xsd:decimal", "@container": "@set" },
+
+    "adres": { "@id": "ex:adres", "@type": "@id", "@container": "@set" },
+    "straat": { "@id": "ex:straat", "@container": "@set" },
+    "huisnummer": { "@id": "ex:huisnummer", "@container": "@set" },
+    "gemeente": { "@id": "ex:gemeente", "@type": "@id", "@container": "@set" },
+    "provincie": { "@id": "ex:provincie", "@type": "@id", "@container": "@set" },
+
+    "moederbedrijf": { "@id": "ex:moederbedrijf", "@type": "@id", "@container": "@set" },
+    "exploiteert": { "@id": "ex:exploiteert", "@type": "@id", "@container": "@set" },
+    "afkomstigVan": { "@id": "ex:afkomstigVan", "@type": "@id", "@container": "@set" },
+    "hoeveelheid": { "@id": "ex:hoeveelheid", "@type": "xsd:decimal", "@container": "@set" },
+    "meting": { "@id": "ex:meting", "@type": "xsd:integer", "@container": "@set" },
+
+    "page": { "@id": "foaf:page", "@type": "@id", "@container": "@set" },
+    "primaryTopic": { "@id": "foaf:primaryTopic", "@type": "@id", "@container": "@set" },
+
+    "Collection": "hydra:Collection",
+    "PartialCollectionView": "hydra:PartialCollectionView",
+    "collection": { "@id": "hydra:collection", "@type": "@id", "@container": "@set" },
+    "memberAssertion": { "@id": "hydra:memberAssertion", "@type": "@id" },
+    "subject": { "@id": "hydra:subject", "@type": "@id" },
+    "property": { "@id": "hydra:property", "@type": "@id" },
+    "member": { "@id": "hydra:member", "@type": "@id", "@container": "@set" },
+    "view": { "@id": "hydra:view", "@type": "@id" },
+    "first": { "@id": "hydra:first", "@type": "@id" },
+    "previous": { "@id": "hydra:previous", "@type": "@id" },
+    "next": { "@id": "hydra:next", "@type": "@id" }
+  }
+}

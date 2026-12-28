@@ -146,3 +146,4 @@ nav:
       - 004 Page through large properties:
           - Specification: specs/004-paged-lists/spec.md
           - Plan: specs/004-paged-lists/plan.md
+          - API contract: specs/004-paged-lists/contracts/api.md

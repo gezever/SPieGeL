@@ -59,6 +59,44 @@ inst:3 a ex:Installatie ;
   ex:afkomstigVan inst:1 ;
   ex:hoeveelheid 7.25 .
 
+# Has more members than one page, with the page size of config/application-dev.yml
+<http://localhost:8080/id/collectie/emissies> a ex:Collectie ;
+  rdfs:label "Alle emissies"@nl , "All emissions"@en ;
+  skos:member
+    <http://localhost:8080/id/emissie/1> , <http://localhost:8080/id/emissie/2> , <http://localhost:8080/id/emissie/3> ,
+    <http://localhost:8080/id/emissie/4> , <http://localhost:8080/id/emissie/5> , <http://localhost:8080/id/emissie/6> ,
+    <http://localhost:8080/id/emissie/7> , <http://localhost:8080/id/emissie/8> , <http://localhost:8080/id/emissie/9> ,
+    <http://localhost:8080/id/emissie/10> , <http://localhost:8080/id/emissie/11> , <http://localhost:8080/id/emissie/12> ,
+    <http://localhost:8080/id/emissie/13> , <http://localhost:8080/id/emissie/14> , <http://localhost:8080/id/emissie/15> ,
+    <http://localhost:8080/id/emissie/16> , <http://localhost:8080/id/emissie/17> , <http://localhost:8080/id/emissie/18> ,
+    <http://localhost:8080/id/emissie/19> , <http://localhost:8080/id/emissie/20> , <http://localhost:8080/id/emissie/21> ,
+    <http://localhost:8080/id/emissie/22> , <http://localhost:8080/id/emissie/23> , <http://localhost:8080/id/emissie/24> ,
+    <http://localhost:8080/id/emissie/25> .
+
+<http://localhost:8080/id/emissie/3> a ex:Emissie ; rdfs:label "Emissie 3"@nl .
+<http://localhost:8080/id/emissie/4> a ex:Emissie ; rdfs:label "Emissie 4"@nl .
+<http://localhost:8080/id/emissie/5> a ex:Emissie ; rdfs:label "Emissie 5"@nl .
+<http://localhost:8080/id/emissie/6> a ex:Emissie ; rdfs:label "Emissie 6"@nl .
+<http://localhost:8080/id/emissie/7> a ex:Emissie ; rdfs:label "Emissie 7"@nl .
+<http://localhost:8080/id/emissie/8> a ex:Emissie ; rdfs:label "Emissie 8"@nl .
+<http://localhost:8080/id/emissie/9> a ex:Emissie ; rdfs:label "Emissie 9"@nl .
+<http://localhost:8080/id/emissie/10> a ex:Emissie ; rdfs:label "Emissie 10"@nl .
+<http://localhost:8080/id/emissie/11> a ex:Emissie ; rdfs:label "Emissie 11"@nl .
+<http://localhost:8080/id/emissie/12> a ex:Emissie ; rdfs:label "Emissie 12"@nl .
+<http://localhost:8080/id/emissie/13> a ex:Emissie ; rdfs:label "Emissie 13"@nl .
+<http://localhost:8080/id/emissie/14> a ex:Emissie ; rdfs:label "Emissie 14"@nl .
+<http://localhost:8080/id/emissie/15> a ex:Emissie ; rdfs:label "Emissie 15"@nl .
+<http://localhost:8080/id/emissie/16> a ex:Emissie ; rdfs:label "Emissie 16"@nl .
+<http://localhost:8080/id/emissie/17> a ex:Emissie ; rdfs:label "Emissie 17"@nl .
+<http://localhost:8080/id/emissie/18> a ex:Emissie ; rdfs:label "Emissie 18"@nl .
+<http://localhost:8080/id/emissie/19> a ex:Emissie ; rdfs:label "Emissie 19"@nl .
+<http://localhost:8080/id/emissie/20> a ex:Emissie ; rdfs:label "Emissie 20"@nl .
+<http://localhost:8080/id/emissie/21> a ex:Emissie ; rdfs:label "Emissie 21"@nl .
+<http://localhost:8080/id/emissie/22> a ex:Emissie ; rdfs:label "Emissie 22"@nl .
+<http://localhost:8080/id/emissie/23> a ex:Emissie ; rdfs:label "Emissie 23"@nl .
+<http://localhost:8080/id/emissie/24> a ex:Emissie ; rdfs:label "Emissie 24"@nl .
+<http://localhost:8080/id/emissie/25> a ex:Emissie ; rdfs:label "Emissie 25"@nl .
+
 # Cannot be written as RDF/XML, because the name of a property starts with a digit
 org:43 a ex:Organisatie ;
   rdfs:label "Organisatie met een bijzondere eigenschap"@nl ;
@@ -72,4 +110,5 @@ org:43 a ex:Organisatie ;
 ex:Organisatie rdfs:label "Organisatie"@nl , "Organisation"@en .
 ex:Installatie rdfs:label "Installatie"@nl , "Installation"@en .
 ex:Emissie rdfs:label "Emissie"@nl , "Emission"@en .
+ex:Collectie rdfs:label "Collectie"@nl , "Collection"@en .
 ex:Dataset rdfs:label "Dataset"@nl , "Dataset"@en .
