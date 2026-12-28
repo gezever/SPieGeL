@@ -5,7 +5,7 @@
 
 ## Context
 
-The [core specification](../spiegel-core.md) (in Dutch) describes SPieGeL as an application that is deployed in different contexts through configuration only. The mechanism of [Cool URIs](https://www.w3.org/TR/cooluris/) is fixed: hash URIs (§4.1) and `303` URIs forwarding to one generic document (§4.2), but not `303` URIs forwarding to different documents (§4.3). The URLs are not:
+The [core specification](../spiegel-core.md) describes SPieGeL as an application that is deployed in different contexts through configuration only. The mechanism of [Cool URIs](https://www.w3.org/TR/cooluris/) is fixed: hash URIs (§4.1) and `303` URIs forwarding to one generic document (§4.2), but not `303` URIs forwarding to different documents (§4.3). The URLs are not:
 
 - datasets identify their resources with URIs of any shape, and one dataset may use several shapes;
 - how a resource's URI leads to the URL of its document differs per deployment;
