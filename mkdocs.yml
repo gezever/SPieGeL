@@ -152,3 +152,7 @@ nav:
           - Specification: specs/005-html-pages/spec.md
           - Plan: specs/005-html-pages/plan.md
           - API contract: specs/005-html-pages/contracts/api.md
+      - 006 The house style, with Flux:
+          - Specification: specs/006-house-style/spec.md
+      - 007 The place of a concept in its hierarchy:
+          - Specification: specs/007-concept-tree/spec.md
