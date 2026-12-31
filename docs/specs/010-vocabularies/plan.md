@@ -27,7 +27,7 @@ Choices 2 to 4 and 8 rest on trials that were run on 2026-12-31. [What they show
 
 ### The ceiling
 
-7. **The terms are read apart from the rest, and added at the end,** as far as there is room. So the ontology is there, whichever query is ready first (AC-4.3). A description that is being read can take twice the memory of the ceiling; for lists in pages it is three times. When there are too many terms, only their query stops. When the ontology alone is too large, all of them stop, and there are no terms.
+7. **The document and the terms are each read apart from the rest,** and added after the ontology, in that order and as far as there is room. So the ontology is there, whichever query is ready first (AC-4.3). A vocabulary that is being read can take three times the memory of the ceiling, and five times if it also has lists in pages. When there are too many terms, only their query stops. When the ontology alone is too large, all of them stop, and there are no terms.
 
 ### JSON-LD
 
@@ -64,6 +64,17 @@ spiegel:
 - **How long it takes depends on the terms of all vocabularies in the store,** because the classes have to be looked through. See [below](#measured-performance).
 - **In JSON-LD, a linked resource outside the vocabulary has an object of its own too,** next to where it is nested. That is the present rule for whatever is not nested in the resource.
 - **The core needed no change, and neither did the `Resource`,** as choice 12 says. The setting is in the configuration of both adapters.
+
+## After the code review
+
+A review in a fresh session found four points. All four were reproduced with a test before they were solved.
+
+- **A URL with the text `$document` changed the query.** The resource was filled in first, and then the document, also within the URI of the resource. The answer was a `502` instead of a `404`, and a part of the URL ended up outside the IRI (NFR-SEC-04). Both are now filled in at once.
+- **A list whose members have too many labels took the terms away,** although there was room for them. The description is now marked as incomplete after the terms are added.
+- **A document with very many triples could push out the ontology,** because both were read into the same graph. The document now has a graph of its own (choice 7).
+- **A class without a name, which is a blank node, could be there twice:** once from the query for the resource that has it, and once as the type of a linked resource. For a linked resource, such a type is now left out. This holds for every description with SPieGeL's default queries, and for the members of lists. It said nothing there, because what it stands for did not come along.
+
+The changed queries were compared with the former ones on Fuseki and Virtuoso, with 26,000 terms in the store. Apart from those types, the answers are the same, and so is the time they take.
 
 ## Measured performance
 

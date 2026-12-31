@@ -19,7 +19,7 @@ final class ListQueries {
       """
         OPTIONAL {
           ?member ?presentation ?text .
-          FILTER (?presentation IN (rdfs:label, skos:prefLabel, dct:title, rdf:type))
+          FILTER (?presentation IN (rdfs:label, skos:prefLabel, dct:title, rdf:type) && !isBlank(?text))
         }
       """;
 

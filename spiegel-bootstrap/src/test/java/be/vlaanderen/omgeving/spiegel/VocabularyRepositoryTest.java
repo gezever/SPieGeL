@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.Fragments;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
@@ -21,8 +22,12 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.Resource;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFParser;
 import org.apache.jena.vocabulary.OWL;
+import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,6 +48,9 @@ class VocabularyRepositoryTest {
   private static final int TERMS = 20;
   private static final int ALL = OF_ONTOLOGY + 3 * TERMS;
 
+  private static final LargeProperty PART =
+      new LargeProperty("ex", "https://example.org/ns/", "part", 1);
+
   private static final StubSparqlEndpoint STORE = new StubSparqlEndpoint();
 
   static {
@@ -57,6 +65,38 @@ class VocabularyRepositoryTest {
           .createResource(DOCUMENT + "#T" + i, RDFS.Class)
           .addProperty(RDFS.label, "T" + i)
           .addProperty(RDFS.comment, "Term " + i);
+    }
+    RDFParser.fromString(
+            """
+            PREFIX : <https://data.example.org/ns/blank#>
+            PREFIX ex: <https://example.org/ns/>
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            <https://data.example.org/id/ontology/blank> a [ rdfs:label "kind" ] ;
+              ex:has :A , <https://other.example/X> ; ex:part :A , :B .
+            <https://data.example.org/ns/blank> a [ rdfs:label "sort" ] ; ex:has :A .
+            :A a rdfs:Class , [ rdfs:label "type of A" ] ; rdfs:subClassOf :B ;
+              rdfs:isDefinedBy <https://data.example.org/id/ontology/blank> .
+            :B a rdfs:Class , [ rdfs:label "type of B" ] ;
+              rdfs:seeAlso <https://data.example.org/ns/blank> , <https://other.example/X> .
+            <https://other.example/X> a [ rdfs:label "type of X" ] , ex:Y .
+            """,
+            Lang.TURTLE)
+        .parse(STORE.data());
+    // The second member, which is one too many for a page, has more labels than fit
+    Resource listed = STORE.data().createResource(BASE + "/id/ontology/listed", OWL.Ontology);
+    Property part = STORE.data().createProperty(PART.iri());
+    listed.addProperty(part, STORE.data().createResource(BASE + "/part/1"));
+    Resource second = STORE.data().createResource(BASE + "/part/2");
+    listed.addProperty(part, second);
+    for (int i = 0; i < 200; i++) {
+      second.addProperty(RDFS.label, "Label " + i);
+    }
+    STORE.data().createResource(BASE + "/ns/listed#A", RDFS.Class);
+    // A document that has more to say than fits
+    STORE.data().createResource(BASE + "/id/ontology/pushed", OWL.Ontology);
+    Resource large = STORE.data().createResource(BASE + "/ns/pushed");
+    for (int i = 0; i < 100; i++) {
+      large.addProperty(RDFS.comment, "Comment " + i);
     }
   }
 
@@ -133,6 +173,63 @@ class VocabularyRepositoryTest {
     assertThat(description.graph().size()).isEqualTo(1 + 3 * TERMS);
   }
 
+  @Test
+  @DisplayName("AC-4.3 members with too many labels leave the terms in, as far as there is room")
+  void keepsTermsNextToOverflownMembers() {
+    delay("none");
+
+    Description description =
+        describe(BASE + "/id/ontology/listed", BASE + "/ns/listed", 40, List.of(PART))
+            .orElseThrow();
+
+    assertThat(description.complete()).isFalse();
+    assertThat(count(description, BASE + "/ns/listed#A")).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ontology", "none"})
+  @DisplayName("AC-4.3 a document with too many triples does not push out the ontology")
+  void keepsOntologyNextToLargeDocument(String slowest) {
+    delay(slowest.equals("none") ? "none" : BASE + "/id/ontology/pushed");
+
+    Description description =
+        describe(BASE + "/id/ontology/pushed", BASE + "/ns/pushed", 40, List.of()).orElseThrow();
+
+    assertThat(description.complete()).isFalse();
+    assertThat(description.graph().size()).isEqualTo(40);
+    assertThat(count(description, BASE + "/id/ontology/pushed")).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  @DisplayName("FR-1 a class without a name is there once, also if several queries find it")
+  void addsNoBlankTypes(boolean hasList) {
+    delay("none");
+
+    Description description =
+        describe(
+                BASE + "/id/ontology/blank",
+                BASE + "/ns/blank",
+                1_000,
+                hasList ? List.of(PART) : List.of())
+            .orElseThrow();
+
+    assertThat(types(description, BASE + "/id/ontology/blank")).isEqualTo(1);
+    assertThat(types(description, BASE + "/ns/blank")).isEqualTo(1);
+    assertThat(types(description, BASE + "/ns/blank#A")).isEqualTo(2);
+    assertThat(types(description, BASE + "/ns/blank#B")).isEqualTo(2);
+    // Of a resource outside the vocabulary, only the types with a name
+    assertThat(types(description, "https://other.example/X")).isEqualTo(1);
+  }
+
+  private static int types(Description description, String subject) {
+    return description
+        .graph()
+        .find(NodeFactory.createURI(subject), RDF.type.asNode(), Node.ANY)
+        .toList()
+        .size();
+  }
+
   private static int count(Description description, String subject) {
     return description
         .graph()
@@ -161,7 +258,8 @@ class VocabularyRepositoryTest {
           query -> !query.contains("rdfs:isDefinedBy") && query.contains("<" + ONTOLOGY + ">");
       case "document" ->
           query -> !query.contains("rdfs:isDefinedBy") && query.contains("<" + DOCUMENT + ">");
-      default -> query -> false;
+      case "none" -> query -> false;
+      default -> query -> query.contains("<" + name + "> ?property");
     };
   }
 
@@ -174,6 +272,11 @@ class VocabularyRepositoryTest {
   }
 
   private static Optional<Description> describe(String resource, int ceiling) {
+    return describe(resource, DOCUMENT, ceiling, List.of());
+  }
+
+  private static Optional<Description> describe(
+      String resource, String document, int ceiling, List<LargeProperty> large) {
     var pool = new PoolConfiguration(5, 0, Duration.ofSeconds(1));
     var queries =
         new DescriptionQueries(
@@ -181,7 +284,7 @@ class VocabularyRepositoryTest {
             true,
             Fragments.DEFAULT_QUERY,
             ceiling,
-            List.of());
+            large);
     var repository =
         new SparqlEndpointRepository(
             new SparqlEndpointConfiguration(
@@ -200,7 +303,7 @@ class VocabularyRepositoryTest {
             BASE,
             resource.substring(BASE.length(), lastSlash),
             resource.substring(lastSlash + 1),
-            DOCUMENT,
+            document,
             Map.of(),
             "example.vocabulary",
             List.of()),

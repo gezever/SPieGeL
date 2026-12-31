@@ -195,6 +195,22 @@ class VocabularyTest {
     assertThat(found.size()).isEqualTo(3);
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"$document", "$resource", "a$document", "$document$resource", "$document-x"})
+  @DisplayName("NFR-SEC-04 the name of a variable in a URL is part of that URL")
+  void keepsVariableInUrl(String model) {
+    STORE.queries().clear();
+
+    assertProblem(http.get("/ns/" + model), 404, "not-found");
+    assertThat(STORE.queries())
+        .hasSize(3)
+        .anyMatch(query -> query.contains("<" + BASE + "/id/ontology/" + model + ">"))
+        .anyMatch(query -> query.contains("<" + BASE + "/ns/" + model + ">"))
+        .noneMatch(query -> query.contains("<" + BASE + "/ns/<"));
+    assertProblem(http.get("/own/" + model), 404, "not-found");
+  }
+
   @Test
   @DisplayName("NFR-SEC-04 a query with ?document inside a text is not sent")
   void refusesDocumentInText() {

@@ -113,5 +113,6 @@ WHERE {
   OPTIONAL {
     ?value ?presentation ?text .
     FILTER (isIRI(?value) && ?presentation IN (rdfs:label, skos:prefLabel, dct:title, rdf:type))
+    FILTER (!isBlank(?text))
   }
 }

@@ -19,7 +19,7 @@ The description holds:
 | the vocabulary | as for any resource: its own triples, and blank nodes to three levels |
 | the URL of the document | the same, and `foaf:primaryTopic` to the vocabulary, if that has another URI |
 | every term, which is a resource whose URI is the URL of the document, a `#` and something after it | its own triples, blank nodes to three levels, and every list to its end |
-| resources to which these refer | their labels and types, as far as the store has them |
+| resources to which these refer | their labels and types, as far as the store has them. A type that is a blank node is left out |
 
 - **Terms have their URI in every format,** also when the document was requested with a suffix or `_format`.
 - **A withdrawn term is still there,** with what the data says about its status and its successor.

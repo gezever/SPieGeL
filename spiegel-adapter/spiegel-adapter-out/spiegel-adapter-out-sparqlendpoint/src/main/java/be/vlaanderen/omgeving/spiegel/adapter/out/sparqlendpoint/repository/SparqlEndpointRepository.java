@@ -15,7 +15,6 @@ import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -67,8 +66,8 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
           |['"].*+)""",
           Pattern.DOTALL);
 
-  private static final Map<String, Pattern> VARIABLES =
-      Map.of(RESOURCE, variable(RESOURCE), DOCUMENT, variable(DOCUMENT));
+  private static final Pattern VARIABLE =
+      Pattern.compile("[?$](" + RESOURCE + "|" + DOCUMENT + ")(?!\\w)");
 
   /** Turtle first, because N-Triples has no prefixes, and those of the query are for the client. */
   static final String ACCEPT =
@@ -76,10 +75,6 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
 
   /** No JSON-LD: its contexts would make SPieGeL fetch URLs that the data chooses (NFR-SEC-06). */
   static final Set<Lang> LANGUAGES = Set.of(Lang.NTRIPLES, Lang.TURTLE, Lang.RDFXML);
-
-  private static Pattern variable(String name) {
-    return Pattern.compile("[?$]" + name + "(?!\\w)");
-  }
 
   private final SparqlEndpointConfiguration configuration;
   private final SparqlClient client;
@@ -99,6 +94,7 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     boolean leavesOutMembers = configured.shipped() && !large.isEmpty();
     // All queries are filled in before the first is sent, so that a faulty one costs nothing.
     List<String> queries = queries(resource, profile);
+    List<String> documentQueries = documentQueries(resource, profile);
     BoundedGraph graph = new BoundedGraph(configured.maxTriples());
     List<Runnable> tasks = new ArrayList<>();
     queries.forEach(query -> tasks.add(() -> read(query, resource, graph)));
@@ -108,7 +104,10 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
       String query = fillIn(ListQueries.firstMembers(large), resource.uri());
       tasks.add(() -> read(query, resource, first));
     }
-    // Apart from the rest, which comes first when there is no room for everything
+    // The document and the terms are apart too. The resource comes first when there is no room for
+    // everything
+    BoundedGraph document = new BoundedGraph(configured.maxTriples());
+    documentQueries.forEach(query -> tasks.add(() -> read(query, resource, document)));
     BoundedGraph terms = new BoundedGraph(configured.maxTriples());
     if (configured.fragments() == Fragments.DEFAULT_QUERY) {
       String query =
@@ -116,18 +115,21 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
       tasks.add(() -> read(query, resource, terms));
     }
     pool.run(tasks, graph::isOverflown);
-    Set<String> continued;
+    Set<String> continued = Set.of();
+    // If the graph has overflown, the other queries have been stopped, and can still be writing
+    if (!graph.isOverflown()) {
+      if (leavesOutMembers) {
+        continued = addFirstMembers(graph, first, resource, large);
+      }
+      graph.addAll(document);
+      graph.addAll(terms);
+      if (first.isOverflown()) {
+        // Only now, because nothing can be added after it
+        graph.markOverflown();
+      }
+    }
     if (!leavesOutMembers) {
       continued = withLinks(graph.graph(), resource, large);
-    } else if (graph.isOverflown()) {
-      // The other query has been stopped, and can still be writing
-      continued = Set.of();
-    } else {
-      continued = addFirstMembers(graph, first, resource, large);
-    }
-    if (!graph.isOverflown()) {
-      // Otherwise the query for the terms has been stopped, and can still be writing
-      graph.addAll(terms);
     }
     Description description = graph.toDescription(continued);
     return description.graph().isEmpty() ? Optional.empty() : Optional.of(description);
@@ -161,7 +163,6 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     if (answer.isOverflown()) {
       // It is not defined what is missing. A list that is known to exist gets its link, but another
       // query to find the rest would cost more than an incomplete description is worth
-      description.markOverflown();
       continued.addAll(withLinks(found, resource, properties));
     }
     return continued;
@@ -269,10 +270,19 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
       String ofResource = leavesOutMembers ? ListQueries.withoutMembers(template, large) : template;
       queries.add(fillIn(ofResource, resource.uri(), document, resource, profile, queries.size()));
     }
-    if (configured.fragments() == Fragments.DEFAULT_QUERY && !document.equals(resource.uri())) {
-      for (int i = 0; i < templates.size(); i++) {
-        queries.add(fillIn(templates.get(i), document, document, resource, profile, i));
-      }
+    return queries;
+  }
+
+  /** The same queries for the URL of the document, if the terms in it are described too. */
+  private List<String> documentQueries(SpResource resource, Profile profile) {
+    DescriptionQueries configured = configuration.queries().get(resource.endpoint());
+    String document = resource.documentUri();
+    if (configured.fragments() != Fragments.DEFAULT_QUERY || document.equals(resource.uri())) {
+      return List.of();
+    }
+    List<String> queries = new ArrayList<>();
+    for (String template : configured.byProfile().get(profile.name())) {
+      queries.add(fillIn(template, document, document, resource, profile, queries.size()));
     }
     return queries;
   }
@@ -301,7 +311,8 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
   }
 
   /**
-   * Fills in the resource and the document as terms (NFR-SEC-04).
+   * Fills in the resource and the document as terms (NFR-SEC-04). Both at once, because a URL can
+   * hold the text {@code $document}, which is not a variable there.
    *
    * @param document the URL of the document, or {@code null} if {@code ?document} is a variable
    *     like any other
@@ -309,23 +320,40 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
    *     then end that string and change the query. Jena does not check this for an IRI.
    */
   static String fillIn(String template, String uri, String document) {
-    Map<String, String> values = new LinkedHashMap<>();
-    values.put(RESOURCE, uri);
-    if (document != null) {
-      values.put(DOCUMENT, document);
-    }
+    Map<String, String> values =
+        document == null
+            ? Map.of(RESOURCE, iri(uri))
+            : Map.of(RESOURCE, iri(uri), DOCUMENT, iri(document));
     Matcher quoted = QUOTED.matcher(template);
     while (quoted.find()) {
       String string = quoted.group("string");
-      for (String name : values.keySet()) {
-        if (string != null && VARIABLES.get(name).matcher(string).find()) {
-          throw new IllegalArgumentException("?" + name + " is inside a quoted string");
-        }
+      if (string != null) {
+        VARIABLE
+            .matcher(string)
+            .results()
+            .map(variable -> variable.group(1))
+            .filter(values::containsKey)
+            .findFirst()
+            .ifPresent(
+                name -> {
+                  throw new IllegalArgumentException("?" + name + " is inside a quoted string");
+                });
       }
     }
-    ParameterizedSparqlString query = new ParameterizedSparqlString(template);
-    values.forEach(query::setIri);
-    return query.toString();
+    return VARIABLE
+        .matcher(template)
+        .replaceAll(
+            variable ->
+                Matcher.quoteReplacement(values.getOrDefault(variable.group(1), variable.group())));
+  }
+
+  /**
+   * An IRI as it is written in a query. Jena refuses one that could end before its last character.
+   */
+  private static String iri(String uri) {
+    ParameterizedSparqlString iri = new ParameterizedSparqlString("?iri");
+    iri.setIri("iri", uri);
+    return iri.toString();
   }
 
   private void read(String query, SpResource resource, BoundedGraph description) {
