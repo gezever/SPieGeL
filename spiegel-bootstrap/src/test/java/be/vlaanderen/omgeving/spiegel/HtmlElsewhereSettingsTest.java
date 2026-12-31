@@ -24,9 +24,9 @@ class HtmlElsewhereSettingsTest {
         "https://{id}.example.org/view",
         "https://www.{id}.example.org/#{id}",
         "http://localhost:3000/{id}",
+        "http://data.example.org:8080/doc/product/{id}",
         "{base}/app/product/{id}",
-        // another scheme or port is another server
-        "http://data.example.org/doc/product/{id}",
+        // another port is another server
         "https://data.example.org:8443/doc/product/{id}",
       })
   @DisplayName("AC-4.1 to AC-4.3, AC-4.8 a document endpoint can have its HTML elsewhere")
@@ -97,6 +97,10 @@ class HtmlElsewhereSettingsTest {
         "/doc/{concept}/{id} | {base}/?uri={resource} | front",
         "/doc/{concept}/{id} | https://DATA.example.org/app/{id} | other",
         "/doc/{concept}/{id} | https://data.example.org:443/app/{id} | other",
+        // a proxy often redirects from http to https, or the other way round
+        "/doc/{concept}/{id} | http://data.example.org/app/{id} | other",
+        "/doc/{concept}/{id} | http://data.example.org:80/app/{id} | other",
+        "/doc/{concept}/{id} | http://{concept}.example.org/app/{id} | other",
         "/doc/{concept}/{id} | https://{concept}.example.org/app/{id} | other",
         "/doc/{concept:[a-z]+}/{id} | https://{concept}.example.org/app/{id} | other",
         "/doc/{concept}/{id} | https://{concept}.example.org/ | front",
@@ -163,6 +167,23 @@ class HtmlElsewhereSettingsTest {
           .asString()
           .contains("to endpoint 'other' (/app/{id:[0-9a-z ]+})");
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{base}/context/{id}",
+        "{base}/assets/{id}",
+        "{base}/assets/view/{id}",
+        "https://data.example.org/context/{id}"
+      })
+  @DisplayName("AC-4.6 a location where SPieGeL has its own files is refused")
+  void refusesOwnFiles(String html) throws IOException {
+    assertThat(map("https://data.example.org", "/doc/product/{id}", html).violations())
+        .singleElement()
+        .asString()
+        .startsWith("tenant 'example': the html '" + html + "' of endpoint 'product'")
+        .contains("belongs to SPieGeL");
   }
 
   @Test

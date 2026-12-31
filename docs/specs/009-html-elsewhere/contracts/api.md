@@ -16,7 +16,7 @@ What this feature changes for a document endpoint that has the setting `html`. A
 | has no `Accept`, or only ranges such as `*/*` and `text/*` | the data, in the first format that fits: Turtle, JSON-LD, JSON, N-Triples, RDF/XML, RDF/JSON |
 | uses the suffix or the `_format` of a format for data | that format, whatever its `Accept` |
 | uses `.html` or `_format=html` | SPieGeL's own page |
-| asks for a page of a [list](../../004-paged-lists/contracts/api.md) | that page from SPieGeL, in HTML too |
+| asks for a page of a [list](../../004-paged-lists/contracts/api.md) | that page from SPieGeL, in HTML too. Its link to the resource has `.html` |
 
 A client that prefers RDF/XML and also names `text/html` is redirected if RDF/XML cannot express the description.
 
@@ -35,12 +35,14 @@ Response `303 See Other`, without a body:
 | Status | Condition |
 |---|---|
 | 404 | the client would be redirected, and a value in the path has a segment `.` or `..`, encoded or not; or a value for the host has anything but letters, digits and hyphens, or begins or ends with a hyphen. With `Vary: Accept` |
+| 400 | the client would be redirected, and the location would be longer than 7,000 characters. With `Vary: Accept` |
 
 ## Redirect endpoints
 
 **Spec requirement:** AC-5.1 to AC-5.3 and AC-5.7.
 
-- The `404` above also holds for a redirect endpoint that leads to another host. Within the domain, a value with `..` is passed on, as before.
+- The `404` above also holds for a redirect endpoint that leads to another host, or on a domain whose public address has a path. On other domains, a value with `..` is passed on within the domain, as before.
+- The `400` above holds for every redirect endpoint.
 - A value after the `?` or `#` of a location stays one value: `a&b` becomes `a%26b`, and `a+b` becomes `a%2Bb`. What was sent encoded stays as it is.
 - The query string and the format suffix of the request are still passed on.
 

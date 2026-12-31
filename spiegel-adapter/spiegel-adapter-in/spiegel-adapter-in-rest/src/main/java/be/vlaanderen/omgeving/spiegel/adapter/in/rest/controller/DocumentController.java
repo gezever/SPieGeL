@@ -172,17 +172,16 @@ final class DocumentController implements EndpointController {
 
   /** Sends a client on to the page in another application, without looking whether it exists. */
   private ResponseEntity<byte[]> redirect(EndpointRoute.Requested requested, SpResource resource) {
-    String location =
-        endpoint
-            .html()
-            .expand(route.tenant().base(), requested.variables(), resource.uri())
-            .orElseThrow(() -> new ProblemException(ProblemType.NOT_FOUND).varyingOnAccept());
-    return ResponseEntity.status(HttpStatus.SEE_OTHER)
-        .cacheControl(CacheControl.maxAge(route.tenant().maxAge()).cachePublic())
-        .varyBy(HttpHeaders.ACCEPT)
-        // As text, because a URI object would refuse or rewrite some values that clients send
-        .header(HttpHeaders.LOCATION, location)
-        .build();
+    try {
+      String location =
+          endpoint
+              .html()
+              .expand(route.tenant().base(), requested.variables(), resource.uri())
+              .orElseThrow(() -> new ProblemException(ProblemType.NOT_FOUND));
+      return Redirects.to(location, route.tenant()).varyBy(HttpHeaders.ACCEPT).build();
+    } catch (ProblemException problem) {
+      throw problem.varyingOnAccept();
+    }
   }
 
   /**
@@ -226,7 +225,9 @@ final class DocumentController implements EndpointController {
 
   private ETag tag(Answer answer, String version, Format format) {
     String part = answer.page() == null ? answer.profile().name() : answer.page().uri();
-    String pageVersion = route.tenant().pages().version();
+    // The page of a list has a link that depends on where the page of the resource is
+    boolean linksToOwnPage = answer.page() != null && endpoint.html() != null;
+    String pageVersion = route.tenant().pages().version() + (linksToOwnPage ? " own" : "");
     return EntityTag.of(version, answer.resource(), part, format, pageVersion);
   }
 
@@ -254,7 +255,16 @@ final class DocumentController implements EndpointController {
             jsonLd == null ? null : new String(jsonLd, StandardCharsets.UTF_8));
     return answer.page() == null
         ? pages.describe(route.tenant(), answer.resource(), description, links)
-        : pages.list(route.tenant(), answer.resource(), answer.page(), description, links);
+        : pages.list(
+            route.tenant(),
+            answer.resource(),
+            answer.page(),
+            description,
+            // Without a format, a visitor would leave for the other application
+            endpoint.html() == null
+                ? answer.resource().documentUri()
+                : answer.resource().documentUri() + Format.HTML.suffix(),
+            links);
   }
 
   /**

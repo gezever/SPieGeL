@@ -162,7 +162,7 @@ Another application can have a better page for some resources. Give these a docu
 - **SPieGeL's own page stays** at the URL with `.html`. The other application can link to it.
 - **A client that accepts everything, such as `curl`, gets Turtle here**, and HTML from other endpoints.
 - `html` starts with `{base}` or an `http(s)` address, and has a path. It can have the variables of `path`, and `{resource}`, the whole URI of the resource, as in `https://viewer.example.org/?uri={resource}`.
-- **A variable in the host**, as in `https://{concept}.example.org/`, has to be followed by at least two fixed names. Otherwise a link to your domain could lead to any site. This also holds for the `location` of a redirect endpoint.
+- **A variable in the host**, as in `https://{concept}.example.org/`, has to be followed by at least two fixed names. Otherwise a link to your domain could lead to any site. Use a domain of your own: in one such as `github.io`, anyone can register a name. This also holds for the `location` of a redirect endpoint.
 - **An application on the same host**, at `{base}/app/{id}`, needs a path that no endpoint of the domain answers. With an endpoint at `/{concept}/{id}`, use a pattern such as `/{concept:(?!app$).*}/{id}`.
 - The address has to follow from the path or the URI. SPieGeL does not look in the data for it, nor whether the resource exists.
 

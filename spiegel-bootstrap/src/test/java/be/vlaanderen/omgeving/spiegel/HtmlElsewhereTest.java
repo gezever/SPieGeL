@@ -236,7 +236,15 @@ class HtmlElsewhereTest {
 
     assertThat(page.statusCode()).isEqualTo(200);
     assertThat(header(page, "Content-Type")).startsWith("text/html");
-    assertThat(page.body()).isEqualTo(http.browse("/plain" + list).body());
+    // The same page, except that the way back is to SPieGeL's own page of the resource
+    String back = "https://data.example.org/doc/product/7";
+    assertThat(Jsoup.parse(page.body()).select("h1 a, h1 + * a").eachAttr("href"))
+        .contains(back + ".html");
+    assertThat(page.body())
+        .isEqualTo(
+            http.browse("/plain" + list)
+                .body()
+                .replace("\"" + back + "\"", "\"" + back + ".html\""));
     assertThat(header(http.get(list, "Accept", "*/*"), "Content-Type")).startsWith("text/turtle");
   }
 
@@ -291,6 +299,21 @@ class HtmlElsewhereTest {
     assertThat(header(response, "Location")).isNull();
     assertThat(String.join(",", response.headers().allValues("Vary"))).contains("Accept");
     assertThat(STORE.queries()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("AC-5.3 a location that does not fit in the headers gives 400, and no error 500")
+  void refusesLongLocation() {
+    // Every comma takes three characters in a query
+    assertThat(http.browse("/found/" + ",".repeat(2_000)).statusCode()).isEqualTo(303);
+    for (int commas : List.of(2_400, 2_600, 3_000, 7_000)) {
+      var response = http.browse("/found/" + ",".repeat(commas));
+
+      assertThat(response.statusCode()).as("%d commas", commas).isEqualTo(400);
+      assertThat(header(response, "Content-Type")).startsWith("text/html");
+      assertThat(header(response, "Access-Control-Allow-Origin")).isEqualTo("*");
+      assertThat(header(response, "Vary")).contains("Accept");
+    }
   }
 
   @Test

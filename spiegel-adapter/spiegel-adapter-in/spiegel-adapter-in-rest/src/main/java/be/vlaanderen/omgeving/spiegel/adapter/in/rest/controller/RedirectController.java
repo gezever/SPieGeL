@@ -5,9 +5,6 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 
@@ -44,11 +41,7 @@ final class RedirectController implements EndpointController {
             .expand(route.tenant().base(), requested.variables())
             .orElseThrow(() -> new ProblemException(ProblemType.NOT_FOUND));
     String suffix = requested.format() == null ? "" : requested.format().suffix();
-    // As text, because a URI object would refuse or rewrite some values that clients send.
-    return ResponseEntity.status(HttpStatus.SEE_OTHER)
-        .cacheControl(CacheControl.maxAge(route.tenant().maxAge()).cachePublic())
-        .header(HttpHeaders.LOCATION, extend(target, suffix, request.getQueryString()))
-        .build();
+    return Redirects.to(extend(target, suffix, request.getQueryString()), route.tenant()).build();
   }
 
   /** Adds a suffix to the path of a URL, and a query string to its query. */

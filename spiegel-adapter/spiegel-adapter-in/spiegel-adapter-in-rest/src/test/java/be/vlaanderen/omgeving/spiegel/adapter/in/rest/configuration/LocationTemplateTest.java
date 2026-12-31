@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -79,13 +80,15 @@ class LocationTemplateTest {
   }
 
   @Test
-  @DisplayName("AC-5.2 an application next to the domain, on the same host, is not the domain")
-  void looksAtPathOfBase() {
+  @DisplayName("AC-5.2 a value cannot lead out of a domain whose public address has a path")
+  void staysBelowPathOfBase() {
     URI base = URI.create("https://data.example.org/sub");
-    Map<String, String> dots = Map.of("v", "..");
+    Map<String, String> dots = Map.of("v", "%2e%2e/%2e%2e/admin");
 
-    assertThat(location("https://data.example.org/sub/{v}").expand(base, dots)).isPresent();
-    assertThat(location("https://data.example.org/subway/{v}").expand(base, dots)).isEmpty();
+    for (String template : List.of("/{v}", "{base}/doc/{v}", "https://data.example.org/sub/{v}")) {
+      assertThat(location(template).expand(base, dots)).as(template).isEmpty();
+      assertThat(location(template).expand(base, Map.of("v", "a..b"))).as(template).isPresent();
+    }
   }
 
   @ParameterizedTest

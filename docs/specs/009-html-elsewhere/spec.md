@@ -204,6 +204,7 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 | The resource does not exist, program | `404`, as before |
 | The other application is out of order | `303`; the browser shows its error. The `.html` URL still works |
 | `.` or `..` in the path, or a value that cannot be in a host name | `404`, `not-found` |
+| A path that gives a location of more than 7,000 characters | `400`, `invalid-request` |
 | No format that fits `Accept` | `406`, as before |
 | A wrong location in the configuration | SPieGeL does not start, and says why |
 

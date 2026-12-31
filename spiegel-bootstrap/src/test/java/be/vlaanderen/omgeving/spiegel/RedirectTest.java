@@ -146,6 +146,24 @@ class RedirectTest {
     assertThat(header(response, "Location")).isEqualTo(location);
   }
 
+  @Test
+  @DisplayName("Feature 009 a location that does not fit in the headers gives 400")
+  void refusesLongLocation() {
+    for (int length = 1_900; length <= 7_800; length += 100) {
+      var encoded = http.get("/elsewhere/" + ",".repeat(length));
+      var asSent = http.get("/id/organisatie/" + "a".repeat(length));
+
+      assertThat(encoded.statusCode()).as("%d", length).isEqualTo(length <= 2_300 ? 303 : 400);
+      assertThat(asSent.statusCode()).as("%d", length).isEqualTo(length <= 6_900 ? 303 : 400);
+    }
+    assertProblem(http.get("/elsewhere/" + ",".repeat(3_000)), 400, "invalid-request");
+    // Also when only the query string makes it long
+    assertProblem(
+        http.get("/elsewhere/" + ",".repeat(2_000) + "?x=" + "a".repeat(1_500)),
+        400,
+        "invalid-request");
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {

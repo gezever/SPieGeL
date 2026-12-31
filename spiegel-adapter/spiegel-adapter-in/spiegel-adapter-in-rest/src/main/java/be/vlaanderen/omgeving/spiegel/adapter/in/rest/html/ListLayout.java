@@ -40,12 +40,14 @@ final class ListLayout {
   }
 
   /**
+   * @param resourceUrl the URL of the page of the resource
    * @param incomplete whether the description leaves something out
    */
-  ListPageContent content(Names names, ValueOrder order, Links links, boolean incomplete) {
+  ListPageContent content(
+      Names names, ValueOrder order, String resourceUrl, Links links, boolean incomplete) {
     return new ListPageContent(
         names.ofTerm(NodeFactory.createURI(resource.uri())),
-        resource.documentUri(),
+        resourceUrl,
         names.ofProperty(NodeFactory.createURI(property())),
         page.number(),
         incomplete,

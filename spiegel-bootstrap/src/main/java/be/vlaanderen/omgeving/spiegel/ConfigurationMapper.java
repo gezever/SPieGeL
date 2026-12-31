@@ -660,6 +660,17 @@ final class ConfigurationMapper {
               || document.html() == null) {
             return;
           }
+          Map.of(
+                  JsonLdContexts.FOLDER, "JSON-LD contexts",
+                  Assets.FOLDER, "the files of its pages")
+              .forEach(
+                  (folder, what) -> {
+                    if (document.html().isBelow(base, document.path(), folder)) {
+                      violations.add(
+                          "%s: the html '%s' of endpoint '%s' leads to a path that belongs to SPieGeL, for %s"
+                              .formatted(where, document.html(), name, what));
+                    }
+                  });
           endpoints.forEach(
               (otherName, other) -> {
                 boolean withSuffix = !(other instanceof EndpointConfiguration.Sparql);

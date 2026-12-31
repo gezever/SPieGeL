@@ -36,7 +36,8 @@ public final class LocationTemplate {
 
   /**
    * What has to follow the last variable in a host: two whole names at least, so that the domain is
-   * one that the configuration chose. The last is not a number, which would make it an IP address.
+   * one that the configuration chose. It cannot tell whether others can get a name in that domain,
+   * as in {@code github.io}. The last is not a number, which would make it an IP address.
    */
   private static final Pattern REST_OF_HOST =
       Pattern.compile("[A-Za-z0-9-]*(?:\\.[A-Za-z0-9-]+)+\\.[A-Za-z][A-Za-z0-9-]*");
@@ -131,7 +132,8 @@ public final class LocationTemplate {
 
   /**
    * Fills in a location for a client that is sent on, whatever it asked for. If that is within the
-   * tenant, a value may have a segment {@code ..}, because it leads to SPieGeL again.
+   * tenant, and the tenant has the whole host, a value may have a segment {@code ..}, because it
+   * leads to SPieGeL again.
    *
    * @param base the public address of the tenant
    * @param variables a value for every placeholder but the base, as sent
@@ -208,14 +210,30 @@ public final class LocationTemplate {
     return !last.isEmpty() && endpoint.overlaps(path(segments));
   }
 
+  /**
+   * Whether the location is below a folder of a tenant, that is, in a segment that is plain text.
+   *
+   * @see #canLeadTo
+   */
+  public boolean isBelow(URI base, PathTemplate from, String folder) {
+    if (address != null && !canBeOn(base, from)) {
+      return false;
+    }
+    List<String> segments = segmentsOnTenant(base, from);
+    return segments != null && segments.size() > 1 && segments.getFirst().equals(folder);
+  }
+
   private static PathTemplate path(List<String> segments) {
     return PathTemplate.parse("/" + String.join("/", segments));
   }
 
-  /** Whether the address, with some values, is the scheme, host and port of a tenant. */
+  /** Whether the address, with some values, is the server of a tenant. */
   private boolean canBeOn(URI base, PathTemplate from) {
-    if (!address.scheme().equalsIgnoreCase(base.getScheme())
-        || port(address.scheme(), address.port()) != port(address.scheme(), base.getPort())) {
+    int port = port(address.scheme(), address.port());
+    int portOfBase = port(base.getScheme(), base.getPort());
+    // A proxy often sends http to https, or the other way round, so these are one server
+    boolean usual = (port == 80 || port == 443) && (portOfBase == 80 || portOfBase == 443);
+    if (port != portOfBase && !usual) {
       return false;
     }
     String shape = "\\Q" + address.host().replace(name -> "\\E([A-Za-z0-9-]+)\\Q") + "\\E";
@@ -274,21 +292,22 @@ public final class LocationTemplate {
     return segments;
   }
 
-  /** Whether the location is below the address of a tenant, whatever the values. */
+  /**
+   * Whether the location is on the address of a tenant, whatever the values. That of a tenant with
+   * a path does not count, because a value could lead out of that path.
+   */
   private boolean leadsTo(URI base) {
-    if (address == null) {
-      return true;
+    if (!base.getRawPath().isEmpty()) {
+      return false;
     }
-    String text = template.text();
-    return address.scheme().equalsIgnoreCase(base.getScheme())
-        && address.host().text().equalsIgnoreCase(base.getHost())
-        && port(address.scheme(), address.port()) == port(address.scheme(), base.getPort())
-        && text.substring(text.indexOf('/', text.indexOf("://") + 3))
-            .startsWith(base.getRawPath() + "/");
+    return address == null
+        || (address.scheme().equalsIgnoreCase(base.getScheme())
+            && address.host().text().equalsIgnoreCase(base.getHost())
+            && port(address.scheme(), address.port()) == port(address.scheme(), base.getPort()));
   }
 
   private static int port(String scheme, int port) {
-    return port >= 0 ? port : "https".equals(scheme) ? 443 : 80;
+    return port >= 0 ? port : "https".equalsIgnoreCase(scheme) ? 443 : 80;
   }
 
   /**

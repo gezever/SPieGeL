@@ -63,6 +63,17 @@ spiegel:
 - **The check of the host does not look at capitals** (choice 12). On `data.example.org`, a pattern that leaves out `data` is enough, although a browser reads `DATA` as the same host.
 - **The checks of choice 11 came with step 1,** because the class that fills in a location does them when it reads one.
 
+## After the code review
+
+A review in a fresh session found six points. The first five were reproduced with a test before they were solved.
+
+- **The page of a list led to the other application,** through the link to its resource. It now links to the `.html` URL, so that a visitor can stay within SPieGeL (Story 3). The entity tag of these pages depends on the setting; those of all others do not (choice 14).
+- **A location could be below `/context/` or `/assets/`,** where SPieGeL has its own files. That is now refused at the start.
+- **`http://` on a domain with `https://` counted as another server,** although a proxy often sends one to the other. The check of choice 12 now takes them for the same server if both use the usual port.
+- **A long value gave a `500` without a body.** Encoding can make a location three times as long as what was sent, and Tomcat has 8 kB for the headers of a response. A location above 7,000 characters now gives `400`.
+- **A value with `..` could lead out of a domain whose public address has a path,** to another part of the same host. This was so before this feature. Such a value now gives `404` there.
+- **A host such as `https://{concept}.github.io/` is accepted,** although anyone can register a name there. SPieGeL cannot tell which domains are shared, so the README warns against it.
+
 ## Measured performance
 
 Measured on 2026-12-31 with the executable jar on Java 27, on a laptop (Apple M5 Pro) that was also used for other things. Each row is 1,000 requests over one connection, after 4,000 to warm up, with a small server in the place of the data source.
