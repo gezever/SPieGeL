@@ -7,6 +7,8 @@
 # right answer on Virtuoso, and the tests only use Jena. So after a change, try it there too:
 # - the terms are found by what is said about them. By the start of their URI alone, a store reads
 #   all its data;
+# - what follows is there twice, for the terms with rdfs:isDefinedBy and for those with a class. With
+#   both in one SELECT, it takes five times as long;
 # - one level is rdf:rest*/!rdf:rest. A filter on the property takes six times as long;
 # - there is no isIRI(?term). The start of the URI ensures that, and the check takes 55 ms.
 PREFIX dct: <http://purl.org/dc/terms/>
@@ -22,54 +24,91 @@ CONSTRUCT {
 }
 WHERE {
   {
-    SELECT DISTINCT ?term
-    WHERE {
-      {
+    {
+      SELECT DISTINCT ?term
+      WHERE {
         VALUES ?ontology { ?resource ?document }
         ?term rdfs:isDefinedBy ?ontology .
+        FILTER (?term != ?resource && STRSTARTS(STR(?term), CONCAT(STR(?document), "#")))
       }
-      UNION
-      {
+    }
+    {
+      ?term ?property ?value .
+      BIND (?term AS ?subject)
+    }
+    UNION
+    {
+      ?term ?p1 ?node1 .
+      FILTER isBlank(?node1)
+      ?node1 rdf:rest* ?subject .
+      ?subject ?property ?value .
+    }
+    UNION
+    {
+      ?term ?p1 ?node1 .
+      FILTER isBlank(?node1)
+      ?node1 rdf:rest*/!rdf:rest ?node2 .
+      FILTER isBlank(?node2)
+      ?node2 rdf:rest* ?subject .
+      ?subject ?property ?value .
+    }
+    UNION
+    {
+      ?term ?p1 ?node1 .
+      FILTER isBlank(?node1)
+      ?node1 rdf:rest*/!rdf:rest ?node2 .
+      FILTER isBlank(?node2)
+      ?node2 rdf:rest*/!rdf:rest ?node3 .
+      FILTER isBlank(?node3)
+      ?node3 rdf:rest* ?subject .
+      ?subject ?property ?value .
+    }
+  }
+  UNION
+  {
+    {
+      SELECT DISTINCT ?term
+      WHERE {
         VALUES ?class {
           rdfs:Class rdfs:Datatype rdf:Property
           owl:Class owl:ObjectProperty owl:DatatypeProperty owl:AnnotationProperty
           sh:NodeShape sh:PropertyShape
         }
         ?term rdf:type ?class .
+        FILTER (?term != ?resource && STRSTARTS(STR(?term), CONCAT(STR(?document), "#")))
       }
-      FILTER (?term != ?resource && STRSTARTS(STR(?term), CONCAT(STR(?document), "#")))
     }
-  }
-  {
-    ?term ?property ?value .
-    BIND (?term AS ?subject)
-  }
-  UNION
-  {
-    ?term ?p1 ?node1 .
-    FILTER isBlank(?node1)
-    ?node1 rdf:rest* ?subject .
-    ?subject ?property ?value .
-  }
-  UNION
-  {
-    ?term ?p1 ?node1 .
-    FILTER isBlank(?node1)
-    ?node1 rdf:rest*/!rdf:rest ?node2 .
-    FILTER isBlank(?node2)
-    ?node2 rdf:rest* ?subject .
-    ?subject ?property ?value .
-  }
-  UNION
-  {
-    ?term ?p1 ?node1 .
-    FILTER isBlank(?node1)
-    ?node1 rdf:rest*/!rdf:rest ?node2 .
-    FILTER isBlank(?node2)
-    ?node2 rdf:rest*/!rdf:rest ?node3 .
-    FILTER isBlank(?node3)
-    ?node3 rdf:rest* ?subject .
-    ?subject ?property ?value .
+    {
+      ?term ?property ?value .
+      BIND (?term AS ?subject)
+    }
+    UNION
+    {
+      ?term ?p1 ?node1 .
+      FILTER isBlank(?node1)
+      ?node1 rdf:rest* ?subject .
+      ?subject ?property ?value .
+    }
+    UNION
+    {
+      ?term ?p1 ?node1 .
+      FILTER isBlank(?node1)
+      ?node1 rdf:rest*/!rdf:rest ?node2 .
+      FILTER isBlank(?node2)
+      ?node2 rdf:rest* ?subject .
+      ?subject ?property ?value .
+    }
+    UNION
+    {
+      ?term ?p1 ?node1 .
+      FILTER isBlank(?node1)
+      ?node1 rdf:rest*/!rdf:rest ?node2 .
+      FILTER isBlank(?node2)
+      ?node2 rdf:rest*/!rdf:rest ?node3 .
+      FILTER isBlank(?node3)
+      ?node3 rdf:rest* ?subject .
+      ?subject ?property ?value .
+    }
   }
   OPTIONAL {
     ?value ?presentation ?text .
