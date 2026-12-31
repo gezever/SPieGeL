@@ -164,3 +164,5 @@ nav:
           - Specification: specs/009-html-elsewhere/spec.md
           - Plan: specs/009-html-elsewhere/plan.md
           - API contract: specs/009-html-elsewhere/contracts/api.md
+      - 010 Look up the terms of a vocabulary:
+          - Specification: specs/010-vocabularies/spec.md

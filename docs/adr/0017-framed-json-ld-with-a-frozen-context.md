@@ -80,3 +80,5 @@ The same holds for `application/json`. A web developer reads `data["@graph"][0].
 - **Classes and datatypes get terms too**, as in the example above. Decision 2 names predicates only.
 - **The generator comes later**, with `spiegel-tools`. Until then contexts are written by hand. A tenant without one gets the same structure with prefixed names, and no `application/json`.
 - **Contexts have a setting of their own**, and are not served by an endpoint of the kind `static` ([ADR 0031](0031-configure-endpoints-by-kind.md)), because SPieGeL has to understand them.
+
+*Amended on 2026-12-31*, with [feature 010](../specs/010-vocabularies/spec.md#questions-and-answers): **in a document with its hash URIs, every term has an object of its own in `@graph`**, after the resource and ordered by IRI. Elsewhere it has only its `id`. Nesting (decision 1) suits one resource with its details. In a vocabulary, where terms refer to each other, it wrote 300 terms 816 times, and nine of them only deep inside another.

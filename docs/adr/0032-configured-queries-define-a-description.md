@@ -33,3 +33,5 @@ This replaces decision 2 of ADR 0006, and its consequence that incoming relation
 - Incoming relations in a description do not replace the paged lists of [ADR 0015](0015-paged-lists-as-resources.md), which remain the way to go through a large number of them.
 - A description can have more than one subject. JSON-LD is therefore an array of objects, with the resource first ([ADR 0017](0017-framed-json-ld-with-a-frozen-context.md), amended).
 - A description is not necessarily what an event stream publishes for the same resource. Both still use the same URIs and come from the same data.
+
+*Amended on 2026-12-31*, with [feature 010](../specs/010-vocabularies/spec.md#questions-and-answers): there is a second default query, for the terms of a document with its hash URIs ([ADR 0031](0031-configure-endpoints-by-kind.md), decision 4). It fetches blank nodes to three levels too, and every list to its end (decision 5).

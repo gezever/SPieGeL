@@ -205,3 +205,9 @@ flowchart LR
 
 - **A document endpoint can have a location for its HTML** (decision 2), in another application. This is not the forwarding to different documents of Cool URIs §4.3: the `id` URI still leads to one document, whatever the client accepts.
 - **A value cannot change where a location on another host leads** (decision 5): it stays one value in a query, and a segment `.` or `..` gives `404`. The host of a location can have a variable, if at least two fixed names follow it, as in `https://{concept}.example.org/`. Its value is then letters, digits and hyphens only; anything else gives `404`.
+
+*Amended on 2026-12-31*, with [feature 010](../specs/010-vocabularies/spec.md#questions-and-answers), for documents with their hash URIs (decision 4):
+
+- **A fragment is found by what the data says about it**: `rdfs:isDefinedBy`, with the resource of the template or the document as its value, or a class of RDFS, OWL or SHACL. Only then does the start of its URI count. A fragment with neither is not in the description.
+- **A query of the configuration gets `?document`**, the document's own URL, next to `?resource`, on these endpoints only.
+- **The `Resource` does not say whether the fragments are included** (decision 11). The adapters know it from the configuration of the endpoint, and the core has no use for it.
