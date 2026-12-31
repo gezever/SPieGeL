@@ -1,6 +1,6 @@
 # Feature 010: Look up the terms of a vocabulary
 
-**Status:** Approved on 2026-12-31, with the proposed answers to the seven [questions](#questions-and-answers)
+**Status:** Approved on 2026-12-31, with the proposed answers to the seven [questions](#questions-and-answers). See the [plan](plan.md)
 **Created:** 2026-12-31
 **Branch:** `010-vocabularies`
 
@@ -193,7 +193,7 @@ A term is a resource whose URI is the URL of the document, a `#`, and something 
 
 ## Non-Functional Requirements
 
-- **Performance:** the targets of NFR-PERF-01 hold for a vocabulary of 300 terms, next to 500,000 triples of other data. The query for the terms took 129 ms on Virtuoso in the first trial, where 100 ms is allowed. A later form takes 22 ms.
+- **Performance:** the targets of NFR-PERF-01 hold for a vocabulary of 300 terms, next to 500,000 triples of other data. The query for the terms took 129 ms on Virtuoso in the first trial, where 100 ms is allowed. The form in the [plan](plan.md#what-was-tried) takes 22 ms.
 - **Stores:** the default queries give the same description on Fuseki and on Virtuoso, apart from labels that a store holds of itself. They are standard SPARQL 1.1.
 - **Security:** the URL of the document is filled in as a term, never as text (NFR-SEC-04).
 
