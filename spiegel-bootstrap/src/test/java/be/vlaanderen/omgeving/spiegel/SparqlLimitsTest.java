@@ -234,8 +234,7 @@ class SparqlLimitsTest {
 
     // An entry is written after its response, so one of another test can still come in between
     String hashes =
-        String.join(
-            "|", hash(query), hash("ASK { } # confidential"), hash("ASK confidential"));
+        String.join("|", hash(query), hash("ASK { } # confidential"), hash("ASK confidential"));
     Pattern own = Pattern.compile(hashes);
     List<String> entries =
         await()

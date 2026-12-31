@@ -15,6 +15,8 @@ import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Supplier;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
@@ -27,8 +29,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.context.request.ServletWebRequest;
 
 /**
- * Answers the queries that callers send to a SPARQL endpoint. {@link EndpointRegistrar} creates and
- * registers it.
+ * Answers the queries that callers send to a SPARQL endpoint, and says what it can do in the answer
+ * to a {@code GET} without a query. {@link EndpointRegistrar} creates and registers it.
  *
  * <p>A response only begins when the whole result is there, up to the limits. A data source that
  * fails halfway thus still gives an error, and never a part with status {@code 200}.
@@ -43,6 +45,7 @@ final class SparqlController implements EndpointController {
   private final QueryHash queryHash;
   private final LargeResponses largeResponses;
   private final List<Format> graphFormats;
+  private final QueryResult description;
 
   SparqlController(
       EndpointRoute route,
@@ -61,6 +64,11 @@ final class SparqlController implements EndpointController {
     this.largeResponses = largeResponses;
     this.graphFormats =
         Format.of(route.tenant()).stream().filter(format -> format != Format.HTML).toList();
+    this.description =
+        new Triples(
+            ServiceDescription.of(
+                route.tenant().base().toString() + endpoint.path(), endpoint, graphFormats),
+            true);
   }
 
   @Override
@@ -77,10 +85,20 @@ final class SparqlController implements EndpointController {
       throws HttpRequestMethodNotSupportedException,
           HttpMediaTypeNotSupportedException,
           IOException {
-    SparqlQuery query =
-        QueryRequest.read(request.getRequest())
-            .orElseThrow(
-                () -> new ProblemException(ProblemType.INVALID_REQUEST, "There is no query."));
+    boolean negotiated = FormatNegotiation.parameter(request) == null;
+    Optional<SparqlQuery> query = QueryRequest.read(request.getRequest());
+    if (query.isEmpty()) {
+      return answer(request, () -> description, negotiated, graphFormats);
+    }
+    PreparedQuery prepared = prepare(request, query.get());
+    return answer(
+        request,
+        () -> run(request, prepared),
+        negotiated,
+        prepared.form().hasGraph() ? graphFormats : ResultFormat.of(prepared.form()));
+  }
+
+  private PreparedQuery prepare(ServletWebRequest request, SparqlQuery query) {
     RequestFilter.addToLog(
         request.getRequest(), "spiegel.query_hash", queryHash.hash(query.text()));
     PreparedQuery prepared = runQuery.prepare(UserContext.ANONYMOUS, endpoint.key(), query);
@@ -88,16 +106,10 @@ final class SparqlController implements EndpointController {
         request.getRequest(),
         "spiegel.query_form",
         prepared.form().name().toLowerCase(Locale.ROOT));
-    boolean negotiated = FormatNegotiation.parameter(request) == null;
-    return prepared.form().hasGraph()
-        ? answer(request, prepared, negotiated, graphFormats)
-        : answer(request, prepared, negotiated, ResultFormat.of(prepared.form()));
+    return prepared;
   }
 
-  private <F extends NegotiableFormat> ResponseEntity<byte[]> answer(
-      ServletWebRequest request, PreparedQuery query, boolean negotiated, List<F> formats) {
-    // Before the data source is asked, because without an acceptable format there is no answer
-    List<F> acceptable = new FormatNegotiation<>(formats).choose(request);
+  private QueryResult run(ServletWebRequest request, PreparedQuery query) {
     QueryResult result =
         running.run(
             ClientAddress.of(request.getRequest().getRemoteAddr()),
@@ -105,7 +117,18 @@ final class SparqlController implements EndpointController {
             endpoint.maxConcurrent(),
             query::run);
     RequestFilter.addToLog(request.getRequest(), "spiegel.results", result.size());
-    for (F format : acceptable) {
+    return result;
+  }
+
+  private ResponseEntity<byte[]> answer(
+      ServletWebRequest request,
+      Supplier<QueryResult> query,
+      boolean negotiated,
+      List<? extends NegotiableFormat> formats) {
+    // Before the data source is asked, because without an acceptable format there is no answer
+    List<? extends NegotiableFormat> acceptable = new FormatNegotiation<>(formats).choose(request);
+    QueryResult result = query.get();
+    for (NegotiableFormat format : acceptable) {
       byte[] body = write(result, format);
       if (body != null) {
         largeResponses.hold(request.getRequest(), body);

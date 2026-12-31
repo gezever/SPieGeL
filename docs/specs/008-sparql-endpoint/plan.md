@@ -148,6 +148,11 @@ As built:
 
 **Proves:** AC-7.1 to AC-7.3.
 
+As built:
+
+- **`application/json` is not among the result formats**, because the list of W3C has no name for it.
+- **AC-1.6 is also tested in Chromium and Firefox**, in the browser profile: a script of another site sends a query in each way, and reads the answer, the `Link` header and an error.
+
 ### 7. Closing
 
 - **Clients:** Jena, RDFLib, SPARQLWrapper and Comunica, each with a `SELECT` and a `CONSTRUCT` and their default settings; and the request that the predecessor's components send (AC-1.7). Jena is part of the build. The others need Python and Node, so they are run once by hand.

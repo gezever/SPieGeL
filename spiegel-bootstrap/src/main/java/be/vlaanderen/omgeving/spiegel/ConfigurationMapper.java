@@ -655,7 +655,12 @@ final class ConfigurationMapper {
     }
     return path == null
         ? null
-        : new EndpointConfiguration.Sparql(key, path, settings.maxConcurrent(tenant));
+        : new EndpointConfiguration.Sparql(
+            key,
+            path,
+            settings.maxConcurrent(tenant),
+            settings.maxResults(tenant),
+            settings.prefixes(tenant));
   }
 
   private void checkPathIsFree(String where, PathTemplate path) {
