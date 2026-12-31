@@ -19,7 +19,7 @@ public sealed interface EndpointConfiguration {
    *
    * @param location where to: a path on the tenant's public address, or an absolute URL
    */
-  record Redirect(String key, PathTemplate path, UriTemplate location)
+  record Redirect(String key, PathTemplate path, LocationTemplate location)
       implements EndpointConfiguration {}
 
   /**

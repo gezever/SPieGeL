@@ -12,6 +12,7 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Profile;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.LocationTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PageConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PagedProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
@@ -566,14 +567,9 @@ final class ConfigurationMapper {
             : valid(where, () -> PathTemplate.parse(endpoint.path()));
     checkPathIsFree(where, path);
     if (endpoint.kind() == EndpointKind.REDIRECT) {
-      UriTemplate location = template(where, "location", endpoint.location(), path);
-      if (location != null && !location.text().matches("(\\{base})?/.*|https?://.*")) {
-        violations.add(
-            where
-                + ": the location '"
-                + location.text()
-                + "' is neither a path nor an http(s) URL");
-      }
+      UriTemplate template = template(where, "location", endpoint.location(), path);
+      LocationTemplate location =
+          template == null ? null : valid(where, () -> LocationTemplate.of(template));
       return path == null || location == null
           ? null
           : new EndpointConfiguration.Redirect(key, path, location);

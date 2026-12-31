@@ -4,6 +4,8 @@ import java.net.URI;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -46,13 +48,21 @@ public record UriTemplate(String text) {
    * @param variables a value for every other placeholder, already percent-encoded
    */
   public String expand(URI base, Map<String, String> variables) {
+    return replace(
+        placeholder -> {
+          String name = placeholder.group(1);
+          return BASE.equals(name) ? base.toString() : variables.get(name);
+        });
+  }
+
+  /**
+   * Replaces the placeholders.
+   *
+   * @param value what comes in the place of one; its first group is the name
+   */
+  String replace(Function<MatchResult, String> value) {
     return PLACEHOLDER
         .matcher(text)
-        .replaceAll(
-            placeholder -> {
-              String name = placeholder.group(1);
-              return Matcher.quoteReplacement(
-                  BASE.equals(name) ? base.toString() : variables.get(name));
-            });
+        .replaceAll(placeholder -> Matcher.quoteReplacement(value.apply(placeholder)));
   }
 }
