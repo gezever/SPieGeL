@@ -90,6 +90,13 @@ The prepared query with its form, the errors with their place, the missing decla
 
 **Proves:** the rules behind AC-1.4, AC-1.5, AC-4.1, AC-4.2 and AC-5.1 to AC-5.3.
 
+As built:
+
+- **Brackets may be nested 200 deep.** Jena stops when its stack is full, which differs per machine and even per run: between 500 and 3,000 deep.
+- **An update is recognised by its first word** after the declarations, instead of by parsing it (choice 3). That also works for an update with an error in it.
+- **The place of an error is that of the first word that is wrong.** Jena gives the last one that is right.
+- **An escape for a character of ASCII and the word `service` do not go together** in one query. An escape can stand for the end of a text or a comment. Jena does not look for `\U0000000A` there, but a data source might, and would then find a `SERVICE` that Jena takes for a part of a comment.
+
 ### 2. Running a query
 
 The type for a result, the use case and the port; reading rows, a truth value and a graph up to the limits; `default-graph-uri` and `named-graph-uri`; the second pool; and a `400` of the data source apart from its other failures. For descriptions a `400` stays a `502`.
