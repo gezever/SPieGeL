@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,31 @@ class FormatNegotiationTest {
     request.addHeader("Accept", "text/turtle;q=0.5");
 
     assertThat(formats(request)).isEqualTo("rdf ttl");
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "*/* | ttl jsonld",
+        "text/* | ttl",
+        "text/*, application/ld+json;q=0.5 | ttl jsonld",
+        "text/html | html",
+        "text/html;charset=utf-8 | html",
+        "text/html, */*;q=0.8 | html ttl jsonld",
+        "text/html;q=0.8, */* | ttl jsonld html",
+        "text/turtle, text/html | html ttl",
+        "text/html;q=0, */* | ttl jsonld",
+      })
+  @DisplayName("Feature 009, AC-2.3, AC-2.4 a format can count only for who names it")
+  void canCountByNameOnly(String accept, String expected) {
+    var negotiation =
+        new FormatNegotiation<>(
+            List.of(Format.HTML, Format.TURTLE, Format.JSON_LD), Set.of(Format.HTML));
+
+    assertThat(negotiation.accepted(List.of(accept)))
+        .extracting(Format::extension)
+        .containsExactly(expected.split(" "));
   }
 
   @ParameterizedTest

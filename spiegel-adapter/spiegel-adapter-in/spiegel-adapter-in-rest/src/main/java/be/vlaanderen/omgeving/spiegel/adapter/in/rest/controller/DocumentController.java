@@ -21,6 +21,7 @@ import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -34,7 +35,9 @@ import org.springframework.web.context.request.ServletWebRequest;
 
 /**
  * Answers the requests for one route of a document endpoint with the description of a resource, or
- * with a page of one of its lists. {@link EndpointRegistrar} creates and registers it.
+ * with a page of one of its lists. If the configuration says that another application has the page
+ * of a resource, it sends people there (feature 009). {@link EndpointRegistrar} creates and
+ * registers it.
  *
  * <p>It writes the description itself, before there is a response. A message converter would be
  * called after the format is chosen, and not every format can express every description (ADR 0030).
@@ -64,7 +67,9 @@ final class DocumentController implements EndpointController {
     this.largeResponses = largeResponses;
     this.graphs = graphs;
     formats = Format.of(route.tenant());
-    negotiation = new FormatNegotiation<>(formats);
+    // Many programs accept everything, and another application may have no data for them
+    negotiation =
+        new FormatNegotiation<>(formats, endpoint.html() == null ? Set.of() : Set.of(Format.HTML));
   }
 
   @Override
@@ -107,6 +112,11 @@ final class DocumentController implements EndpointController {
             endpoint.largeProperties());
     Profile profile = new Profile(endpoint.defaultProfile());
     ListPage page = ListParameters.read(request, resource, endpoint.largeProperties());
+    // Another application does not know the pages of lists, nor the URLs with a format
+    boolean htmlIsElsewhere = endpoint.html() != null && negotiated && page == null;
+    if (htmlIsElsewhere && Format.of(acceptable.getFirst()) == Format.HTML) {
+      return redirect(requested, resource);
+    }
     Answer answer = new Answer(request, resource, profile, page, suffix, parameter);
     IfNoneMatch known = IfNoneMatch.of(request);
     ResponseEntity<byte[]> notModified =
@@ -125,6 +135,9 @@ final class DocumentController implements EndpointController {
 
     for (MediaType mediaType : acceptable) {
       Format format = Format.of(mediaType);
+      if (htmlIsElsewhere && format == Format.HTML) {
+        return redirect(requested, resource);
+      }
       RenderedPage html = format == Format.HTML ? writePage(description, answer) : null;
       byte[] body =
           html != null ? html.body() : graphs.write(description.graph(), answer.subjects(), format);
@@ -155,6 +168,21 @@ final class DocumentController implements EndpointController {
                 .collect(
                     Collectors.joining(" or ", "The description cannot be expressed in ", ".")));
     throw negotiated ? problem.varyingOnAccept() : problem;
+  }
+
+  /** Sends a client on to the page in another application, without looking whether it exists. */
+  private ResponseEntity<byte[]> redirect(EndpointRoute.Requested requested, SpResource resource) {
+    String location =
+        endpoint
+            .html()
+            .expand(route.tenant().base(), requested.variables(), resource.uri())
+            .orElseThrow(() -> new ProblemException(ProblemType.NOT_FOUND).varyingOnAccept());
+    return ResponseEntity.status(HttpStatus.SEE_OTHER)
+        .cacheControl(CacheControl.maxAge(route.tenant().maxAge()).cachePublic())
+        .varyBy(HttpHeaders.ACCEPT)
+        // As text, because a URI object would refuse or rewrite some values that clients send
+        .header(HttpHeaders.LOCATION, location)
+        .build();
   }
 
   /**
