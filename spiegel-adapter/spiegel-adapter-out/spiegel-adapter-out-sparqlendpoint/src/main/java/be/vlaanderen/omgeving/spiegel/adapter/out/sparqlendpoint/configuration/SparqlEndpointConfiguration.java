@@ -13,6 +13,8 @@ import java.util.Map;
  * @param pool the bounds on its use
  * @param credentials the account, or {@code null} if the data source asks for none
  * @param queries the queries of each endpoint that reads from this data source, by endpoint key
+ * @param callerPool the bounds on its use for the queries of callers, next to {@code pool}
+ * @param callerQueries what holds for the queries of callers, by the key of the SPARQL endpoint
  */
 public record SparqlEndpointConfiguration(
     String name,
@@ -20,9 +22,12 @@ public record SparqlEndpointConfiguration(
     Duration timeout,
     PoolConfiguration pool,
     Credentials credentials,
-    Map<String, DescriptionQueries> queries) {
+    Map<String, DescriptionQueries> queries,
+    PoolConfiguration callerPool,
+    Map<String, CallerQueries> callerQueries) {
 
   public SparqlEndpointConfiguration {
     queries = Map.copyOf(queries);
+    callerQueries = Map.copyOf(callerQueries);
   }
 }

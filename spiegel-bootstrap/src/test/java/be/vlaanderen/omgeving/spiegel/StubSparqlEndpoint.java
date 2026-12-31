@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
 import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.query.QueryParseException;
+import org.apache.jena.query.ResultSetFormatter;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RDFLanguages;
@@ -44,10 +45,13 @@ final class StubSparqlEndpoint {
 
   private final Model data = RDFDataMgr.loadModel("data.ttl");
   private final List<String> queries = new CopyOnWriteArrayList<>();
+  private final List<String> forms = new CopyOnWriteArrayList<>();
   private final AtomicInteger cutOff = new AtomicInteger();
   private final AtomicInteger running = new AtomicInteger();
   private final AtomicInteger peak = new AtomicInteger();
   private volatile CountDownLatch gate = new CountDownLatch(0);
+  private volatile HttpHandler script =
+      exchange -> answer(exchange, 500, "text/plain", new byte[0]);
   private volatile boolean broken;
   private volatile String version = "first";
   private volatile HttpHandler versionAnswer;
@@ -107,6 +111,7 @@ final class StubSparqlEndpoint {
     handle("/numbers/nt", exchange -> sendNumbers(exchange, "application/n-triples"));
     handle("/numbers/ttl", exchange -> sendNumbers(exchange, "text/turtle"));
     handle("/numbers/rdf", exchange -> sendNumbers(exchange, "application/rdf+xml"));
+    handle("/scripted", exchange -> script.handle(exchange));
     handle("/busy", this::answerSlowly);
     handle(
         "/held",
@@ -144,6 +149,21 @@ final class StubSparqlEndpoint {
   /** The data of {@code /sparql}, to add to before the first query. */
   Model data() {
     return data;
+  }
+
+  /** Makes {@code /scripted} answer with this. */
+  void setScript(HttpHandler script) {
+    this.script = script;
+  }
+
+  /** Makes {@code /scripted} answer with this. */
+  void setScript(int status, String type, String body) {
+    script = exchange -> answer(exchange, status, type, body.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** The bodies of the requests to {@code /sparql}, in order and as they were sent. */
+  List<String> forms() {
+    return forms;
   }
 
   /** The queries that were run, in order. */
@@ -320,11 +340,12 @@ final class StubSparqlEndpoint {
         });
   }
 
-  private static String query(HttpExchange exchange) throws IOException {
+  private String query(HttpExchange exchange) throws IOException {
     String form =
         "GET".equals(exchange.getRequestMethod())
             ? exchange.getRequestURI().getRawQuery()
             : new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    forms.add(form);
     return URLDecoder.decode(
         form.replaceFirst("^(?:.*&)?query=([^&]*).*$", "$1"), StandardCharsets.UTF_8);
   }
@@ -339,6 +360,16 @@ final class StubSparqlEndpoint {
     MediaType type = preferred(exchange);
     ByteArrayOutputStream result = new ByteArrayOutputStream();
     try (QueryExecution execution = QueryExecutionFactory.create(query, data)) {
+      if (execution.getQuery().isSelectType()) {
+        ResultSetFormatter.outputAsJSON(result, execution.execSelect());
+        answer(exchange, 200, "application/sparql-results+json", result.toByteArray());
+        return;
+      }
+      if (execution.getQuery().isAskType()) {
+        ResultSetFormatter.outputAsJSON(result, execution.execAsk());
+        answer(exchange, 200, "application/sparql-results+json", result.toByteArray());
+        return;
+      }
       Model description =
           execution.getQuery().isDescribeType()
               ? execution.execDescribe()
@@ -359,7 +390,7 @@ final class StubSparqlEndpoint {
         .orElseThrow();
   }
 
-  private static void answer(HttpExchange exchange, int status, String type, byte[] body)
+  static void answer(HttpExchange exchange, int status, String type, byte[] body)
       throws IOException {
     exchange.getResponseHeaders().add("Content-Type", type);
     exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);

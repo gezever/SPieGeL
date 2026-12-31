@@ -133,14 +133,16 @@ public record SpiegelProperties(
    * @param url the address for SPARQL 1.1 Protocol queries
    * @param timeout how long to wait for the answer to one query
    * @param credentialKey the key of the account, if the data source asks for one
-   * @param pool the bounds on its use
+   * @param pool the bounds on its use for descriptions
+   * @param queryPool the bounds on its use for the queries of callers, next to {@code pool}
    */
   public record DataSource(
       @NotNull(message = REQUIRED) DataSourceKind kind,
       @NotNull(message = REQUIRED) URI url,
       @DefaultValue("10s") Duration timeout,
       String credentialKey,
-      @DefaultValue @Valid Pool pool) {}
+      @DefaultValue @Valid Pool pool,
+      @DefaultValue @Valid QueryPool queryPool) {}
 
   /**
    * The bounds on the use of a data source, per node.
@@ -152,7 +154,31 @@ public record SpiegelProperties(
   public record Pool(
       @DefaultValue("10") @Positive(message = POSITIVE) int size,
       @DefaultValue("50") @PositiveOrZero(message = "must not be negative") int queue,
-      @DefaultValue("2s") Duration maxWait) {}
+      @DefaultValue("2s") Duration maxWait)
+      implements PoolSettings {}
+
+  /**
+   * The bounds on the use of a data source for the queries of callers, per node.
+   *
+   * @param size the number of queries that may run at the same time
+   * @param queue the number of queries that may wait for a place; zero for none
+   * @param maxWait how long a query may wait for a place
+   */
+  public record QueryPool(
+      @DefaultValue("4") @Positive(message = POSITIVE) int size,
+      @DefaultValue("20") @PositiveOrZero(message = "must not be negative") int queue,
+      @DefaultValue("2s") Duration maxWait)
+      implements PoolSettings {}
+
+  /** What both kinds of pool have. */
+  public sealed interface PoolSettings permits Pool, QueryPool {
+
+    int size();
+
+    int queue();
+
+    Duration maxWait();
+  }
 
   /** The name and password of an account, which may only read (NFR-SEC-01). */
   public record Account(

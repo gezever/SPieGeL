@@ -98,6 +98,8 @@ class DataVersionReaderTest {
             Duration.ofSeconds(5),
             new PoolConfiguration(1, 0, Duration.ofSeconds(1)),
             null,
+            Map.of(),
+            new PoolConfiguration(1, 0, Duration.ofSeconds(1)),
             Map.of());
     return new DataVersionReader(dataSource, "x", "SELECT ?v WHERE { }").read();
   }

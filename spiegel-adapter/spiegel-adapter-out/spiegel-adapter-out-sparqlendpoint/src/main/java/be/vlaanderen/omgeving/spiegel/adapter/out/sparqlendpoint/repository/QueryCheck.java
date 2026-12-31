@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.apache.jena.query.Query;
 import org.apache.jena.query.QueryException;
 import org.apache.jena.query.QueryFactory;
@@ -43,6 +44,9 @@ final class QueryCheck {
   /** An escape for a character of ASCII, in one of the two notations of SPARQL. */
   private static final Pattern ASCII_ESCAPE =
       Pattern.compile("\\\\(?:u00|U000000)([0-7][0-9A-Fa-f])");
+
+  private static final Pattern PREFIX =
+      Pattern.compile("(?:\\p{L}(?:[\\w\\p{L}.-]*[\\w\\p{L}-])?)?");
 
   private static final Pattern LEXICAL_ERROR =
       Pattern.compile("^Lexical error at line (\\d+), column (\\d+)");
@@ -96,7 +100,11 @@ final class QueryCheck {
    * @param prefixes the namespaces of the prefixes that a query may use without declaring them
    */
   QueryCheck(Map<String, String> prefixes) {
-    this.prefixes = Map.copyOf(prefixes);
+    // What cannot be a prefix in a query cannot be used in one either
+    this.prefixes =
+        prefixes.entrySet().stream()
+            .filter(entry -> PREFIX.matcher(entry.getKey()).matches())
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   /**

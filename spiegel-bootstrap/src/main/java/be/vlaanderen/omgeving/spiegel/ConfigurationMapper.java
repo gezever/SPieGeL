@@ -4,7 +4,6 @@ import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configur
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.SHIPPED;
 
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Account;
-import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataSource;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Endpoint;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.EndpointKind;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.JsonLd;
@@ -25,6 +24,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.LabelFiles;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Languages;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Text;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.CallerQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.Credentials;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
@@ -83,6 +83,7 @@ final class ConfigurationMapper {
   private final List<String> violations = new ArrayList<>();
   private final List<String> warnings = new ArrayList<>();
   private final Map<String, Map<String, DescriptionQueries>> queriesByDataSource = new HashMap<>();
+  private final Map<String, Map<String, CallerQueries>> callersByDataSource = new HashMap<>();
 
   /** The shared label files, which are read once for all tenants. */
   private Graph sharedLabels;
@@ -133,20 +134,18 @@ final class ConfigurationMapper {
                 violations.add(
                     "data source '" + name + "': '" + source.url() + "' is not an http(s) URL");
               }
-              if (!source.pool().maxWait().isPositive()) {
-                violations.add(
-                    "data source '"
-                        + name
-                        + "': the max-wait of its pool must be longer than zero");
-              }
+              checkMaxWait(name, "pool", source.pool().maxWait());
+              checkMaxWait(name, "query-pool", source.queryPool().maxWait());
               dataSources.add(
                   new SparqlEndpointConfiguration(
                       name,
                       source.url(),
                       source.timeout(),
-                      pool(source),
+                      pool(source.pool()),
                       credentials(name, source.credentialKey()),
-                      queriesByDataSource.getOrDefault(name, Map.of())));
+                      queriesByDataSource.getOrDefault(name, Map.of()),
+                      pool(source.queryPool()),
+                      callersByDataSource.getOrDefault(name, Map.of())));
             });
     Map<String, SparqlEndpointConfiguration> dataSourcesByName = new HashMap<>();
     dataSources.forEach(source -> dataSourcesByName.put(source.name(), source));
@@ -246,9 +245,16 @@ final class ConfigurationMapper {
     }
   }
 
-  private static PoolConfiguration pool(DataSource source) {
-    return new PoolConfiguration(
-        source.pool().size(), source.pool().queue(), source.pool().maxWait());
+  private void checkMaxWait(String dataSource, String pool, Duration maxWait) {
+    if (!maxWait.isPositive()) {
+      violations.add(
+          "data source '%s': the max-wait of its %s must be longer than zero"
+              .formatted(dataSource, pool));
+    }
+  }
+
+  private static PoolConfiguration pool(SpiegelProperties.PoolSettings pool) {
+    return new PoolConfiguration(pool.size(), pool.queue(), pool.maxWait());
   }
 
   private Credentials credentials(String dataSource, String key) {

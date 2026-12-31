@@ -103,6 +103,12 @@ The type for a result, the use case and the port; reading rows, a truth value an
 
 **Proves:** the rules behind AC-1.2, AC-1.3, AC-3.1 to AC-3.5, AC-4.3, AC-5.4 and AC-5.5.
 
+As built:
+
+- **A relative IRI in a graph stays relative.** By default, Jena would complete it with the folder in which SPieGeL runs.
+- **A graph is read without checking its IRIs and values**, like a table. What the data source has is what the caller gets.
+- A prefix in the configuration that SPARQL would not accept as one is left out for callers' queries, because no query can use it.
+
 ### 3. The endpoint, with `SELECT` and `ASK`
 
 The settings with their checks, the route, the three ways to send a query, the four formats with their negotiation, the mark in the header and in the document, and the errors, with `invalid-query` as a new problem type.
