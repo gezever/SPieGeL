@@ -1,6 +1,6 @@
 # Implementation plan: Feature 009
 
-**Status:** Approved on 2026-12-31
+**Status:** Carried out
 **Date:** 2026-12-31
 **Specification:** [Send people to another application](spec.md)
 
@@ -57,11 +57,31 @@ spiegel:
           # or: html: "{base}/app/product/{id}"
 ```
 
+## What turned out differently
+
+- **A location needs a path, also for a redirect endpoint.** Before, `https://other.example?id={id}` was accepted. A request that ends in `.ttl` then got that suffix behind the host name, and so led to another host.
+- **The check of the host does not look at capitals** (choice 12). On `data.example.org`, a pattern that leaves out `data` is enough, although a browser reads `DATA` as the same host.
+- **The checks of choice 11 came with step 1,** because the class that fills in a location does them when it reads one.
+
+## Measured performance
+
+Measured on 2026-12-31 with the executable jar on Java 27, on a laptop (Apple M5 Pro) that was also used for other things. Each row is 1,000 requests over one connection, after 4,000 to warm up, with a small server in the place of the data source.
+
+| Request | Median | 95th percentile | Required |
+|---|---|---|---|
+| Redirect of a redirect endpoint | 0.08 ms | 0.09 ms | |
+| Redirect to another application | 0.09 ms | 0.10 ms | 20 ms |
+| Description in Turtle, from the cache | 0.09 ms | 0.12 ms | |
+
 ## What was tried
+
+With the finished feature, on the same jar: Comunica, RDFLib, Python's `urllib` and `fetch` in Node.js got their data from the `id` URI, and `curl` from the `doc` URL. None was sent to the other application.
+
+The rest was tried before the plan was written.
 
 On 2026-12-31, on Spring Boot 4.1.4 with Tomcat 11.0.30, with redirect endpoints that lead to another host.
 
-| Sent as a value | Now |
+| Sent as a value | Before this feature |
 |---|---|
 | `%2e%2e`, `..%2fadmin`, `a/%2e%2e/%2e%2e/admin` | in the location as sent |
 | `1&view=none`, `a+b=c` | in the query of the location as sent |

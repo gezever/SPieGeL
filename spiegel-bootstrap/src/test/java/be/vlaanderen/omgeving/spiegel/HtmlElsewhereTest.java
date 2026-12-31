@@ -160,7 +160,7 @@ class HtmlElsewhereTest {
         "text/html;q=0.1, */*;q=0.8 | text/turtle",
         "application/xhtml+xml, */*;q=0.1 | text/turtle",
       })
-  @DisplayName("AC-2.1, AC-2.2, AC-2.3 who prefers data gets it, as without a location")
+  @DisplayName("AC-2.1 to AC-2.3, AC-3.2 who prefers data gets it, as without a location")
   void givesData(String accept, String type) {
     var response = http.get(PRODUCT, "Accept", accept);
     var plain = http.get("/plain" + PRODUCT, "Accept", type);

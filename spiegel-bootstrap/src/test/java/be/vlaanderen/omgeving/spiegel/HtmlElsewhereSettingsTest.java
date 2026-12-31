@@ -137,6 +137,20 @@ class HtmlElsewhereSettingsTest {
   }
 
   @Test
+  @DisplayName("AC-4.3, AC-4.6 the README has a pattern that leaves out the other application")
+  void acceptsPatternOfReadme() throws IOException {
+    String endpoint =
+        "all: { kind: document, path: \"/%s/{id}\", resource: \"{base}/id/{id}\", html: \"{base}/app/{id}\" }";
+
+    assertThat(
+            map("https://data.example.org", endpoint.formatted("{concept:(?!app$).*}"))
+                .violations())
+        .isEmpty();
+    assertThat(map("https://data.example.org", endpoint.formatted("{concept}")).violations())
+        .hasSize(1);
+  }
+
+  @Test
   @DisplayName("AC-4.6 the path in the public address is not a part of the path of an endpoint")
   void looksBelowPathOfBase() throws IOException {
     String base = "https://data.example.org/sub";

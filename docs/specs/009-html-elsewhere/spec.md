@@ -102,11 +102,11 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 
 **Acceptance Criteria:**
 
-- [ ] **AC-1.1** Given a document endpoint with a location When a browser asks for a description Then the answer is `303 See Other`, with the location filled in for that resource
-- [ ] **AC-1.2** Given a visitor who follows the `id` URI When the browser follows the redirects Then it goes through the document to the other application, and the `id` URI answers as before
-- [ ] **AC-1.3** Given a `HEAD` request When a `GET` would be redirected Then the status and the headers are the same
-- [ ] **AC-1.4** Given a data source that cannot be reached When a browser asks for a description Then it is redirected all the same, because SPieGeL does not ask the data source
-- [ ] **AC-1.5** Given a document endpoint without a location When a browser asks for a description Then nothing has changed
+- [x] **AC-1.1** Given a document endpoint with a location When a browser asks for a description Then the answer is `303 See Other`, with the location filled in for that resource
+- [x] **AC-1.2** Given a visitor who follows the `id` URI When the browser follows the redirects Then it goes through the document to the other application, and the `id` URI answers as before
+- [x] **AC-1.3** Given a `HEAD` request When a `GET` would be redirected Then the status and the headers are the same
+- [x] **AC-1.4** Given a data source that cannot be reached When a browser asks for a description Then it is redirected all the same, because SPieGeL does not ask the data source
+- [x] **AC-1.5** Given a document endpoint without a location When a browser asks for a description Then nothing has changed
 
 ### Story 2: Keep getting the data
 
@@ -114,12 +114,12 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 
 **Acceptance Criteria:**
 
-- [ ] **AC-2.1** Given an endpoint with a location When a client prefers a format for data Then it gets that format from SPieGeL, with the same body, `ETag` and links as without a location
-- [ ] **AC-2.2** Given a client that names `text/html` with a lower quality than a format for data, as Comunica does When it asks for a description Then it gets the data
-- [ ] **AC-2.3** Given a client without `Accept`, or with only ranges such as `*/*` When it asks for a description Then it gets Turtle, and is not redirected
-- [ ] **AC-2.4** Given a client that likes `text/html` and a format for data equally When it names both Then it is redirected, because HTML comes first in SPieGeL's order
-- [ ] **AC-2.5** Given a suffix or `_format` for data When any client uses it Then it gets that format, whatever its `Accept`
-- [ ] **AC-2.6** Given a script in a page of the other application When it asks SPieGeL for the data of the resource Then it gets it, also when the browser has just followed the redirect
+- [x] **AC-2.1** Given an endpoint with a location When a client prefers a format for data Then it gets that format from SPieGeL, with the same body, `ETag` and links as without a location
+- [x] **AC-2.2** Given a client that names `text/html` with a lower quality than a format for data, as Comunica does When it asks for a description Then it gets the data
+- [x] **AC-2.3** Given a client without `Accept`, or with only ranges such as `*/*` When it asks for a description Then it gets Turtle, and is not redirected
+- [x] **AC-2.4** Given a client that likes `text/html` and a format for data equally When it names both Then it is redirected, because HTML comes first in SPieGeL's order
+- [x] **AC-2.5** Given a suffix or `_format` for data When any client uses it Then it gets that format, whatever its `Accept`
+- [x] **AC-2.6** Given a script in a page of the other application When it asks SPieGeL for the data of the resource Then it gets it, also when the browser has just followed the redirect
 
 ### Story 3: Fall back on SPieGeL's own page
 
@@ -127,10 +127,10 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 
 **Acceptance Criteria:**
 
-- [ ] **AC-3.1** Given an endpoint with a location When a client asks for the `.html` URL, or for `_format=html` Then it gets SPieGeL's own page, and is not redirected
-- [ ] **AC-3.2** Given the `Link` headers of a description When a client looks for the HTML Then they name the `.html` URL, as before
-- [ ] **AC-3.3** Given a page of a [list](../004-paged-lists/spec.md) When a browser asks for it Then it gets SPieGeL's page, because the other application does not know these lists
-- [ ] **AC-3.4** Given SPieGeL's own page When a search engine reads it Then its canonical URL is still that of the document, which leads to the other application
+- [x] **AC-3.1** Given an endpoint with a location When a client asks for the `.html` URL, or for `_format=html` Then it gets SPieGeL's own page, and is not redirected
+- [x] **AC-3.2** Given the `Link` headers of a description When a client looks for the HTML Then they name the `.html` URL, as before
+- [x] **AC-3.3** Given a page of a [list](../004-paged-lists/spec.md) When a browser asks for it Then it gets SPieGeL's page, because the other application does not know these lists
+- [x] **AC-3.4** Given SPieGeL's own page When a search engine reads it Then its canonical URL is still that of the document, which leads to the other application
 
 ### Story 4: Configure where people go
 
@@ -138,14 +138,14 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 
 **Acceptance Criteria:**
 
-- [ ] **AC-4.1** Given a location with the variables of the path, as in `https://products.example.org/product/{id}` When a request is redirected Then they have the values of that request
-- [ ] **AC-4.2** Given a location with `{resource}`, as in `https://viewer.example.org/?uri={resource}` When a request is redirected Then it has the URI of the resource, encoded as one value
-- [ ] **AC-4.3** Given a location with `{base}` at the start When a request is redirected Then it has the public address of the domain, so that an application can have a path on the same host
-- [ ] **AC-4.4** Given a part of a domain, with a more specific path, that has an endpoint of its own with a location When a browser asks for a resource outside that part Then it gets SPieGeL's page
-- [ ] **AC-4.5** Given a location that is not an absolute `http` or `https` URL, has a variable in its host that is not followed by at least two fixed names, or has a variable that the path does not have When SPieGeL starts Then it refuses the configuration, and says which endpoint is wrong and why
-- [ ] **AC-4.6** Given a location that an endpoint of the same domain would answer When SPieGeL starts Then it refuses the configuration, because a browser could go round in circles
-- [ ] **AC-4.7** Given a location on an endpoint of another kind When SPieGeL starts Then it refuses the configuration
-- [ ] **AC-4.8** Given a location with a variable in its host, as in `https://{concept}.example.org/{id}` When a request is redirected Then the host has the value of that request
+- [x] **AC-4.1** Given a location with the variables of the path, as in `https://products.example.org/product/{id}` When a request is redirected Then they have the values of that request
+- [x] **AC-4.2** Given a location with `{resource}`, as in `https://viewer.example.org/?uri={resource}` When a request is redirected Then it has the URI of the resource, encoded as one value
+- [x] **AC-4.3** Given a location with `{base}` at the start When a request is redirected Then it has the public address of the domain, so that an application can have a path on the same host
+- [x] **AC-4.4** Given a part of a domain, with a more specific path, that has an endpoint of its own with a location When a browser asks for a resource outside that part Then it gets SPieGeL's page
+- [x] **AC-4.5** Given a location that is not an absolute `http` or `https` URL, has a variable in its host that is not followed by at least two fixed names, or has a variable that the path does not have When SPieGeL starts Then it refuses the configuration, and says which endpoint is wrong and why
+- [x] **AC-4.6** Given a location that an endpoint of the same domain would answer When SPieGeL starts Then it refuses the configuration, because a browser could go round in circles
+- [x] **AC-4.7** Given a location on an endpoint of another kind When SPieGeL starts Then it refuses the configuration
+- [x] **AC-4.8** Given a location with a variable in its host, as in `https://{concept}.example.org/{id}` When a request is redirected Then the host has the value of that request
 
 ### Story 5: Stay in control of where a link leads
 
@@ -153,13 +153,13 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 
 **Acceptance Criteria:**
 
-- [ ] **AC-5.1** Given any path or query string When a request is redirected Then the scheme, the port and the host are those of the configuration. Where the host has a variable, the fixed names after it are
-- [ ] **AC-5.2** Given a value with a segment `.` or `..`, encoded or not When a request would be redirected Then the answer is `404`
-- [ ] **AC-5.3** Given a value with characters such as `&`, `=`, `+` or `#`, encoded or not When it is filled in after the `?` of a location Then it stays one value
-- [ ] **AC-5.4** Given a query string in the request When it is redirected Then the query string is not passed on
-- [ ] **AC-5.5** Given a client over its limit for descriptions When it asks for one Then it gets `429`, also where it would have been redirected
-- [ ] **AC-5.6** Given a redirect When a shared cache stores it Then `Vary: Accept` keeps it from programs, and it is stored no longer than the domain allows for its descriptions
-- [ ] **AC-5.7** Given a variable in the host of a location When its value has anything but letters, digits and hyphens, or begins or ends with a hyphen Then the answer is `404`
+- [x] **AC-5.1** Given any path or query string When a request is redirected Then the scheme, the port and the host are those of the configuration. Where the host has a variable, the fixed names after it are
+- [x] **AC-5.2** Given a value with a segment `.` or `..`, encoded or not When a request would be redirected Then the answer is `404`
+- [x] **AC-5.3** Given a value with characters such as `&`, `=`, `+` or `#`, encoded or not When it is filled in after the `?` of a location Then it stays one value
+- [x] **AC-5.4** Given a query string in the request When it is redirected Then the query string is not passed on
+- [x] **AC-5.5** Given a client over its limit for descriptions When it asks for one Then it gets `429`, also where it would have been redirected
+- [x] **AC-5.6** Given a redirect When a shared cache stores it Then `Vary: Accept` keeps it from programs, and it is stored no longer than the domain allows for its descriptions
+- [x] **AC-5.7** Given a variable in the host of a location When its value has anything but letters, digits and hyphens, or begins or ends with a hyphen Then the answer is `404`
 
 ## Functional Requirements
 
@@ -220,7 +220,7 @@ Answered on 2026-12-31, all as proposed. Later that day, while the plan was writ
 
 ## Changes to earlier decisions
 
-Recorded there on 2026-12-31. The contract of feature 005 follows when the code changes:
+Recorded there on 2026-12-31. The contract of feature 005 followed with the code:
 
 - **[Functional requirements](../../analysis/03-requirements/functional.md):** a new requirement, FR-HTML-18, for this feature, in phase 1. It is an exception to FR-CN-01 (HTML "from the same URI") and FR-CN-08 (HTML for a request without `Accept`).
 - **[ADR 0027](../../adr/0027-html-rendered-on-the-server.md), decision 1:** HTML is one more format of the description on the same URL, except where a domain has its page elsewhere.
