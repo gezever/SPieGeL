@@ -53,6 +53,9 @@ spiegel:
                   PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                   CONSTRUCT { ?s ?p ?resource ; rdfs:label ?label }
                   WHERE { ?s ?p ?resource . OPTIONAL { ?s rdfs:label ?label } }
+        sparql:                      # queries of callers; needs none of the prefixes above declared
+          kind: sparql
+          path: /sparql
         failing:
           kind: document
           path: /failing/{id}

@@ -220,7 +220,7 @@ class ConfigurationMapperTest {
     var result = map(Files.readString(Path.of("config/application-dev.yml")));
 
     assertThat(result.violations()).isEmpty();
-    assertThat(result.rest().tenants().getFirst().endpoints()).hasSize(4);
+    assertThat(result.rest().tenants().getFirst().endpoints()).hasSize(5);
   }
 
   private static DescriptionQueries queries(

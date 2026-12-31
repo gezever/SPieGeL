@@ -81,7 +81,7 @@ It then calls the use case with the `Resource`, the `Profile` and the `UserConte
 
 **The SPARQL adapter knows the queries.** For a `Resource` and a `Profile`, `spiegel-adapter-out-virtuoso` looks up in its configuration which queries the endpoint uses to describe that resource, binds the resource IRI into them, runs them on the configured data source and returns one RDF description. The core does not know the queries. They are query templates: trusted configuration, not checked against the query policy.
 
-**An adapter checks callers' queries.** A query that arrives on `/sparql` is checked against the query policy (the allowed query forms, and no `SERVICE`) by an adapter, before it reaches a store. The core has no part in it. Whether the web adapter or the SPARQL adapter does it is decided when `/sparql` is built ([ADR 0011](../../adr/0011-query-policy.md)).
+**The SPARQL adapter checks callers' queries.** A query that arrives on `/sparql` is checked against the query policy (the allowed query forms, and no `SERVICE`) before it reaches a store. The core has no part in it. The port takes the text of a query and gives a checked query that can be run, and has no way to run a text ([ADR 0011](../../adr/0011-query-policy.md)).
 
 **The tenant configuration is not an adapter.** `spiegel-bootstrap` binds it from YAML with Spring (`@ConfigurationProperties`) and gives each module the part it needs when it wires the application (the dotted arrows): the web adapter gets the tenants, their endpoints and profiles, and the SPARQL adapter gets the data sources and the queries per endpoint and profile. Each adapter defines the configuration types it needs, because adapters do not depend on `spiegel-bootstrap`. The core neither reads the configuration nor calls a port for it ([ADR 0028](../../adr/0028-tenant-configuration-in-yaml.md)).
 
@@ -104,7 +104,7 @@ Tenants, endpoints, URI templates, data sources and queries are not part of the 
 Use cases (inbound ports):
 
 - **`GetResourceUseCase`**: given a `Resource`, a `Profile` and a `UserContext`, return the RDF description, a redirect for a moved resource (`301`), a tombstone (`410`), or "not found".
-- **`RunSparqlQuery`**: run a read-only query on behalf of a `UserContext`, on the one data source that the SPARQL endpoint names. This is a guarded pass-through rather than domain logic: the core does not interpret the query. The SPARQL adapter checks it and applies the bounded pool, the timeout and the result limit.
+- **`RunSparqlQueryUseCase`**: run a read-only query on behalf of a `UserContext`, on the one data source that the SPARQL endpoint names. This is a guarded pass-through rather than domain logic: the core does not interpret the query. The SPARQL adapter checks it and applies the bounded pool, the timeout and the result limit.
 - **`Search`**: keyword search for a tenant on behalf of a `UserContext`.
 
 Outbound ports:
@@ -112,6 +112,7 @@ Outbound ports:
 | Port | Adapters |
 |---|---|
 | `ResourceRepository` | Describes a `Resource` for a `Profile` and a caller: SPARQL over HTTP (Jena), for triple stores and for Ontop endpoints over relational sources ([ADR 0009](../../adr/0009-ontop-for-relational-sources.md)). The adapter chooses the queries from its configuration and runs them with the credentials for the caller's level |
+| `QueryRepository` | Checks a caller's query and gives its form and a way to run it: SPARQL over HTTP, on the data source of the SPARQL endpoint, with places of its own |
 | `SearchPort` | The data source's own full-text index through SPARQL, such as `bif:contains` or `ql:contains-word` (FR-SRCH-01) |
 | `CachePort` | In-memory (Caffeine); later a shared cache. The key is built from the `Resource`, the URI of its document, the `Profile`, the caller's level (NFR-SEC-03) and the version. How the level is known follows open question 44; until then only an unauthenticated caller uses the cache. The adapter only stores: the core decides what is fetched, and fetches it once for simultaneous requests |
 | `VersionPort` | Gives the version under which the descriptions of an endpoint are valid now, and their lifetime ([ADR 0020](../../adr/0020-cache-key-and-entity-tag.md)) |

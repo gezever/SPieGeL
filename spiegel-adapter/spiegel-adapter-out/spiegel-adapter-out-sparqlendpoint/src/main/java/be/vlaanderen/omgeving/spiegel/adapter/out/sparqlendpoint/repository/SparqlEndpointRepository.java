@@ -297,7 +297,8 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
         purpose,
         query,
         ACCEPT,
-        (contentType, body) -> {
+        (headers, body) -> {
+          String contentType = headers.contentType();
           Lang language = RDFLanguages.contentTypeToLang(contentType.split(";", 2)[0].strip());
           if (language == null || !LANGUAGES.contains(language)) {
             throw client.failed(purpose, "a content type that cannot be used");

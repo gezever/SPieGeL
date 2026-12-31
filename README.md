@@ -6,7 +6,7 @@
 
 ## Status
 
-Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in RDF ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). People get a page in HTML, in Dutch or English, for every resource, list and error ([feature 005](docs/specs/005-html-pages/spec.md)). There is no house style, SPARQL endpoint or access control yet.
+Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in RDF ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). People get a page in HTML, in Dutch or English, for every resource, list and error ([feature 005](docs/specs/005-html-pages/spec.md)). A domain can have a SPARQL endpoint ([feature 008](docs/specs/008-sparql-endpoint/spec.md)). There is no house style or access control yet.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 
@@ -54,6 +54,9 @@ curl -i --etag-save tag http://localhost:8080/doc/organisatie/42.ttl      # keep
 curl -i --etag-compare tag http://localhost:8080/doc/organisatie/42.ttl   # 304, because nothing has changed
 curl -i http://localhost:8080/doc/organisatie/999.ttl      # 404, as application/problem+json
 curl -i http://localhost:8080/failing/1.ttl                # 502, because its data source fails
+curl http://localhost:8080/sparql                          # what the SPARQL endpoint can do
+curl http://localhost:8080/sparql -H 'Accept: text/csv' \
+  --data-urlencode 'query=SELECT ?type (COUNT(*) AS ?n) { ?s a ?type } GROUP BY ?type'
 ```
 
 Without a format, `curl` gets what a browser gets: a page in HTML, also for an error.
@@ -102,6 +105,7 @@ spiegel:
 - The description of a resource is the combined result of the `CONSTRUCT` queries of its endpoint, in which SPieGeL fills in `?resource` ([ADR 0032](docs/adr/0032-configured-queries-define-a-description.md)). Endpoints are described in [ADR 0031](docs/adr/0031-configure-endpoints-by-kind.md).
 - **JSON-LD contexts** give the properties of a domain short names. [How to write and extend one](docs/json-ld-contexts.md) has its own page: a published context never changes.
 - **Pages in HTML** need no settings. [Names and labels](docs/names-and-labels.md) says how to give a domain, its properties and its classes good names, in the languages of its visitors.
+- **A SPARQL endpoint** takes three lines, `sparql: { kind: sparql, path: /sparql }` among the endpoints. [Check a few things first](docs/sparql-endpoint.md): it opens everything that the account of the data source can read.
 - SPieGeL checks the configuration when it starts. If something is wrong, it names every problem and does not start.
 - **Accounts** for data sources come from the platform's secret store, as the properties `spiegel.credentials.<key>.username` and `.password`. Keep them out of this file. SPieGeL sends them with every query, as HTTP Basic authentication.
 - **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default. Without it, all visitors count as one client for the limits, and SPieGeL logs a warning.

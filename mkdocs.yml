@@ -59,6 +59,7 @@ nav:
   - Hexagonal architecture: hexagonal-architecture.md
   - JSON-LD contexts: json-ld-contexts.md
   - Names and labels: names-and-labels.md
+  - SPARQL endpoint: sparql-endpoint.md
   - Vocabulary: vocabulary.md
   - Analysis:
       - analysis/README.md

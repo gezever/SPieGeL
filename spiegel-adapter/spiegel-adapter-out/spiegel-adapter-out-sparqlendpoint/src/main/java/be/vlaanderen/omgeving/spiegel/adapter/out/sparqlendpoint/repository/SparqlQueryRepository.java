@@ -67,11 +67,11 @@ public class SparqlQueryRepository implements QueryRepository {
                 purpose,
                 parameters,
                 reader.accept(),
-                (contentType, body) -> {
-                  if (!reader.canRead(contentType)) {
+                (headers, body) -> {
+                  if (!reader.canRead(headers.contentType())) {
                     throw client.failed(purpose, "a content type that cannot be used");
                   }
-                  result[0] = reader.read(contentType, body);
+                  result[0] = reader.read(headers, body);
                 });
     try {
       pool.run(List.of(query), () -> false);

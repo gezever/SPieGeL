@@ -107,13 +107,13 @@ A query that is not allowed:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-1.1** Given a query When it is sent as `GET` with `query`, as a form with `POST`, or as the body of a `POST` with the type `application/sparql-query` Then the answer is the same
-- [ ] **AC-1.2** Given a `SELECT`, `ASK`, `CONSTRUCT` or `DESCRIBE` When it is run Then the answer holds the results that the data source gives for that query: the rows in their order, with duplicates, and each value with its language or datatype as far as the format can express it
-- [ ] **AC-1.3** Given `default-graph-uri` or `named-graph-uri`, in the URL or the form When a query is run Then the data source gets them, as the protocol says
-- [ ] **AC-1.4** Given a prefix in the configuration of the domain When a query uses it without declaring it Then the query runs on any data source. A declaration in the query wins from that of the configuration
-- [ ] **AC-1.5** Given a query that declares every prefix that it uses When it is sent on Then the data source gets it unchanged
-- [ ] **AC-1.6** Given a script on a web page of another site When it sends a query in each of the ways of AC-1.1 Then the browser lets it, also with a preflight request, and lets it read the answer, the errors and the `Link` header
-- [ ] **AC-1.7** Given the clients of Jena, RDFLib, SPARQLWrapper and Comunica When each sends a `SELECT` and a `CONSTRUCT` with its default settings Then it can read the answer
+- [x] **AC-1.1** Given a query When it is sent as `GET` with `query`, as a form with `POST`, or as the body of a `POST` with the type `application/sparql-query` Then the answer is the same
+- [x] **AC-1.2** Given a `SELECT`, `ASK`, `CONSTRUCT` or `DESCRIBE` When it is run Then the answer holds the results that the data source gives for that query: the rows in their order, with duplicates, and each value with its language or datatype as far as the format can express it
+- [x] **AC-1.3** Given `default-graph-uri` or `named-graph-uri`, in the URL or the form When a query is run Then the data source gets them, as the protocol says
+- [x] **AC-1.4** Given a prefix in the configuration of the domain When a query uses it without declaring it Then the query runs on any data source. A declaration in the query wins from that of the configuration
+- [x] **AC-1.5** Given a query that declares every prefix that it uses When it is sent on Then the data source gets it unchanged
+- [x] **AC-1.6** Given a script on a web page of another site When it sends a query in each of the ways of AC-1.1 Then the browser lets it, also with a preflight request, and lets it read the answer, the errors and the `Link` header
+- [x] **AC-1.7** Given the clients of Jena, RDFLib, SPARQLWrapper and Comunica When each sends a `SELECT` and a `CONSTRUCT` with its default settings Then it can read the answer
 
 ### Story 2: Get the answer in my format
 
@@ -123,14 +123,14 @@ A query that is not allowed:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-2.1** Given a `SELECT` When `Accept` asks for SPARQL JSON, SPARQL XML, CSV or TSV Then the answer has that format. Given an `ASK` Then the choice is JSON or XML, because the standard has no CSV for it
-- [ ] **AC-2.2** Given a `CONSTRUCT` or `DESCRIBE` When `Accept` asks for an RDF format that the domain has for descriptions Then the answer has that format
-- [ ] **AC-2.3** Given no `Accept`, or `*/*` When a query is run Then the answer is SPARQL JSON, or Turtle for a graph. That also holds for a browser, because this endpoint has no HTML
-- [ ] **AC-2.4** Given `Accept: application/json` When a `SELECT` or `ASK` is run Then the answer is SPARQL JSON
-- [ ] **AC-2.5** Given `_format`, such as `csv`, `tsv`, `json`, `xml` or `ttl` When a query is run Then it wins from `Accept`, so that a link can lead to a file. A format that does not fit the query gives `406`
-- [ ] **AC-2.6** Given only formats that do not fit the query, such as `text/csv` for a `CONSTRUCT` When it is sent Then the response is `406` with problem type `not-acceptable`, and the data source gets no query
-- [ ] **AC-2.7** Given a domain with a JSON-LD context When a `CONSTRUCT` is requested as JSON-LD or JSON Then it has the short names of that context, with one object in `@graph` per subject that is an IRI, and no triple is lost
-- [ ] **AC-2.8** Given a result with characters that XML does not have, such as most control characters When it is requested as SPARQL XML Then the client gets the next format that it accepts, or else `406`, as for a description that RDF/XML cannot express. *Added with the [plan](plan.md#design-choices), choice 10*
+- [x] **AC-2.1** Given a `SELECT` When `Accept` asks for SPARQL JSON, SPARQL XML, CSV or TSV Then the answer has that format. Given an `ASK` Then the choice is JSON or XML, because the standard has no CSV for it
+- [x] **AC-2.2** Given a `CONSTRUCT` or `DESCRIBE` When `Accept` asks for an RDF format that the domain has for descriptions Then the answer has that format
+- [x] **AC-2.3** Given no `Accept`, or `*/*` When a query is run Then the answer is SPARQL JSON, or Turtle for a graph. That also holds for a browser, because this endpoint has no HTML
+- [x] **AC-2.4** Given `Accept: application/json` When a `SELECT` or `ASK` is run Then the answer is SPARQL JSON
+- [x] **AC-2.5** Given `_format`, such as `csv`, `tsv`, `json`, `xml` or `ttl` When a query is run Then it wins from `Accept`, so that a link can lead to a file. A format that does not fit the query gives `406`
+- [x] **AC-2.6** Given only formats that do not fit the query, such as `text/csv` for a `CONSTRUCT` When it is sent Then the response is `406` with problem type `not-acceptable`, and the data source gets no query
+- [x] **AC-2.7** Given a domain with a JSON-LD context When a `CONSTRUCT` is requested as JSON-LD or JSON Then it has the short names of that context, with one object in `@graph` per subject that is an IRI, and no triple is lost
+- [x] **AC-2.8** Given a result with characters that XML does not have, such as most control characters When it is requested as SPARQL XML Then the client gets the next format that it accepts, or else `406`, as for a description that RDF/XML cannot express. *Added with the [plan](plan.md#design-choices), choice 10*
 
 ### Story 3: Trust the answer
 
@@ -140,11 +140,11 @@ A query that is not allowed:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-3.1** Given a query with more results than the limit When it is run Then the response is `200` with as many results as the limit, and the header `Link: <https://w3id.org/spiegel/ns#IncompleteResult>; rel="type"`. SPARQL JSON and XML also name that term in the `link` of their `head`
-- [ ] **AC-3.2** Given a query with exactly as many results as the limit, or fewer When it is run Then the response does not have that mark
-- [ ] **AC-3.3** Given a result that is larger than the highest number of bytes before it reaches the result limit When it is run Then it is cut off after the last whole result, and marked
-- [ ] **AC-3.4** Given a data source that fails, stops or runs out of time after it has sent a part When this happens Then the response is `502` or `504`, and never a part with status `200`
-- [ ] **AC-3.5** Given a data source that itself says that its answer is a part, with status `206` When it answers Then the response is `502`
+- [x] **AC-3.1** Given a query with more results than the limit When it is run Then the response is `200` with as many results as the limit, and the header `Link: <https://w3id.org/spiegel/ns#IncompleteResult>; rel="type"`. SPARQL JSON and XML also name that term in the `link` of their `head`
+- [x] **AC-3.2** Given a query with exactly as many results as the limit, or fewer When it is run Then the response does not have that mark
+- [x] **AC-3.3** Given a result that is larger than the highest number of bytes before it reaches the result limit When it is run Then it is cut off after the last whole result, and marked
+- [x] **AC-3.4** Given a data source that fails, stops or runs out of time after it has sent a part When this happens Then the response is `502` or `504`, and never a part with status `200`
+- [x] **AC-3.5** Given a data source that itself says that its answer is a part, with status `206` When it answers Then the response is `502`
 
 ### Story 4: Understand what is wrong
 
@@ -154,12 +154,12 @@ A query that is not allowed:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-4.1** Given a query with a syntax error or an unknown prefix When it is sent Then the response is `400` with problem type `invalid-query`, with `line` and `column` where these are known, and the data source gets nothing
-- [ ] **AC-4.2** Given an update, in `query`, in `update` or as `application/sparql-update` When it is sent Then the response is `400` with a `detail` that says that only queries are allowed
-- [ ] **AC-4.3** Given a query that is valid, but that the data source refuses with `400` When it is sent Then the response is `400` with problem type `invalid-query` and a `detail` that says that the data source cannot run it. Any other failure of the data source gives `502`
-- [ ] **AC-4.4** Given a query that takes longer than the time-out of the data source When the time is up Then the response is `504` with problem type `source-timeout`
-- [ ] **AC-4.5** Given any error on this endpoint When it is answered Then it is `application/problem+json`, also for a browser. It holds no text of the query, and no message of the data source
-- [ ] **AC-4.6** Given `query` more than once, or a `POST` of another type When it is sent Then the response is `400` or `415`. Given `PUT` or `DELETE` Then it is `405` with `Allow: GET, HEAD, POST`
+- [x] **AC-4.1** Given a query with a syntax error or an unknown prefix When it is sent Then the response is `400` with problem type `invalid-query`, with `line` and `column` where these are known, and the data source gets nothing
+- [x] **AC-4.2** Given an update, in `query`, in `update` or as `application/sparql-update` When it is sent Then the response is `400` with a `detail` that says that only queries are allowed
+- [x] **AC-4.3** Given a query that is valid, but that the data source refuses with `400` When it is sent Then the response is `400` with problem type `invalid-query` and a `detail` that says that the data source cannot run it. Any other failure of the data source gives `502`
+- [x] **AC-4.4** Given a query that takes longer than the time-out of the data source When the time is up Then the response is `504` with problem type `source-timeout`
+- [x] **AC-4.5** Given any error on this endpoint When it is answered Then it is `application/problem+json`, also for a browser. It holds no text of the query, and no message of the data source
+- [x] **AC-4.6** Given `query` more than once, or a `POST` of another type When it is sent Then the response is `400` or `415`. Given `PUT` or `DELETE` Then it is `405` with `Allow: GET, HEAD, POST`
 
 ### Story 5: Keep strangers from doing harm
 
@@ -169,16 +169,16 @@ A query that is not allowed:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-5.1** Given a query with `SERVICE` anywhere, also in a subquery, `EXISTS`, `ORDER BY`, `HAVING` or an aggregate, in any case or written with escapes When it is sent Then the response is `400`, and the data source gets nothing
-- [ ] **AC-5.2** Given the word `service` in a text, a comment, a variable or a prefixed name When the query is sent Then it is run
-- [ ] **AC-5.3** Given a query of more than 100,000 characters, or one that is nested too deeply to check When it is sent Then the response is `400`, the data source gets nothing, and the service keeps working
-- [ ] **AC-5.4** Given callers' queries in all places that they may take, and a full queue When descriptions are requested from the same data source Then these are answered as usual
-- [ ] **AC-5.5** Given that situation When another caller's query arrives Then the response is `503` with problem type `overloaded` and `Retry-After`
-- [ ] **AC-5.6** Given a client that already has the highest number of queries running When it sends another one Then the response is `429` with problem type `rate-limited` and `Retry-After`, and other clients are served
-- [ ] **AC-5.7** Given a client over its limit per minute for SPARQL When it sends a query Then the response is `429`. Its descriptions still work, because these have their own limit
-- [ ] **AC-5.8** Given a client that closes the connection When its query is still running Then the place of that query is free again at the latest when the time-out ends. *Changed with the [plan](plan.md#design-choices), choice 14: SPieGeL cannot see at once that a client has gone*
-- [ ] **AC-5.9** Given ten results at the limit that are sent to slow clients at the same time When this happens Then the memory in use stays within the bounds of [feature 002](../002-cache-and-limits/spec.md)
-- [ ] **AC-5.10** Given a query When the log is read Then its entry has a keyed hash of the query, its form, its duration and its number of results, and not its text
+- [x] **AC-5.1** Given a query with `SERVICE` anywhere, also in a subquery, `EXISTS`, `ORDER BY`, `HAVING` or an aggregate, in any case or written with escapes When it is sent Then the response is `400`, and the data source gets nothing
+- [x] **AC-5.2** Given the word `service` in a text, a comment, a variable or a prefixed name When the query is sent Then it is run
+- [x] **AC-5.3** Given a query of more than 100,000 characters, or one that is nested too deeply to check When it is sent Then the response is `400`, the data source gets nothing, and the service keeps working
+- [x] **AC-5.4** Given callers' queries in all places that they may take, and a full queue When descriptions are requested from the same data source Then these are answered as usual
+- [x] **AC-5.5** Given that situation When another caller's query arrives Then the response is `503` with problem type `overloaded` and `Retry-After`
+- [x] **AC-5.6** Given a client that already has the highest number of queries running When it sends another one Then the response is `429` with problem type `rate-limited` and `Retry-After`, and other clients are served
+- [x] **AC-5.7** Given a client over its limit per minute for SPARQL When it sends a query Then the response is `429`. Its descriptions still work, because these have their own limit
+- [x] **AC-5.8** Given a client that closes the connection When its query is still running Then the place of that query is free again at the latest when the time-out ends. *Changed with the [plan](plan.md#design-choices), choice 14: SPieGeL cannot see at once that a client has gone*
+- [x] **AC-5.9** Given ten results at the limit that are sent to slow clients at the same time When this happens Then the memory in use stays within the bounds of [feature 002](../002-cache-and-limits/spec.md)
+- [x] **AC-5.10** Given a query When the log is read Then its entry has a keyed hash of the query, its form, its duration and its number of results, and not its text
 
 ### Story 6: Switch the endpoint on
 
@@ -188,11 +188,11 @@ A query that is not allowed:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-6.1** Given an endpoint of the kind `sparql` with a path When SPieGeL starts Then queries on that path run on the default data source of the domain, or on the one that the endpoint names
-- [ ] **AC-6.2** Given two such endpoints in one domain When each is queried Then each uses its own data source
-- [ ] **AC-6.3** Given a domain without such an endpoint, or without any endpoints When `/sparql` is requested Then the response is `404`
-- [ ] **AC-6.4** Given a path with a variable, a setting that does not belong to this kind, or a number that cannot be used When SPieGeL starts Then it refuses the configuration and names each violation
-- [ ] **AC-6.5** Given a configuration of feature 005, unchanged When SPieGeL starts Then it starts, and nothing that it answers has changed
+- [x] **AC-6.1** Given an endpoint of the kind `sparql` with a path When SPieGeL starts Then queries on that path run on the default data source of the domain, or on the one that the endpoint names
+- [x] **AC-6.2** Given two such endpoints in one domain When each is queried Then each uses its own data source
+- [x] **AC-6.3** Given a domain without such an endpoint, or without any endpoints When `/sparql` is requested Then the response is `404`
+- [x] **AC-6.4** Given a path with a variable, a setting that does not belong to this kind, or a number that cannot be used When SPieGeL starts Then it refuses the configuration and names each violation
+- [x] **AC-6.5** Given a configuration of feature 005, unchanged When SPieGeL starts Then it starts, and nothing that it answers has changed
 
 ### Story 7: Find out what the endpoint can do
 
@@ -202,9 +202,9 @@ A query that is not allowed:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-7.1** Given a `GET` without `query` When it is sent Then the response is a [SPARQL 1.1 Service Description](https://www.w3.org/TR/sparql11-service-description/), in the RDF format that `Accept` asks for, or in Turtle
-- [ ] **AC-7.2** Given that description When it is read Then it has the public URL of the endpoint, SPARQL 1.1 as its language, its result formats, and the prefixes of the domain as `sh:declare`
-- [ ] **AC-7.3** Given a data source that is down When the description is requested Then the response is `200`, because nothing in it comes from the data source
+- [x] **AC-7.1** Given a `GET` without `query` When it is sent Then the response is a [SPARQL 1.1 Service Description](https://www.w3.org/TR/sparql11-service-description/), in the RDF format that `Accept` asks for, or in Turtle
+- [x] **AC-7.2** Given that description When it is read Then it has the public URL of the endpoint, SPARQL 1.1 as its language, its result formats, and the prefixes of the domain as `sh:declare`
+- [x] **AC-7.3** Given a data source that is down When the description is requested Then the response is `200`, because nothing in it comes from the data source
 
 ## Functional Requirements
 
@@ -286,7 +286,7 @@ SPieGeL cannot check these, so the documentation has to say them clearly:
 
 - **An account that can only read, and only what is public.** This, and not the check, is what protects the data (NFR-SEC-01, NFR-SEC-02). A caller can query every graph that the account can read, also one that no page of SPieGeL shows.
 - **A time-out of its own**, a little above that of SPieGeL. Otherwise some stores go on with a query that nobody waits for any more.
-- **No limit of its own below the result limit.** Such a store leaves out results without SPieGeL knowing.
+- **No limit of its own below the result limit.** Such a store leaves out results without SPieGeL knowing. *Since step 7 of the [plan](plan.md#7-closing), SPieGeL does recognise the one of Virtuoso.*
 - **`SERVICE` and functions that reach outside switched off**, where the store allows that.
 
 ## Non-Functional Requirements
@@ -336,7 +336,7 @@ Answered on 2026-12-29, all as proposed.
 
 ## Changes to earlier decisions
 
-Recorded there on 2026-12-29, except those of features 001 and the vocabulary, which follow when the code changes:
+Recorded there on 2026-12-29, and in those of feature 001 and the vocabulary when the code changed:
 
 - **[Scope](../../analysis/01-context/scope.md), FR-SPARQL-01 and FR-SPARQL-02:** from phase 2 to phase 1.
 - **[ADR 0011](../../adr/0011-query-policy.md), decisions 3 and 8:** the check looks for the token `SERVICE`, because the algebra misses some. Declarations of prefixes may be added.

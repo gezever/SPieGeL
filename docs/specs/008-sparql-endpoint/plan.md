@@ -1,6 +1,6 @@
 # Implementation plan: Feature 008
 
-**Status:** Approved on 2026-12-31
+**Status:** Carried out
 **Date:** 2026-12-29
 **Specification:** [Query a domain with SPARQL](spec.md)
 
@@ -165,6 +165,32 @@ As built:
 
 **Proves:** AC-1.7 and the non-functional requirements.
 
+As built:
+
+- **All four clients can read every answer**, on Fuseki 6.2.0 and on Virtuoso 7: Jena in the build, and RDFLib 7.6.0, SPARQLWrapper 2.0.0 and Comunica by hand. RDFLib and SPARQLWrapper also in each way to send a query, and SPARQLWrapper in each format that it knows.
+- **A table that Virtuoso cut off is marked as incomplete.** With `ResultSetMaxRows` at 10,000, a common value and also the default of SPieGeL, Virtuoso sent 10,000 of 200,000 rows with status `200`, and SPieGeL called that complete. Virtuoso does say so, in the header `X-SPARQL-MaxRows`, and SPieGeL now reads it.
+- **No store sent a part of a graph as if it were whole.** When its time is up, Fuseki answers a `CONSTRUCT` with `503`, and Virtuoso with `206`. Both become a `502`.
+- **All tests pass on Java 21 and on Java 27**, and those in Chromium and Firefox on Java 27.
+- **A relative IRI does not show where the data source is.** Fuseki makes it `http://server/unset-base/…`, and Virtuoso leaves it as it is.
+
+## Measured performance
+
+Measured on 2026-12-31 with the executable jar on Java 27, with a heap of 512 MB, on a laptop (Apple M5 Pro) that was also used for other things, with Fuseki 6.2.0 in Docker and 500,009 triples. The first six rows are 500 requests each after a warm-up, or 300 and 80 for the check; the others 20.
+
+| Request | Median | 95th percentile | Required |
+|---|---|---|---|
+| 100 results, from Fuseki itself | 1.9 ms | 2.4 ms | |
+| The same through SPieGeL | 3.1 ms | 4.1 ms | 50 ms more |
+| Lookup of one resource, from Fuseki itself | 1.4 ms | 1.8 ms | |
+| The same through SPieGeL | 2.2 ms | 3.1 ms | 300 ms |
+| Only the check, of 10,000 characters | 2.6 ms | 3.5 ms | 20 ms |
+| Only the check, of 99,000 characters | 20 ms | 22 ms | |
+| 10,000 rows in JSON, XML, CSV or TSV | 104 to 116 ms | 111 to 129 ms | |
+| 10,000 triples in any RDF format | 191 to 208 ms | 240 to 272 ms | |
+
+- **Descriptions while eight clients keep all places for queries taken:** 4.4 ms at the median, and 3.5 ms without them.
+- **Ten results of about 9 MB for clients that do not read:** six were sent and four got `503`. Together they took 62 MB of memory, which was free again when the clients left.
+
 ## What was tried
 
 On 2026-12-29, with throwaway programs on a laptop (Apple M5 Pro), with Java 21, Jena 6.2.0 and the Tomcat of Spring Boot 4.1.3. The trials with real stores are in the [specification](spec.md#what-was-tried).
@@ -197,7 +223,9 @@ The memory that a result takes, once read:
 - **The number of queries at the same time holds per node,** so a client can have twice as many running with two nodes.
 - **Clients behind one address share their limits,** as for descriptions. For an office or a notebook service, two queries at the same time can be few. The domain can raise the number.
 - **Which results are left out is not defined** without an `ORDER BY`, and can differ between two requests.
-- **A data source with a limit of its own can leave out results without anybody knowing.** SPieGeL cannot see that.
+- **A data source with a limit of its own can leave out results without anybody knowing**, except Virtuoso with a table. Other stores have not been tried.
+- **A data source does not always say whose fault it is.** Virtuoso answers `500` to a function that it does not know, and to a `CONSTRUCT` above its own limit. A client then gets `502`, and not a `400`.
+- **A time-out of the data source below that of SPieGeL** gives `502` instead of `504`.
 
 ## Not in this plan
 

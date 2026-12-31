@@ -56,7 +56,8 @@ public class DataVersionReader {
    */
   public String read() {
     String[] version = new String[1];
-    client.run(purpose, query, ACCEPT, (type, body) -> version[0] = read(type, body));
+    client.run(
+        purpose, query, ACCEPT, (headers, body) -> version[0] = read(headers.contentType(), body));
     return version[0];
   }
 

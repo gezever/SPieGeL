@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
@@ -40,10 +41,30 @@ final class SparqlClient {
     /**
      * Reads an answer.
      *
-     * @param contentType the content type, or an empty string if the answer names none
+     * @param headers what the data source says about it
      * @param body the answer itself
      */
-    void read(String contentType, InputStream body) throws IOException;
+    void read(AnswerHeaders headers, InputStream body) throws IOException;
+  }
+
+  /**
+   * What a data source says about an answer.
+   *
+   * @param contentType the content type, or an empty string if the answer names none
+   * @param maxRows the number of rows at which the data source itself cuts off a table, if it says
+   *     so. Virtuoso does, and still answers with status {@code 200}
+   */
+  record AnswerHeaders(String contentType, int maxRows) {
+
+    static AnswerHeaders of(HttpHeaders headers) {
+      return new AnswerHeaders(
+          headers.firstValue("Content-Type").orElse(""),
+          headers
+              .firstValue("X-SPARQL-MaxRows")
+              .filter(value -> value.matches("[0-9]{1,9}"))
+              .map(Integer::valueOf)
+              .orElse(Integer.MAX_VALUE));
+    }
   }
 
   private final SparqlEndpointConfiguration configuration;
@@ -141,7 +162,7 @@ final class SparqlClient {
       if (response.statusCode() != 200) {
         throw failed(purpose, "HTTP status " + response.statusCode());
       }
-      reader.read(response.headers().firstValue("Content-Type").orElse(""), body);
+      reader.read(AnswerHeaders.of(response.headers()), body);
     }
   }
 

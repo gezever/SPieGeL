@@ -1,5 +1,6 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlClient.AnswerHeaders;
 import be.vlaanderen.omgeving.spiegel.model.QueryForm;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult;
 import java.io.InputStream;
@@ -72,19 +73,19 @@ final class ResultReader {
   /**
    * Reads an answer.
    *
-   * @param contentType one that this can read
+   * @param headers with a content type that this can read
    * @throws RuntimeException if the answer is not what the content type says, or breaks off
    */
-  QueryResult read(String contentType, InputStream answer) {
+  QueryResult read(AnswerHeaders headers, InputStream answer) {
     BoundedBody body = new BoundedBody(answer, MAX_BYTES);
     return switch (form) {
-      case SELECT -> readRows(body);
+      case SELECT -> readRows(body, headers.maxRows());
       case ASK -> new QueryResult.Truth(readTable(body).booleanResult());
-      case CONSTRUCT, DESCRIBE -> readGraph(language(contentType), body);
+      case CONSTRUCT, DESCRIBE -> readGraph(language(headers.contentType()), body);
     };
   }
 
-  private QueryResult readRows(BoundedBody body) {
+  private QueryResult readRows(BoundedBody body, int maxOfSource) {
     List<String> variables = List.of();
     List<List<Node>> rows = new ArrayList<>();
     try {
@@ -106,7 +107,8 @@ final class ResultReader {
       }
       return new QueryResult.Rows(variables, rows, false);
     }
-    return new QueryResult.Rows(variables, rows, true);
+    // At its own limit, nobody but the data source knows whether there was more
+    return new QueryResult.Rows(variables, rows, rows.size() < maxOfSource);
   }
 
   private static QueryExecResult readTable(InputStream body) {

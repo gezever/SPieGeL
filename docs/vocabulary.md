@@ -40,3 +40,24 @@ Link: <https://w3id.org/spiegel/ns#IncompleteDescription>; rel="type"
 **A description that holds only the first values of a [large property](analysis/01-context/glossary.md)** does not have this type for that reason. It has a link to the list, `hydra:collection`, which says of which property there is more.
 
 **What it means for whoever publishes the data.** The resource has more triples than the ceiling of its domain. Let the queries of the endpoint select less, or raise `max-triples` for the domain. The log entry of the request names the endpoint, with `spiegel.ceiling_reached`.
+
+## IncompleteResult
+
+| | |
+|---|---|
+| **URI** | `https://w3id.org/spiegel/ns#IncompleteResult` |
+| **Type** | `rdfs:Class` |
+| **Label** | Incomplete result |
+| **Definition** | The result of a SPARQL query that leaves out rows or triples, because there are more than SPieGeL returns. |
+
+The *response* has this type. It says so in a header:
+
+```http
+Link: <https://w3id.org/spiegel/ns#IncompleteResult>; rel="type"
+```
+
+SPARQL JSON and XML also have the URI in the `link` of their `head`. A graph does not have it among its triples, because these are exactly what the query asked for.
+
+**What it means for a client.** Every row or triple that is there is right, but a count, a sum or a missing value says nothing. Which results are left out is not defined without an `ORDER BY`. Ask for less, let the query do the counting, or get the results in parts with `ORDER BY`, `LIMIT` and `OFFSET`.
+
+**What it means for whoever publishes the data.** The result has more rows or triples than `max-results` of the domain, or more than 20 MB. It can also have reached the limit of a Virtuoso data source.

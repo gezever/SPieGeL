@@ -13,6 +13,7 @@ services:
       - -cp
       - /jena-fuseki/fuseki-server.jar
       - org.apache.jena.fuseki.main.cmds.FusekiServerCmd
+      - --timeout=12000 # a little above that of SPieGeL, for queries that nobody waits for any more
       - --file=/data/dataset.ttl
       - /example
     ports:

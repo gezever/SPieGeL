@@ -136,6 +136,27 @@ class CallerQueryTest {
     assertThat(triples.complete()).isEqualTo(complete);
   }
 
+  @ParameterizedTest
+  @CsvSource({"1, false", "2, true", "20, true", "'', true", "many, true"})
+  @DisplayName(
+      "AC-3.1 a table that the data source itself cut off, as Virtuoso does, is incomplete")
+  void recognisesLimitOfSource(String limit, boolean complete) {
+    byte[] table = (HEAD + row("1") + "]}}").getBytes(StandardCharsets.UTF_8);
+    STORE.setScript(
+        exchange -> {
+          exchange.getResponseHeaders().add("Content-Type", JSON);
+          exchange.getResponseHeaders().add("X-SPARQL-MaxRows", limit);
+          exchange.sendResponseHeaders(200, table.length);
+          exchange.getResponseBody().write(table);
+          exchange.close();
+        });
+
+    QueryResult rows = run("/scripted", "SELECT ?n { }");
+
+    assertThat(rows.size()).isEqualTo(1);
+    assertThat(rows.complete()).isEqualTo(complete);
+  }
+
   @Test
   @DisplayName("AC-3.3 a result that is too large ends after its last whole result")
   void stopsAtTheSize() {
