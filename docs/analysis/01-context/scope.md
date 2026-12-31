@@ -36,6 +36,7 @@ Enough to publish a single public catalogue (for example a catalogue of simulati
 - configurable endpoints for documents, redirects, pages and static content, each with its own URI template, and a template for the URI of the resource that a document describes;
 - descriptions defined by the configured queries, with a default profile and default queries ([ADR 0032](../../adr/0032-configured-queries-define-a-description.md)), paging of large properties and a ceiling on their size;
 - content negotiation over the common RDF serialisations and HTML;
+- a public, read-only SPARQL endpoint per domain, for those that want one (moved from phase 2 on 2026-12-29);
 - simple HTML subject pages that also carry their data as embedded JSON-LD;
 - a front page generated from the data it publishes (catalogues, thesauri, classes);
 - a dataset description and a findable licence per domain;
@@ -50,7 +51,7 @@ Everything needed to switch off the predecessor:
 
 - several domains (tenants), each matched by host name or by an internal path prefix, in one deployment or in one per domain (open question 1);
 - the full URI policy, including `ns` pages, documents with all their hash URIs, Skolem IRIs and ELI paths;
-- a public SPARQL endpoint compatible with the existing browser components;
+- a SPARQL editor, results of queries in HTML, and example queries;
 - content negotiation by profile;
 - context-specific HTML templates per endpoint;
 - authentication (OIDC) and access levels.

@@ -89,3 +89,10 @@ The implementation includes tests with these queries and configurations. Each te
 - Graph permissions become an explicit, declared property of each data source. A wrong declaration is a configuration error that the loading check cannot detect.
 - Option 3 of question 29 (one store with named graphs, restricted by rewriting) is ruled out for good. Stores without graph permissions are only possible as one instance or index per level.
 - `DESCRIBE` is answered by the store's own algorithm, within the same account, timeout and result limit.
+
+*Amended on 2026-12-29*, with the [specification of feature 008](../specs/008-sparql-endpoint/spec.md#questions-and-answers):
+
+- **The outbound SPARQL adapter checks the queries** (decision 2). It hands out a checked query, and runs nothing else, so no caller's query can get past the check.
+- **The check looks for the token `SERVICE` in the parsed query** (decision 3). A trial showed that walking the algebra misses it in `ORDER BY` and inside an aggregate. The tokens come from the parser's own tokenizer, so that a comment, a text or a name does not count.
+- **Declarations of prefixes may be added to a query** (decision 8), for the configured prefixes that it uses and does not declare. Some stores refuse the query otherwise. Nothing else in a query changes.
+- **The result limit has a mark** (decision 9). Above it, the caller gets the first results, and the response says that it is incomplete.

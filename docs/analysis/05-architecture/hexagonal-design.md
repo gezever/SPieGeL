@@ -104,7 +104,7 @@ Tenants, endpoints, URI templates, data sources and queries are not part of the 
 Use cases (inbound ports):
 
 - **`GetResourceUseCase`**: given a `Resource`, a `Profile` and a `UserContext`, return the RDF description, a redirect for a moved resource (`301`), a tombstone (`410`), or "not found".
-- **`RunSparqlQuery`**: run a read-only query on behalf of a `UserContext`, on the one data source that the SPARQL endpoint names. This is a guarded pass-through rather than domain logic: the core does not interpret the query, and applies the bounded pool, the timeout and the result limit.
+- **`RunSparqlQuery`**: run a read-only query on behalf of a `UserContext`, on the one data source that the SPARQL endpoint names. This is a guarded pass-through rather than domain logic: the core does not interpret the query. The SPARQL adapter checks it and applies the bounded pool, the timeout and the result limit.
 - **`Search`**: keyword search for a tenant on behalf of a `UserContext`.
 
 Outbound ports:

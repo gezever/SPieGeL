@@ -33,12 +33,12 @@ This matrix links every function of the predecessor, and every requirement of th
 | Profile-dependent queries | intended, **not in effect** | extended (C) | FR-RA-03, FR-CN-03 | M | 2 | `spiegel-application` |
 | Context-specific HTML | partly, per domain | extended (C) | FR-HTML-03 | S | 2 | `spiegel-adapter-in-rest` |
 | Authentication and access levels | yes, five levels | extended (C) | FR-AC-01 to 03, NFR-SEC-02 | M | 2 | `spiegel-adapter-in-rest`, `spiegel-application` |
-| Public `/sparql` | yes | — | FR-SPARQL-01 to 04 | M | 2 | `spiegel-adapter-in-rest`, `spiegel-adapter-out-virtuoso` |
+| Public `/sparql` | yes | — | FR-SPARQL-01 to 04 | M | 1 (01, 02), 2 | `spiegel-adapter-in-rest`, `spiegel-adapter-out-sparqlendpoint` |
 | Properties, values and types as links to their IRIs | yes (XSLT `set-label`, `set-content`) | — | FR-HTML-10 | M | 1 | `spiegel-adapter-in-rest` |
 | Labels for terms of external vocabularies | only if the vocabulary is in the domain's store | — | FR-HTML-11 | S | 1 | `spiegel-adapter-in-rest`, `spiegel-bootstrap` (extracts in the configuration, [ADR 0021](../../adr/0021-labels-of-external-vocabularies.md)) |
 | Multilingual HTML (data labels and interface texts) | no; fixed label order, Dutch interface texts in the XSLT | — | FR-HTML-12 | S | 2 | `spiegel-adapter-in-rest` |
 | Machine-readable HTML (subject IRI, alternate links, embedded JSON-LD) | partly (`ld-subject` convention) | — | FR-HTML-04 | S | 1 | `spiegel-adapter-in-rest` |
-| Standard SPARQL result formats | partly (SPARQL JSON for the old components) | — | FR-SPARQL-02 | M | 2 | `spiegel-adapter-in-rest` |
+| Standard SPARQL result formats | partly (SPARQL JSON for the old components) | — | FR-SPARQL-02 | M | 1 | `spiegel-adapter-in-rest` |
 | Browsing relations, trees, collections | in the browser | — | FR-HTML-05 | M | 2 | to be decided |
 | Data-dependent presentation blocks | XSLT rules by type and predicate | — | FR-HTML-06 | S | 2 | `spiegel-adapter-in-rest` |
 | Map for resources with a geometry | one point (`ld-map`) | — | FR-HTML-07 | S | 2 | `spiegel-adapter-in-rest` |

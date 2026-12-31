@@ -26,7 +26,7 @@ A limit that is raised for federation traffic would need to recognise it, for ex
     - stops after an overall time-out, which the visitor sees and can cancel sooner.
 5. **SPieGeL makes no exception for federation.** Its rate limits are the same for every client. The limit for `/sparql` is chosen with federation in mind, and checked in a spike with typical federated queries.
 6. **Comunica is a pinned version, served from the portal's own host**, and loaded only when the editor is opened. Nothing is fetched from a third-party CDN at run time. An update is a deliberate change, like any other dependency.
-7. **It comes after `/sparql`**, which is phase 2.
+7. **It comes after `/sparql`**, and in phase 2, like the portal.
 
 ## Consequences
 

@@ -44,7 +44,7 @@ Targets are measured on the server, from SPieGeL's own metrics (NFR-OPS-05), und
 |---|---|---|
 | NFR-PERF-01 | **Resource descriptions are fast.** A description in RDF or HTML is served from the cache with p95 ≤ 50 ms, and without the cache with a median ≤ 150 ms and p95 ≤ 500 ms. A single description query on the store takes p95 ≤ 100 ms. | M |
 | NFR-PERF-02 | **Front pages are always cached.** A domain's front page and the portal (FR-HTML-02, FR-HTML-08) are served from the cache with p95 ≤ 100 ms. Their blocks are refreshed in the background, never while a visitor waits. | S |
-| NFR-PERF-03 | **SPARQL is bounded.** A bounded lookup on one resource through `/sparql` takes p95 ≤ 300 ms. Every query stops at a timeout configured per data source, and results are streamed to the client. | S |
+| NFR-PERF-03 | **SPARQL is bounded.** A bounded lookup on one resource through `/sparql` takes p95 ≤ 300 ms. Every query stops at a timeout configured per data source, and a result is bounded and complete before it is sent, so that a failure never looks like an answer ([feature 008](../../specs/008-sparql-endpoint/spec.md#questions-and-answers)). | S |
 | NFR-PERF-04 | **Throughput with headroom.** The targets of NFR-PERF-01 to 03 still hold at twice the measured peak load per tenant. Beyond that, SPieGeL refuses work (`429`, `503` with `Retry-After`; NFR-OPS-02, NFR-OPS-08) rather than slowing down for everyone. The peak load is still to be measured ([open question 36](../06-open-questions.md#architecture-and-operations)). | S |
 | NFR-PERF-05 | **Availability.** Public requests are available 99.5 % of each month (about 3.6 hours of downtime), excluding announced maintenance, as measured by an external probe. | S |
 

@@ -1,0 +1,169 @@
+# Implementation plan: Feature 008
+
+**Status:** Approved on 2026-12-31
+**Date:** 2026-12-29
+**Specification:** [Query a domain with SPARQL](spec.md)
+
+The specification says *what* to build; this plan says in which order, what has been decided on the way, and which test proves what. It does not spell out code.
+
+## Way of working
+
+As in [feature 001](../001-dereference-resource-as-rdf/plan.md#way-of-working): a branch, `008-sparql-endpoint`, and one commit per step; failing tests first; each criterion proven end to end against the stub store, with its number in `@DisplayName`; `mvn verify` green without Docker.
+
+- **The stub store runs callers' queries with Jena**, as it does for descriptions. It also learns to break off halfway, to answer `206` and `400`, and to send more than was asked.
+- **The queries of the trial become test data**: the 21 with a `SERVICE` and the 16 without. Whoever finds another way to write one adds it there.
+- **Random results** go through every format in the build, with fixed seeds, and are read back with Jena.
+
+## Design choices
+
+Choices 2 to 5, 8, 10, 11, 14 and 15 rest on trials that were run on 2026-12-29. [What they showed](#what-was-tried) is below, and in the [specification](spec.md#what-was-tried). What outlives this plan is in the ADRs, as amended.
+
+### The check
+
+1. **The SPARQL adapter checks the query, and hands out what can be run.** The port has one method: it takes a query and gives a prepared query, with its form and a way to run it. There is no method that runs a text, so nothing gets past the check. The web adapter needs the form first, to choose a format before the data source is asked.
+2. **The check has three parts:** the length, the parser, and the tokens. The parser is Jena's for SPARQL 1.1 with the prefixes of the domain set. The tokens come from the tokenizer of that same parser; one of the kind `SERVICE` is enough to refuse. The tokenizer is an internal class of Jena, so a new version can move it. The test data then shows whether the check still works.
+3. **A query that does not parse is tried as an update**, only to say in the error that updates are not allowed. Jena reads an empty text as an update without operations, so it counts as one only if it has an operation.
+4. **Missing declarations are put right before `SELECT`, `ASK`, `CONSTRUCT` or `DESCRIBE`,** on the same line. That is always after a `BASE`. Which prefixes are missing also follows from the tokens. A query that misses none is sent on as it came.
+5. **The error has the line and the column from the parser, but not its message,** because that quotes the query. Jena gives line 0 or -1 when it knows no place, and the error then has none.
+
+### The answer
+
+6. **The core gets a type for a result**: rows, a truth value or a graph, with whether it is complete. It uses Jena's nodes and graphs, which the core has already ([ADR 0010](../../adr/0010-jena-graph-types-in-the-core.md)), and nothing of SPARQL.
+7. **The use case is thin.** It passes the caller and the query to the port. It is there because the caller will matter once there are access levels.
+8. **The data source is asked for SPARQL JSON, or for Turtle or another RDF format as for descriptions.** Jena reads the rows one by one, and reports every answer that breaks off as an error. SPieGeL stops at the first result above the limit, or when 20 MB has come in, and closes the connection.
+9. **A graph has the prefixes that its query uses,** not those that the data source sends, because these differ per product.
+10. **SPieGeL writes SPARQL JSON and XML itself**, with Jackson and Java's own XML writer. Jena's writers have no place for `link`, and Jena writes control characters in XML that no parser accepts. If a text cannot be in XML, the client gets the next format that it accepts, or else `406`, as with RDF/XML. CSV and TSV are written by Jena.
+11. **For JSON-LD, all subjects that are an IRI are passed to the writer of feature 003 as what comes first.** Each then gets one object, others refer to it by its `id`, and blank nodes are nested. The writer does not change.
+12. **Formats of rows get an enum of their own**, next to `Format`, because every `Format` is also a suffix of the URL of a description. Negotiation works for both.
+
+### Places and limits
+
+13. **A second pool of the same class** for callers' queries, per data source, with its own settings.
+14. **SPieGeL does not notice at once that a client has gone.** Tomcat only reports it when it writes something, and nothing is written before the result is complete. Such a query keeps its place until it is done or the time-out ends. The bound of two per client keeps that from filling all places. **This changes AC-5.8.**
+15. **The memory for results is bounded by the places.** A result of 20 MB takes about 25 MB as rows, with the default limit of 10,000. So the four places of a data source take at most about 100 MB. What is being sent counts for the bound on large responses of feature 002.
+16. **The queries that a client has running are counted in the web adapter,** in memory, from after the check until the result is there. The address of the client is kept no longer than that. Requests with an invalid query do count for the limit per minute.
+
+### Around it
+
+17. **Errors on the path of a SPARQL endpoint are always JSON**, also those of Tomcat, and have no `Vary`. The class that decides whether an error is a page looks at the endpoint first.
+18. **The answer to a preflight request names `POST` on every path.** The filter that gives it does not know the endpoints, and a path that does not take `POST` still answers `405`.
+19. **The hash of a query is an HMAC-SHA256** with a secret from the configuration ([ADR 0018](../../adr/0018-personal-data-in-requests-and-caches.md)). Without a secret, each node makes one when it starts. Hashes can then only be compared within one node, until it restarts.
+20. **A SPARQL endpoint does not change the configuration version.** Switching one on leaves the cache and the entity tags of descriptions as they are.
+21. **The service description is made at the start** from the configuration. The highest number of results is in its `rdfs:comment`, because the standard has no term for it.
+
+### Settings
+
+```yaml
+spiegel:
+  query-log-secret: ${QUERY_LOG_SECRET}   # optional
+  defaults:
+    max-results: 10000                    # the default
+    rate-limits:
+      sparql:
+        per-minute: 120                   # the defaults
+        burst: 30
+        concurrent: 2                     # per node
+  data-sources:
+    store:
+      query-pool:                         # callers' queries; the defaults
+        size: 4
+        queue: 20
+        max-wait: 2s
+  tenants:
+    example:
+      endpoints:
+        sparql:
+          kind: sparql
+          path: /sparql
+          data-source: public-store       # optional
+```
+
+- `max-results` and `rate-limits.sparql` can also be set per tenant.
+- An endpoint of this kind has no other settings. `location`, `resource`, `profiles`, `default-profile` and `large-properties` are refused, and so is a path with a variable.
+- As with the other limits, the number per minute and the burst are divided by the number of nodes. `concurrent` is not.
+
+## Steps
+
+### 1. The check
+
+The prepared query with its form, the errors with their place, the missing declarations, and the limits on length and depth. Nothing runs yet.
+
+**Proves:** the rules behind AC-1.4, AC-1.5, AC-4.1, AC-4.2 and AC-5.1 to AC-5.3.
+
+### 2. Running a query
+
+The type for a result, the use case and the port; reading rows, a truth value and a graph up to the limits; `default-graph-uri` and `named-graph-uri`; the second pool; and a `400` of the data source apart from its other failures. For descriptions a `400` stays a `502`.
+
+**Proves:** the rules behind AC-1.2, AC-1.3, AC-3.1 to AC-3.5, AC-4.3, AC-5.4 and AC-5.5.
+
+### 3. The endpoint, with `SELECT` and `ASK`
+
+The settings with their checks, the route, the three ways to send a query, the four formats with their negotiation, the mark in the header and in the document, and the errors, with `invalid-query` as a new problem type.
+
+**Proves:** AC-1.1 to AC-1.5, AC-2.1, AC-2.3 to AC-2.6, AC-2.8, AC-3.1 to AC-3.5, AC-4.1 to AC-4.6, AC-5.1 to AC-5.3, AC-6.1 to AC-6.5.
+
+### 4. `CONSTRUCT` and `DESCRIBE`
+
+The RDF formats of the domain without HTML, JSON-LD with its context, and the prefixes.
+
+**Proves:** AC-2.2 and AC-2.7; and AC-1.2, AC-2.3 and AC-3.1 for graphs.
+
+### 5. Limits per client, scripts and the log
+
+The limit per minute, the number of queries at the same time, the preflight request, and the fields of the log entry.
+
+**Proves:** AC-1.6, AC-5.4 to AC-5.10.
+
+### 6. The service description
+
+**Proves:** AC-7.1 to AC-7.3.
+
+### 7. Closing
+
+- **Clients:** Jena, RDFLib, SPARQLWrapper and Comunica, each with a `SELECT` and a `CONSTRUCT` and their default settings; and the request that the predecessor's components send (AC-1.7). Jena is part of the build. The others need Python and Node, so they are run once by hand.
+- **Real stores:** all stories on Fuseki and on Virtuoso, among them a missing prefix, a time-out halfway, a query that the store refuses, and a client that leaves.
+- **Measure**, as in [feature 005](../005-html-pages/plan.md#measured-performance): what SPieGeL adds to a query with 100 results, a lookup of one resource, the check, a result at the limit in each format, and the memory with ten of them for slow clients.
+- Run the tests on Java 21 as well.
+- The development configuration gets an endpoint, and `compose.yaml` a time-out for Fuseki.
+- **Documentation:** the API contract; a page on switching the endpoint on, with [what it asks of the data source](spec.md#what-it-asks-of-the-data-source); the README; `IncompleteResult` in the vocabulary; `invalid-query` among the problem types; the glossary, the module structure and the hexagonal design; feature 001 on the preflight request.
+- Tick the criteria, and run a code review in a fresh session.
+
+**Proves:** AC-1.7 and the non-functional requirements.
+
+## What was tried
+
+On 2026-12-29, with throwaway programs on a laptop (Apple M5 Pro), with Java 21, Jena 6.2.0 and the Tomcat of Spring Boot 4.1.3. The trials with real stores are in the [specification](spec.md#what-was-tried).
+
+| Question | What it showed |
+|---|---|
+| Does Jena read rows without taking in the whole answer? | Yes. From an answer without an end, it had read less than 1 MB after 10,000 rows |
+| Does it notice an answer that breaks off? | Yes, in all four places that were tried, and also with the text that Fuseki adds when its time is up. An empty answer and HTML are errors too |
+| Does the tokenizer give the right place in the text? | Yes, also after a tab, `\r`, `\r\n`, an escape such as `\u00e9`, and a character outside the basic plane |
+| Can Jena tell an update from a query with an error? | Yes, but an empty text and one with only prefixes also pass as an update |
+| Is what Jena writes as SPARQL XML always XML? | **No.** It writes the character U+0001 as `&#x0001;`, which XML 1.0 does not allow |
+| Does Tomcat say that a client has gone while a request waits? | **No**, neither for `GET` nor for `POST`, and neither with a listener on the request nor with one on its body. It took until the time-out of the test, 6 s |
+| How long does it take to parse a query of 10,000 characters? | 1.2 ms; 20 ms is allowed for the whole check |
+
+The memory that a result takes, once read:
+
+| Result | As sent | In memory |
+|---|---|---|
+| 10,000 rows of 3 short texts | 2.8 MB | 7 MB |
+| 10,000 rows of 3 texts of 600 characters | 19.6 MB | 23 MB |
+| 250,000 rows of one very short text | 15.6 MB | 58 MB |
+| 10,000 triples with short texts | 0.8 MB | 3 MB |
+| 10,000 triples with texts of 1,900 characters | 19.4 MB | 21 MB |
+
+## Known limits
+
+- **A client that leaves keeps its place** until its query is done or the time-out ends (choice 14).
+- **A high `max-results` costs memory.** Many small rows take almost four times what the data source sends, so 20 MB can become 75 MB per place.
+- **A long query does not fit in a URL.** Tomcat refuses a request with more than 8 kB of URL and headers. Longer queries need `POST`, which most clients then use by themselves.
+- **The number of queries at the same time holds per node,** so a client can have twice as many running with two nodes.
+- **Clients behind one address share their limits,** as for descriptions. For an office or a notebook service, two queries at the same time can be few. The domain can raise the number.
+- **Which results are left out is not defined** without an `ORDER BY`, and can differ between two requests.
+- **A data source with a limit of its own can leave out results without anybody knowing.** SPieGeL cannot see that.
+
+## Not in this plan
+
+What the specification lists as a non-goal.

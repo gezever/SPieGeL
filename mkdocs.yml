@@ -156,3 +156,6 @@ nav:
           - Specification: specs/006-house-style/spec.md
       - 007 The place of a concept in its hierarchy:
           - Specification: specs/007-concept-tree/spec.md
+      - 008 Query a domain with SPARQL:
+          - Specification: specs/008-sparql-endpoint/spec.md
+          - Plan: specs/008-sparql-endpoint/plan.md
