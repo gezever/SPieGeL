@@ -1,0 +1,54 @@
+# Invented vocabularies, for the tests of feature 010.
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX ex: <https://example.org/ns/>
+PREFIX m: <https://data.example.org/ns/model#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+<https://data.example.org/id/ontology/model> a owl:Ontology ;
+  rdfs:label "Model"@en ;
+  owl:versionInfo "1.2" ;
+  ex:part ex:p1 , ex:p2 , ex:p3 , ex:p4 , ex:p5 .
+
+<https://data.example.org/ns/model> rdfs:comment "About the document" .
+
+m:Installation a owl:Class ;
+  rdfs:label "Installation"@en ;
+  rdfs:isDefinedBy <https://data.example.org/id/ontology/model> ;
+  rdfs:subClassOf <https://other.example/ns#Thing> ;
+  ex:part ex:p1 , ex:p2 , ex:p3 , ex:p4 , ex:p5 .
+
+m:Vehicle a owl:Class ;
+  rdfs:subClassOf m:Installation .
+
+m:Source a owl:Class ;
+  owl:unionOf ( m:Installation m:Vehicle m:Old m:emits ) .
+
+m:Old a owl:Class ;
+  owl:deprecated true ;
+  dct:isReplacedBy m:Installation .
+
+m:emits a owl:ObjectProperty ;
+  rdfs:range [ a owl:Restriction ; owl:onProperty m:emits ; owl:onClass [ owl:unionOf ( m:Source m:Old ) ] ] .
+
+<https://other.example/ns#Thing> rdfs:label "Thing"@en ;
+  rdfs:comment "not in the vocabulary" .
+
+# Its name begins the same
+<https://data.example.org/ns/model2#Other> a owl:Class .
+
+# Terms without an ontology, and the other way round
+<https://data.example.org/ns/terms#A> a rdfs:Class .
+<https://data.example.org/id/ontology/empty> rdfs:label "Empty" .
+
+# An ontology with the URL of its document
+<https://data.example.org/self/one> a owl:Ontology ; rdfs:label "Self" .
+<https://data.example.org/self/one#A> rdfs:isDefinedBy <https://data.example.org/self/one> .
+
+# An ontology that is a fragment of its document, and is defined by itself
+<https://data.example.org/fragment/one#ontology> a owl:Ontology ;
+  rdfs:isDefinedBy <https://data.example.org/fragment/one#ontology> ;
+  ex:next [ ex:level 1 ] .
+<https://data.example.org/fragment/one#A> a owl:Class ;
+  rdfs:isDefinedBy <https://data.example.org/fragment/one#ontology> .

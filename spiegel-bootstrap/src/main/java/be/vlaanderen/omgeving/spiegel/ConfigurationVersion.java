@@ -6,6 +6,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Languages;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Text;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.Fragments;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.nio.charset.StandardCharsets;
@@ -131,6 +132,12 @@ final class ConfigurationVersion {
     if (!queries.largeProperties().isEmpty()) {
       // The same text leaves the members out as SPieGeL's own query, and not as one of the tenant
       add(queries.shipped());
+    }
+    if (queries.fragments() != Fragments.NONE) {
+      add(queries.fragments());
+    }
+    if (queries.fragments() == Fragments.DEFAULT_QUERY) {
+      add(DescriptionQueries.SHIPPED_FOR_TERMS);
     }
     for (LargeProperty property : queries.largeProperties()) {
       add(property.name());

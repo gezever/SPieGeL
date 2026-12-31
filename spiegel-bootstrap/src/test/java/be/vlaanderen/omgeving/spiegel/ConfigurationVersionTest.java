@@ -76,7 +76,8 @@ class ConfigurationVersionTest {
         "Q3, Q4",
         "`[ \"Q1\", \"Q2\" ]`, `[ \"Q2\", \"Q1\" ]`",
         "`[ \"Q1\", \"Q2\" ]`, `[ \"Q1Q2\" ]`",
-        "default-profile: full, `default-profile: full\n          data-source: other`"
+        "default-profile: full, `default-profile: full\n          data-source: other`",
+        "default-profile: full, `default-profile: full\n          describes: document-and-fragments`"
       })
   @DisplayName("AC-1.6 everything that determines a description gives another version")
   void changesWithDescription(String original, String replacement) throws IOException {
@@ -93,6 +94,7 @@ class ConfigurationVersionTest {
     "timeout: 20s, timeout: 5s",
     "'timeout: 20s', 'pool: { size: 2 }'",
     "'timeout: 20s', 'credential-key: reader'",
+    "'default-profile: full', 'default-profile: full\n          describes: resource'",
     // Feature 009: descriptions stay as they are when people are sent elsewhere
     "'default-profile: full', 'html: \"https://x.example/{id}\"\n          default-profile: full'"
   })
