@@ -182,7 +182,7 @@ Endpoints come from the domain's configuration (FR-EP-01, FR-URI-01, [ADR 0031](
 - merge the results of all queries into one graph;
 - return that graph as the description, whatever it holds: the configured queries decide, incoming relations included ([ADR 0032](../../adr/0032-configured-queries-define-a-description.md), FR-RA-06);
 - ship default queries that fetch the subject's own triples and blank nodes nested to three levels: level 1 is a blank node that is the value of the subject's property, and the triple pointing to the first level beyond the third is kept, but that level's own triples are not (FR-RA-04);
-- fetch with those default queries also the label (`rdfs:label`, `skos:prefLabel`, `dct:title`) and type of every IRI that is an object in the description, including inside nested blank nodes, but no incoming relations. An endpoint's own queries have to fetch the labels they need;
+- fetch with those default queries also the label (`rdfs:label`, `skos:prefLabel`, `dct:title`) and type of every IRI that is an object in the description, including inside nested blank nodes, but no incoming relations. A type of such an IRI that is itself a blank node is left out, since [feature 010](../010-vocabularies/plan.md#after-the-code-review). An endpoint's own queries have to fetch the labels they need;
 - add `foaf:primaryTopic` from the `doc` URI to the `id` URI and `foaf:page` back, unless both have the same URI (FR-URI-07);
 - answer `404` when the queries return no triples at all; the links of FR-URI-07 do not count (FR-URI-06).
 

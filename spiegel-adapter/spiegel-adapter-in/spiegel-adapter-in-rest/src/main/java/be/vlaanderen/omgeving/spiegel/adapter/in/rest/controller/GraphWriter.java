@@ -23,16 +23,17 @@ record GraphWriter(JsonLdWriter jsonLd, int maxRepeated) {
    * Writes a graph.
    *
    * @param first the URIs of what comes first in JSON-LD
+   * @param apart how the URIs begin of resources that are never nested in JSON-LD, or {@code null}
    * @param format any but HTML
    * @return the document, or {@code null} if the format cannot express the graph
    */
-  byte[] write(Graph graph, List<String> first, Format format) {
+  byte[] write(Graph graph, List<String> first, String apart, Format format) {
     try {
       if (format == Format.JSON_LD) {
-        return jsonLd.write(graph, first, maxRepeated);
+        return jsonLd.write(graph, first, apart, maxRepeated);
       }
       if (format == Format.JSON) {
-        return jsonLd.writeJson(graph, first, maxRepeated);
+        return jsonLd.writeJson(graph, first, apart, maxRepeated);
       }
       ByteArrayOutputStream body = new ByteArrayOutputStream();
       RDFWriter.source(graph).format(format.writer()).output(body);

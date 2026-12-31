@@ -20,7 +20,7 @@ resource.meting?.map(Number);      // numbers are text, exactly as in the data
 - `@graph` is always an array, and the resource is always its first object. What refers to the resource, if the domain includes that, comes after it.
 - A property that the resource does not have is absent, so use `?.`.
 - Values are in arrays, also when there is one, unless the context says otherwise. Text is grouped by language. Text without a language is under `@none`.
-- A link is an object with an `id`. Within ten levels, and as long as the document does not grow too much, it also holds what the description says about that resource. If there is only an `id`, look in the rest of `@graph`, or fetch it.
+- A link is an object with an `id`. Within ten levels, and as long as the document does not grow too much, it also holds what the description says about that resource. If there is only an `id`, look in the rest of `@graph`, or fetch it. In the document of a [vocabulary](specs/010-vocabularies/contracts/api.md#json-ld-and-json), a term is never nested: it has an object of its own in `@graph`.
 - Numbers, dates and booleans are text, so that nothing is rounded. Note that `"false"` counts as true in JavaScript.
 - **Only the names in the context are stable.** A name with a colon, such as `ex:oppervlakte`, belongs to a property that has no short name yet. It can get one later.
 

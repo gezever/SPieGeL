@@ -354,7 +354,8 @@ final class StubSparqlEndpoint {
     runQuery(exchange, UnaryOperator.identity());
   }
 
-  private void runQuery(HttpExchange exchange, UnaryOperator<String> change) throws IOException {
+  /** Runs a query on the data, after a change. What makes the change can also wait. */
+  void runQuery(HttpExchange exchange, UnaryOperator<String> change) throws IOException {
     String query = change.apply(query(exchange));
     queries.add(query);
     MediaType type = preferred(exchange);

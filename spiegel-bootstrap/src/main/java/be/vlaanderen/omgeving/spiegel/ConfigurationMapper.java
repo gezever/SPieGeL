@@ -4,6 +4,7 @@ import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configur
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.SHIPPED;
 
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Account;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Describes;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Endpoint;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.EndpointKind;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.JsonLd;
@@ -29,6 +30,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.CallerQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.Credentials;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.Fragments;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
@@ -573,6 +575,9 @@ final class ConfigurationMapper {
       if (endpoint.html() != null) {
         violations.add(where + ": a redirect endpoint has no html");
       }
+      if (endpoint.describes() != null) {
+        violations.add(where + ": a redirect endpoint has no describes");
+      }
       UriTemplate template = template(where, "location", endpoint.location(), path, Set.of());
       LocationTemplate location =
           template == null ? null : valid(where, () -> LocationTemplate.of(template));
@@ -604,7 +609,10 @@ final class ConfigurationMapper {
     if (dataSource != null) {
       queriesByDataSource
           .computeIfAbsent(dataSource, any -> new HashMap<>())
-          .put(key, new DescriptionQueries(queries, shipped, settings.maxTriples(tenant), large));
+          .put(
+              key,
+              new DescriptionQueries(
+                  queries, shipped, fragments(endpoint), settings.maxTriples(tenant), large));
     }
     return path == null || resource == null
         ? null
@@ -612,6 +620,7 @@ final class ConfigurationMapper {
             key,
             path,
             resource,
+            endpoint.describes() == Describes.DOCUMENT_AND_FRAGMENTS,
             html,
             defaultProfile,
             large.stream()
@@ -703,6 +712,7 @@ final class ConfigurationMapper {
     Map<String, Boolean> others = new LinkedHashMap<>();
     others.put("location", endpoint.location() != null);
     others.put("resource", endpoint.resource() != null);
+    others.put("describes", endpoint.describes() != null);
     others.put("html", endpoint.html() != null);
     others.put("default-profile", endpoint.defaultProfile() != null);
     others.put("profiles", !endpoint.profiles().isEmpty());
@@ -767,6 +777,15 @@ final class ConfigurationMapper {
     Map<String, List<String>> queries = new HashMap<>();
     endpoint.profiles().forEach((name, profile) -> queries.put(name, profile.queries()));
     return queries;
+  }
+
+  private static Fragments fragments(Endpoint endpoint) {
+    if (endpoint.describes() != Describes.DOCUMENT_AND_FRAGMENTS) {
+      return Fragments.NONE;
+    }
+    // The default query of a tenant describes one resource. Without SPieGeL's own query for the
+    // terms, these would be missing, and nothing would say so
+    return endpoint.profiles().isEmpty() ? Fragments.DEFAULT_QUERY : Fragments.OWN_QUERIES;
   }
 
   private String defaultProfile(String where, Endpoint endpoint, Set<String> profiles) {
@@ -857,6 +876,7 @@ final class ConfigurationMapper {
             null,
             null,
             null,
+            null,
             null));
     endpoints.put(
         "description",
@@ -865,6 +885,7 @@ final class ConfigurationMapper {
             "/doc/{concept}/{id}",
             null,
             "{base}/id/{concept}/{id}",
+            null,
             null,
             null,
             null,

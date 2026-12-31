@@ -1,7 +1,8 @@
 # SPieGeL's default description of a resource (ADR 0032): its own triples, blank nodes to three
 # levels, and the label and type of every linked resource. No incoming relations.
 #
-# This is one query on purpose: a blank node that two queries return becomes two nodes.
+# This is one query on purpose: a blank node that two queries return becomes two nodes. That is also
+# why a type without a name is left out for a linked resource, which other queries can return too.
 PREFIX dct: <http://purl.org/dc/terms/>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -43,5 +44,6 @@ WHERE {
   OPTIONAL {
     ?value ?presentation ?text .
     FILTER (isIRI(?value) && ?presentation IN (rdfs:label, skos:prefLabel, dct:title, rdf:type))
+    FILTER (!isBlank(?text))
   }
 }

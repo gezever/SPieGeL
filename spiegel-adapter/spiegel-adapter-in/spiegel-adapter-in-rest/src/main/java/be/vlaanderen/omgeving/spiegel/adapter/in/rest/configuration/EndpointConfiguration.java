@@ -26,6 +26,8 @@ public sealed interface EndpointConfiguration {
    * Describes a resource.
    *
    * @param resource the URI of the resource that a path describes
+   * @param fragments whether a description also holds the resources whose URI is a fragment of the
+   *     document, such as the terms of a vocabulary
    * @param html where another application has a page about the resource, or {@code null} if people
    *     get the page of SPieGeL
    * @param defaultProfile the profile for a request that asks for none
@@ -35,6 +37,7 @@ public sealed interface EndpointConfiguration {
       String key,
       PathTemplate path,
       UriTemplate resource,
+      boolean fragments,
       LocationTemplate html,
       String defaultProfile,
       List<PagedProperty> largeProperties)

@@ -105,10 +105,42 @@ org:43 a ex:Organisatie ;
 # The version of the data (ADR 0033). A loading chain would write it last
 <http://localhost:8080/id/dataset/example> a ex:Dataset ;
   rdfs:label "Voorbeelddataset"@nl , "Example dataset"@en ;
-  owl:versionInfo "2026-12-28" .
+  owl:versionInfo "2026-12-31" .
 
-ex:Organisatie rdfs:label "Organisatie"@nl , "Organisation"@en .
-ex:Installatie rdfs:label "Installatie"@nl , "Installation"@en .
-ex:Emissie rdfs:label "Emissie"@nl , "Emission"@en .
-ex:Collectie rdfs:label "Collectie"@nl , "Collection"@en .
-ex:Dataset rdfs:label "Dataset"@nl , "Dataset"@en .
+# The vocabulary of this data, which /ns/example describes with all its terms (feature 010)
+<http://localhost:8080/id/ontology/example> a owl:Ontology ;
+  rdfs:label "Voorbeeldvocabularium"@nl , "Example vocabulary"@en ;
+  owl:versionInfo "1.1" .
+
+ex:Organisatie a owl:Class ;
+  rdfs:label "Organisatie"@nl , "Organisation"@en ;
+  rdfs:isDefinedBy <http://localhost:8080/id/ontology/example> .
+
+ex:Installatie a owl:Class ;
+  rdfs:label "Installatie"@nl , "Installation"@en ;
+  rdfs:isDefinedBy <http://localhost:8080/id/ontology/example> .
+
+ex:Emissie a owl:Class ;
+  rdfs:label "Emissie"@nl , "Emission"@en ;
+  rdfs:isDefinedBy <http://localhost:8080/id/ontology/example> .
+
+ex:Collectie a owl:Class ;
+  rdfs:label "Collectie"@nl , "Collection"@en ;
+  rdfs:isDefinedBy <http://localhost:8080/id/ontology/example> .
+
+ex:Dataset a owl:Class ;
+  rdfs:label "Dataset"@nl , "Dataset"@en ;
+  rdfs:isDefinedBy <http://localhost:8080/id/ontology/example> .
+
+# A class that is made of others
+ex:Bron a owl:Class ;
+  rdfs:label "Bron"@nl , "Source"@en ;
+  rdfs:isDefinedBy <http://localhost:8080/id/ontology/example> ;
+  owl:unionOf ( ex:Installatie ex:Organisatie ) .
+
+# A withdrawn term stays, with its status and its successor
+ex:Fabriek a owl:Class ;
+  rdfs:label "Fabriek"@nl , "Factory"@en ;
+  rdfs:isDefinedBy <http://localhost:8080/id/ontology/example> ;
+  owl:deprecated true ;
+  dct:isReplacedBy ex:Installatie .

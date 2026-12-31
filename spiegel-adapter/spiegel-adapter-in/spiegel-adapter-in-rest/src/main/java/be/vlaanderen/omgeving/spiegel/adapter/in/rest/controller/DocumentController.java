@@ -139,8 +139,7 @@ final class DocumentController implements EndpointController {
         return redirect(requested, resource);
       }
       RenderedPage html = format == Format.HTML ? writePage(description, answer) : null;
-      byte[] body =
-          html != null ? html.body() : graphs.write(description.graph(), answer.subjects(), format);
+      byte[] body = html != null ? html.body() : write(description, answer, format);
       if (body != null) {
         // Without a tag, no client keeps a page that lacks names which the next one can have
         boolean lasting = html == null || html.complete();
@@ -238,8 +237,14 @@ final class DocumentController implements EndpointController {
     }
   }
 
+  private byte[] write(Description description, Answer answer, Format format) {
+    // Whoever looks for a term does so by its URI, and not inside another that refers to it
+    String apart = endpoint.fragments() ? answer.resource().documentUri() + "#" : null;
+    return graphs.write(description.graph(), answer.subjects(), apart, format);
+  }
+
   private RenderedPage writePage(Description description, Answer answer) {
-    byte[] jsonLd = graphs.write(description.graph(), answer.subjects(), Format.JSON_LD);
+    byte[] jsonLd = write(description, answer, Format.JSON_LD);
     List<Links.Format> others =
         formats.stream()
             .filter(format -> format != Format.HTML && (jsonLd != null || !format.isJsonLd()))

@@ -1,0 +1,115 @@
+# Documents that are described with all their hash URIs. A path prefix stands for another domain.
+spiegel:
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+    scripted: { kind: sparql, url: "${stub.base}/scripted" }
+  defaults:
+    rate-limits: { document: { burst: 10000 }, redirect: { burst: 10000 } } # the tests are one client
+    prefixes: { ex: "https://example.org/ns/" }
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      endpoints:
+        vocabulary:
+          kind: document
+          path: /ns/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
+        ontology: { kind: redirect, path: "/id/ontology/{model}", location: "/ns/{model}" }
+        self:
+          kind: document
+          path: /self/{model}
+          resource: "{base}/self/{model}"
+          describes: document-and-fragments
+        fragment:
+          kind: document
+          path: /fragment/{model}
+          resource: "{base}/fragment/{model}#ontology"
+          describes: document-and-fragments
+        own:
+          kind: document
+          path: /own/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
+          profiles:
+            full:
+              queries:
+                - |
+                  CONSTRUCT { ?resource <https://example.org/ns/in> ?document }
+                  WHERE { ?resource a ?class }
+        plain: { kind: document, path: "/plain/{model}", resource: "{base}/id/ontology/{model}" }
+        said:                        # the default, written out
+          kind: document
+          path: /said/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: resource
+        variable:                    # ?document is a variable like any other
+          kind: document
+          path: /variable/{model}
+          resource: "{base}/id/ontology/{model}"
+          profiles:
+            full: { queries: [ "CONSTRUCT { ?resource ?p ?document } WHERE { ?resource ?p ?document }" ] }
+        quoted:
+          kind: document
+          path: /quoted/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
+          profiles:
+            full: { queries: [ "CONSTRUCT { ?resource a '?document' } WHERE { ?resource ?p ?o }" ] }
+        failing:
+          kind: document
+          path: /failing/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
+          data-source: scripted
+    replaced: # with its own query for every resource
+      base: https://data.example.org
+      match: { path-prefix: /replaced }
+      default-data-source: store
+      profiles:
+        default:
+          queries:
+            - |
+              CONSTRUCT { ?resource <https://example.org/ns/own> "yes" }
+              WHERE { ?resource ?p ?o }
+      endpoints:
+        vocabulary:
+          kind: document
+          path: /ns/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
+    viewed:
+      base: https://data.example.org
+      match: { path-prefix: /viewed }
+      default-data-source: store
+      endpoints:
+        vocabulary:
+          kind: document
+          path: /ns/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
+          html: https://viewer.example.org/{model}
+    small:
+      base: https://data.example.org
+      match: { path-prefix: /small }
+      default-data-source: store
+      max-triples: 12
+      endpoints:
+        vocabulary:
+          kind: document
+          path: /ns/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
+    listed:
+      base: https://data.example.org
+      match: { path-prefix: /listed }
+      default-data-source: store
+      large-properties: [{ property: "ex:part", page-size: 2 }]
+      endpoints:
+        vocabulary:
+          kind: document
+          path: /ns/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
