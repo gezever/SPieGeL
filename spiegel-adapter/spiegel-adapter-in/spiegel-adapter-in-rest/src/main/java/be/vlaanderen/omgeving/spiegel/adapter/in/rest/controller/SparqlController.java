@@ -1,6 +1,8 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Sparql;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.QueryHash;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import be.vlaanderen.omgeving.spiegel.application.port.in.RunSparqlQueryUseCase;
@@ -12,6 +14,7 @@ import be.vlaanderen.omgeving.spiegel.model.SparqlQuery;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
@@ -36,6 +39,8 @@ final class SparqlController implements EndpointController {
   private final Sparql endpoint;
   private final RunSparqlQueryUseCase runQuery;
   private final GraphWriter graphs;
+  private final RunningQueries running;
+  private final QueryHash queryHash;
   private final LargeResponses largeResponses;
   private final List<Format> graphFormats;
 
@@ -44,11 +49,15 @@ final class SparqlController implements EndpointController {
       Sparql endpoint,
       RunSparqlQueryUseCase runQuery,
       GraphWriter graphs,
+      RunningQueries running,
+      QueryHash queryHash,
       LargeResponses largeResponses) {
     this.route = route;
     this.endpoint = endpoint;
     this.runQuery = runQuery;
     this.graphs = graphs;
+    this.running = running;
+    this.queryHash = queryHash;
     this.largeResponses = largeResponses;
     this.graphFormats =
         Format.of(route.tenant()).stream().filter(format -> format != Format.HTML).toList();
@@ -61,7 +70,7 @@ final class SparqlController implements EndpointController {
 
   @Override
   public RateLimitPort.Kind kind() {
-    return RateLimitPort.Kind.DOCUMENT;
+    return RateLimitPort.Kind.SPARQL;
   }
 
   public ResponseEntity<byte[]> query(ServletWebRequest request)
@@ -72,7 +81,13 @@ final class SparqlController implements EndpointController {
         QueryRequest.read(request.getRequest())
             .orElseThrow(
                 () -> new ProblemException(ProblemType.INVALID_REQUEST, "There is no query."));
+    RequestFilter.addToLog(
+        request.getRequest(), "spiegel.query_hash", queryHash.hash(query.text()));
     PreparedQuery prepared = runQuery.prepare(UserContext.ANONYMOUS, endpoint.key(), query);
+    RequestFilter.addToLog(
+        request.getRequest(),
+        "spiegel.query_form",
+        prepared.form().name().toLowerCase(Locale.ROOT));
     boolean negotiated = FormatNegotiation.parameter(request) == null;
     return prepared.form().hasGraph()
         ? answer(request, prepared, negotiated, graphFormats)
@@ -83,7 +98,13 @@ final class SparqlController implements EndpointController {
       ServletWebRequest request, PreparedQuery query, boolean negotiated, List<F> formats) {
     // Before the data source is asked, because without an acceptable format there is no answer
     List<F> acceptable = new FormatNegotiation<>(formats).choose(request);
-    QueryResult result = query.run();
+    QueryResult result =
+        running.run(
+            ClientAddress.of(request.getRequest().getRemoteAddr()),
+            route.tenant().name(),
+            endpoint.maxConcurrent(),
+            query::run);
+    RequestFilter.addToLog(request.getRequest(), "spiegel.results", result.size());
     for (F format : acceptable) {
       byte[] body = write(result, format);
       if (body != null) {

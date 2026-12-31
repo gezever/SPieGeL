@@ -88,6 +88,36 @@ class SparqlQueryTest {
     assertThat(header(head, "Content-Type")).isEqualTo(JSON);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"GET", "POST"})
+  @DisplayName(
+      "AC-1.6 a script of another site may send a query and read the answer and the errors")
+  void opensToScripts(String method) {
+    HttpResponse<String> preflight =
+        http.exchange(
+            "OPTIONS",
+            Http.HOST,
+            "/sparql",
+            "Origin",
+            "https://site.example",
+            "Access-Control-Request-Method",
+            method,
+            "Access-Control-Request-Headers",
+            "content-type");
+
+    assertThat(preflight.statusCode()).isEqualTo(204);
+    assertThat(header(preflight, "Access-Control-Allow-Origin")).isEqualTo("*");
+    assertThat(header(preflight, "Access-Control-Allow-Methods").split(", ")).contains(method);
+    assertThat(header(preflight, "Access-Control-Allow-Headers")).isEqualTo("*");
+    for (String query : List.of(LABEL, "nonsense")) {
+      HttpResponse<String> answer =
+          http.post("/sparql", QUERY, query, "Origin", "https://site.example");
+      assertThat(header(answer, "Access-Control-Allow-Origin")).isEqualTo("*");
+      assertThat(header(answer, "Access-Control-Expose-Headers").split(", "))
+          .contains("Link", "Retry-After");
+    }
+  }
+
   @Test
   @DisplayName("AC-1.2 characters outside ASCII arrive as they are, in every way")
   void keepsCharacters() {

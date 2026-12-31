@@ -62,7 +62,7 @@ public class RequestFilter extends OncePerRequestFilter {
     request.setAttribute(FAILURE, failure);
   }
 
-  /** Adds a field to the log entry of a request. Its value never comes from the request itself. */
+  /** Adds a field to the log entry of a request. Its value never shows what the client sent. */
   public static void addToLog(HttpServletRequest request, String key, Object value) {
     if (request.getAttribute(FIELDS) == null) {
       request.setAttribute(FIELDS, new LinkedHashMap<String, Object>());
@@ -109,7 +109,7 @@ public class RequestFilter extends OncePerRequestFilter {
     boolean answered = false;
     try {
       if (CorsUtils.isPreFlightRequest(request)) {
-        response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD");
+        response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, POST");
         response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "*");
         response.setStatus(HttpServletResponse.SC_NO_CONTENT);
       } else {

@@ -216,7 +216,7 @@ class ErrorTest {
 
     assertThat(response.statusCode()).isEqualTo(204);
     assertThat(header(response, "Access-Control-Allow-Origin")).isEqualTo("*");
-    assertThat(header(response, "Access-Control-Allow-Methods")).isEqualTo("GET, HEAD");
+    assertThat(header(response, "Access-Control-Allow-Methods")).isEqualTo("GET, HEAD, POST");
     assertThat(header(response, "Access-Control-Allow-Headers")).isEqualTo("*");
   }
 

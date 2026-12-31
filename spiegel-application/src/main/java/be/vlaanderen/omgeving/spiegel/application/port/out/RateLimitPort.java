@@ -9,7 +9,8 @@ public interface RateLimitPort {
   /** The kinds of request that have a limit of their own. */
   enum Kind {
     DOCUMENT,
-    REDIRECT
+    REDIRECT,
+    SPARQL
   }
 
   /**

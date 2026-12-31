@@ -22,6 +22,9 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param nodes the number of nodes, by which the limits per client are divided
  * @param cacheSize the number of triples that the cache may hold, per node
+ * @param queryLogSecret the key of the hashes that stand for the queries of callers in the log.
+ *     Like the credentials, it comes from the platform's secret store. Without it, each start makes
+ *     one
  * @param defaults the settings that hold for every tenant that does not set them itself
  * @param dataSources the data sources by name, shared by all tenants
  * @param credentials the accounts for the data sources, by the key that a data source names. They
@@ -33,6 +36,7 @@ import org.springframework.validation.annotation.Validated;
 public record SpiegelProperties(
     @DefaultValue("1") @Positive(message = POSITIVE) int nodes,
     @DefaultValue("500000") @Positive(message = POSITIVE) long cacheSize,
+    String queryLogSecret,
     @DefaultValue @Valid Defaults defaults,
     Map<String, @Valid DataSource> dataSources,
     Map<String, @Valid Account> credentials,
@@ -47,6 +51,12 @@ public record SpiegelProperties(
     dataSources = copy(dataSources);
     credentials = copy(credentials);
     tenants = copy(tenants);
+  }
+
+  /** Leaves the secret out, so that it never ends up in a log. */
+  @Override
+  public String toString() {
+    return "SpiegelProperties[tenants=" + tenants.keySet() + "]";
   }
 
   /**
@@ -121,7 +131,18 @@ public record SpiegelProperties(
   public record DataVersion(Duration interval, String query) {}
 
   /** The limits per client, for each kind of endpoint. */
-  public record RateLimits(@Valid RateLimit document, @Valid RateLimit redirect) {}
+  public record RateLimits(
+      @Valid RateLimit document, @Valid RateLimit redirect, @Valid SparqlRateLimit sparql) {}
+
+  /** What the limits for all kinds of endpoint have. */
+  public sealed interface Rate permits RateLimit, SparqlRateLimit {
+
+    /** The steady number of requests per minute. */
+    Integer perMinute();
+
+    /** The number of requests that may come at once. */
+    Integer burst();
+  }
 
   /**
    * A limit on the requests of one client.
@@ -130,8 +151,21 @@ public record SpiegelProperties(
    * @param burst the number of requests that may come at once
    */
   public record RateLimit(
+      @Positive(message = POSITIVE) Integer perMinute, @Positive(message = POSITIVE) Integer burst)
+      implements Rate {}
+
+  /**
+   * A limit on the queries of one client.
+   *
+   * @param perMinute the steady number of requests per minute
+   * @param burst the number of requests that may come at once
+   * @param concurrent the number of queries that may run at the same time, per node
+   */
+  public record SparqlRateLimit(
       @Positive(message = POSITIVE) Integer perMinute,
-      @Positive(message = POSITIVE) Integer burst) {}
+      @Positive(message = POSITIVE) Integer burst,
+      @Positive(message = POSITIVE) Integer concurrent)
+      implements Rate {}
 
   /**
    * @param url the address for SPARQL 1.1 Protocol queries

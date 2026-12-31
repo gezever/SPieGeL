@@ -123,6 +123,32 @@ class SparqlSettingsTest {
         .isEqualTo(version(map(endpoints)));
   }
 
+  @Test
+  @DisplayName("AC-5.6 the number of queries of a client is that of the tenant, or the default")
+  void findsConcurrent() throws IOException {
+    String endpoints = "      endpoints: { q: { kind: sparql, path: /q } }\n";
+
+    assertThat(concurrent(map(endpoints))).isEqualTo(2);
+    assertThat(concurrent(map(endpoints + "      rate-limits: { sparql: { concurrent: 5 } }\n")))
+        .isEqualTo(5);
+  }
+
+  private static int concurrent(ConfigurationMapper.Result result) {
+    return ((EndpointConfiguration.Sparql)
+            result.rest().tenants().getFirst().endpoints().getFirst())
+        .maxConcurrent();
+  }
+
+  @Test
+  @DisplayName("ADR 0018 the secret of the log is in no text about the configuration")
+  void hidesSecret() throws IOException {
+    SpiegelProperties properties = new SpiegelProperties(1, 1, "hush", null, null, null, null);
+
+    assertThat(properties.toString()).doesNotContain("hush");
+    assertThat(ConfigurationMapperTest.map(START + "  query-log-secret: hush\n").toString())
+        .doesNotContain("hush");
+  }
+
   private static String version(ConfigurationMapper.Result result) {
     assertThat(result.violations()).isEmpty();
     return ConfigurationVersion.of(result.rest().tenants().getFirst(), null, result.dataSources());

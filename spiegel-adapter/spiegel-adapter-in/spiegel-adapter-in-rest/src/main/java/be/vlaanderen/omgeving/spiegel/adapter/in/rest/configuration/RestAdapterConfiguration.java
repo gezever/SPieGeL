@@ -8,8 +8,10 @@ import java.util.List;
  *
  * @param tenants the tenants that this instance serves; at least one
  * @param maxAge how long clients may use an answer that belongs to no tenant
+ * @param queryHash makes what stands for a query of a caller in the log
  */
-public record RestAdapterConfiguration(List<TenantConfiguration> tenants, Duration maxAge) {
+public record RestAdapterConfiguration(
+    List<TenantConfiguration> tenants, Duration maxAge, QueryHash queryHash) {
 
   public RestAdapterConfiguration {
     tenants = List.copyOf(tenants);

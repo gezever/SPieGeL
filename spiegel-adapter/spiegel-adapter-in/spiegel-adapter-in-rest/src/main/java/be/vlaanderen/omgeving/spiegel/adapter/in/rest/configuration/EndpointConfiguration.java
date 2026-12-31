@@ -44,5 +44,6 @@ public sealed interface EndpointConfiguration {
    *
    * @param path a path without variables
    */
-  record Sparql(String key, PathTemplate path) implements EndpointConfiguration {}
+  record Sparql(String key, PathTemplate path, int maxConcurrent)
+      implements EndpointConfiguration {}
 }

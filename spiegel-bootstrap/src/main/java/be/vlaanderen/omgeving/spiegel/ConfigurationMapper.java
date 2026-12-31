@@ -15,6 +15,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConf
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PageConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PagedProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.QueryHash;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
@@ -162,7 +163,8 @@ final class ConfigurationMapper {
                     name,
                     settings.resolve(tenant, dataSourcesByName.get(tenant.defaultDataSource()))));
     return new Result(
-        new RestAdapterConfiguration(tenants, settings.sharedMaxAge()),
+        new RestAdapterConfiguration(
+            tenants, settings.sharedMaxAge(), QueryHash.of(properties.queryLogSecret())),
         List.copyOf(dataSources),
         Map.copyOf(tenantSettings),
         properties.nodes(),
@@ -651,7 +653,9 @@ final class ConfigurationMapper {
           .computeIfAbsent(dataSource, any -> new HashMap<>())
           .put(key, new CallerQueries(settings.prefixes(tenant), settings.maxResults(tenant)));
     }
-    return path == null ? null : new EndpointConfiguration.Sparql(key, path);
+    return path == null
+        ? null
+        : new EndpointConfiguration.Sparql(key, path, settings.maxConcurrent(tenant));
   }
 
   private void checkPathIsFree(String where, PathTemplate path) {

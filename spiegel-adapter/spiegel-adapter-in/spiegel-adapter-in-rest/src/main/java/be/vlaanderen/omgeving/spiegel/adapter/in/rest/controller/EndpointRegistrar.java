@@ -46,6 +46,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
   private final RestAdapterConfiguration configuration;
   private final GetResourceUseCase getResource;
   private final RunSparqlQueryUseCase runQuery;
+  private final RunningQueries running;
   private final Pages pages;
   private final LargeResponses largeResponses;
   private final TenantFinder tenants;
@@ -55,6 +56,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
       RestAdapterConfiguration configuration,
       GetResourceUseCase getResource,
       RunSparqlQueryUseCase runQuery,
+      RunningQueries running,
       Pages pages,
       LargeResponses largeResponses,
       TenantFinder tenants,
@@ -62,6 +64,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
     this.configuration = configuration;
     this.getResource = getResource;
     this.runQuery = runQuery;
+    this.running = running;
     this.pages = pages;
     this.largeResponses = largeResponses;
     this.tenants = tenants;
@@ -111,7 +114,14 @@ class EndpointRegistrar implements SmartInitializingSingleton {
         register(
             tenant,
             route.pattern(),
-            new SparqlController(route, sparql, runQuery, graphs, largeResponses),
+            new SparqlController(
+                route,
+                sparql,
+                runQuery,
+                graphs,
+                running,
+                configuration.queryHash(),
+                largeResponses),
             QUERY);
       }
     }

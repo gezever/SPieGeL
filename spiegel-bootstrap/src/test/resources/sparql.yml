@@ -4,7 +4,7 @@ spiegel:
     max-results: 5
     prefixes:
       rdfs: http://www.w3.org/2000/01/rdf-schema#
-    rate-limits: { document: { burst: 10000 } } # the tests are one client
+    rate-limits: { document: { burst: 10000 }, sparql: { burst: 10000 } } # the tests are one client
   data-sources:
     store: { kind: sparql, url: "${stub.base}/sparql" }
     scripted: { kind: sparql, url: "${stub.base}/scripted", timeout: 1s }

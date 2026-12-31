@@ -139,6 +139,11 @@ The limit per minute, the number of queries at the same time, the preflight requ
 
 **Proves:** AC-1.6, AC-5.4 to AC-5.10.
 
+As built:
+
+- **The queries that a client has running are counted per domain**, like the other limits. A query that is refused does not count, not even for a moment.
+- **A query that is not valid has its hash in the log as well**, without a form or a number of results. A query that is too long for the protocol has none.
+
 ### 6. The service description
 
 **Proves:** AC-7.1 to AC-7.3.
