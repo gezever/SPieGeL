@@ -115,12 +115,12 @@ The first way reads every triple, so it gets slower as the store grows, and it c
 
 **Acceptance Criteria:**
 
-- [ ] **AC-1.1** Given a vocabulary endpoint When a client follows the URI of a term Then it gets `200` with a description that holds every triple about that term
-- [ ] **AC-1.2** Given the same request When the description is read Then it also holds the other terms of the vocabulary, the ontology, and what the data says about the URL of the document
-- [ ] **AC-1.3** Given each RDF format, chosen with `Accept`, a suffix or `_format` When a client asks for the document Then it gets the same graph, and the terms have their own URIs, without a suffix
-- [ ] **AC-1.4** Given another vocabulary whose name begins the same, such as `/ns/model2` When a client asks for `/ns/model` Then it gets no term of the other
-- [ ] **AC-1.5** Given the URI of the ontology, with a redirect endpoint as in the example When a client follows it Then it reaches the same document
-- [ ] **AC-1.6** Given a withdrawn term that is still in the data When a client asks for the document Then the term is there with its status and its successor, like any other (FR-URI-09)
+- [x] **AC-1.1** Given a vocabulary endpoint When a client follows the URI of a term Then it gets `200` with a description that holds every triple about that term
+- [x] **AC-1.2** Given the same request When the description is read Then it also holds the other terms of the vocabulary, the ontology, and what the data says about the URL of the document
+- [x] **AC-1.3** Given each RDF format, chosen with `Accept`, a suffix or `_format` When a client asks for the document Then it gets the same graph, and the terms have their own URIs, without a suffix
+- [x] **AC-1.4** Given another vocabulary whose name begins the same, such as `/ns/model2` When a client asks for `/ns/model` Then it gets no term of the other
+- [x] **AC-1.5** Given the URI of the ontology, with a redirect endpoint as in the example When a client follows it Then it reaches the same document
+- [x] **AC-1.6** Given a withdrawn term that is still in the data When a client asks for the document Then the term is there with its status and its successor, like any other (FR-URI-09)
 
 ### Story 2: Understand how a term is made
 
@@ -128,11 +128,11 @@ The first way reads every triple, so it gets slower as the store grows, and it c
 
 **Acceptance Criteria:**
 
-- [ ] **AC-2.1** Given a class with `owl:unionOf` or `owl:intersectionOf` When a client asks for the document Then the list is whole, whatever its length
-- [ ] **AC-2.2** Given a restriction or a shape, with blank nodes to three levels When a client asks for the document Then all levels are there. A list counts as one level, however many members it has, and a blank node in it as the next
-- [ ] **AC-2.3** Given a term that refers to a resource outside the vocabulary When the store has a label or a type for that resource Then the description has them too, as for any resource
-- [ ] **AC-2.4** Given a resource that is itself a fragment of the document When a client asks for the document Then its blank nodes are there once, and not twice
-- [ ] **AC-2.5** Given a tenant with or without a JSON-LD context When a client reads the JSON-LD Then every term is an object of its own in `@graph`, after the ontology, and other terms refer to it with its `id`
+- [x] **AC-2.1** Given a class with `owl:unionOf` or `owl:intersectionOf` When a client asks for the document Then the list is whole, whatever its length
+- [x] **AC-2.2** Given a restriction or a shape, with blank nodes to three levels When a client asks for the document Then all levels are there. A list counts as one level, however many members it has, and a blank node in it as the next
+- [x] **AC-2.3** Given a term that refers to a resource outside the vocabulary When the store has a label or a type for that resource Then the description has them too, as for any resource
+- [x] **AC-2.4** Given a resource that is itself a fragment of the document When a client asks for the document Then its blank nodes are there once, and not twice
+- [x] **AC-2.5** Given a tenant with or without a JSON-LD context When a client reads the JSON-LD Then every term is an object of its own in `@graph`, after the ontology, and other terms refer to it with its `id`
 
 ### Story 3: Publish a vocabulary with one setting
 
@@ -140,13 +140,13 @@ The first way reads every triple, so it gets slower as the store grows, and it c
 
 **Acceptance Criteria:**
 
-- [ ] **AC-3.1** Given `describes: document-and-fragments` and no queries When a client asks for the document Then SPieGeL finds the terms as [FR-2](#fr-2-finding-the-terms) says
-- [ ] **AC-3.2** Given an ontology that has the URI of the document When it is configured as the resource Then everything works in the same way, without `foaf:page` and `foaf:primaryTopic`
-- [ ] **AC-3.3** Given an endpoint with queries of its own and this setting When a query uses `?document` Then it is filled in with the URL of the document, as a term
-- [ ] **AC-3.4** Given an endpoint without this setting When a query uses `?document` Then it is an ordinary variable, as before
-- [ ] **AC-3.5** Given another value for `describes`, or the setting on an endpoint of another kind When SPieGeL starts Then it refuses the configuration, and says which endpoint is wrong and why
-- [ ] **AC-3.6** Given an endpoint without this setting When a client asks for a description Then nothing has changed
-- [ ] **AC-3.7** Given somebody who starts SPieGeL for local development When they follow the URI of a class in the example data Then they get its description
+- [x] **AC-3.1** Given `describes: document-and-fragments` and no queries When a client asks for the document Then SPieGeL finds the terms as [FR-2](#fr-2-finding-the-terms) says
+- [x] **AC-3.2** Given an ontology that has the URI of the document When it is configured as the resource Then everything works in the same way, without `foaf:page` and `foaf:primaryTopic`
+- [x] **AC-3.3** Given an endpoint with queries of its own and this setting When a query uses `?document` Then it is filled in with the URL of the document, as a term
+- [x] **AC-3.4** Given an endpoint without this setting When a query uses `?document` Then it is an ordinary variable, as before
+- [x] **AC-3.5** Given another value for `describes`, or the setting on an endpoint of another kind When SPieGeL starts Then it refuses the configuration, and says which endpoint is wrong and why
+- [x] **AC-3.6** Given an endpoint without this setting When a client asks for a description Then nothing has changed
+- [x] **AC-3.7** Given somebody who starts SPieGeL for local development When they follow the URI of a class in the example data Then they get its description
 
 ### Story 4: Know what is missing
 
@@ -154,10 +154,10 @@ The first way reads every triple, so it gets slower as the store grows, and it c
 
 **Acceptance Criteria:**
 
-- [ ] **AC-4.1** Given a vocabulary of which the store knows neither the ontology nor a term When a client asks for the document Then the answer is `404`
-- [ ] **AC-4.2** Given terms without a described ontology, or an ontology without terms When a client asks for the document Then the answer is `200` with what there is
-- [ ] **AC-4.3** Given a vocabulary above the ceiling (`max-triples`) When a client asks for the document Then the description says that it is incomplete, as for any resource, and the ontology's own description is there
-- [ ] **AC-4.4** Given one of the queries that fails When a client asks for the document Then it gets an error, and not a part of the vocabulary
+- [x] **AC-4.1** Given a vocabulary of which the store knows neither the ontology nor a term When a client asks for the document Then the answer is `404`
+- [x] **AC-4.2** Given terms without a described ontology, or an ontology without terms When a client asks for the document Then the answer is `200` with what there is
+- [x] **AC-4.3** Given a vocabulary above the ceiling (`max-triples`) When a client asks for the document Then the description says that it is incomplete, as for any resource, and the ontology's own description is there
+- [x] **AC-4.4** Given one of the queries that fails When a client asks for the document Then it gets an error, and not a part of the vocabulary
 
 ## Functional Requirements
 
@@ -193,7 +193,7 @@ A term is a resource whose URI is the URL of the document, a `#`, and something 
 
 ## Non-Functional Requirements
 
-- **Performance:** the targets of NFR-PERF-01 hold for a vocabulary of 300 terms, next to 500,000 triples of other data. The query for the terms took 129 ms on Virtuoso in the first trial, where 100 ms is allowed. The form in the [plan](plan.md#what-was-tried) takes 22 ms.
+- **Performance:** the targets of NFR-PERF-01 hold for a vocabulary of 300 terms, next to 500,000 triples of other data. The query for the terms took 129 ms on Virtuoso in the first trial, where 100 ms is allowed. The [plan](plan.md#measured-performance) has what the finished query takes.
 - **Stores:** the default queries give the same description on Fuseki and on Virtuoso, apart from labels that a store holds of itself. They are standard SPARQL 1.1.
 - **Security:** the URL of the document is filled in as a term, never as text (NFR-SEC-04).
 

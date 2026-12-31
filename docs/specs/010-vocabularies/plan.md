@@ -1,6 +1,6 @@
 # Implementation plan: Feature 010
 
-**Status:** Approved on 2026-12-31
+**Status:** Carried out
 **Date:** 2026-12-31
 **Specification:** [Look up the terms of a vocabulary](spec.md)
 
@@ -58,7 +58,41 @@ spiegel:
           location: /ns/{model}
 ```
 
+## What turned out differently
+
+- **The query has everything twice,** once for the terms with `rdfs:isDefinedBy` and once for those with a class (choice 2). The form that was planned took 22 ms on Virtuoso in the trial. With twenty more vocabularies in the store, the same query took over 200 ms: with both ways in one `SELECT`, Virtuoso seems to repeat the search for each level. Apart from each other, they take 47 ms there.
+- **How long it takes depends on the terms of all vocabularies in the store,** because the classes have to be looked through. See [below](#measured-performance).
+- **In JSON-LD, a linked resource outside the vocabulary has an object of its own too,** next to where it is nested. That is the present rule for whatever is not nested in the resource.
+- **The core needed no change, and neither did the `Resource`,** as choice 12 says. The setting is in the configuration of both adapters.
+
+## Measured performance
+
+Measured on 2026-12-31 on a laptop (Apple M5 Pro) that was also used for other things, on Fuseki 6.2 (TDB2) and Virtuoso 7, next to 500,000 triples of other data.
+
+The query for the 300 terms of one vocabulary, by the number of terms of all vocabularies in the store. Medians:
+
+| Terms in the store | Fuseki | Virtuoso |
+|---|---|---|
+| 8,000 | 27 ms | 47 ms |
+| 26,000 | 39 ms | 113 ms |
+| 26,000, for a vocabulary that does not exist | 14 ms | 92 ms |
+
+NFR-PERF-01 allows 100 ms for one query at the 95th percentile. By these figures, that holds on Virtuoso up to some 20,000 terms in one store. The larger of the two published vocabularies has 234, and the twelve largest vocabularies in its store have some 800 together.
+
+The whole request, with the executable jar on Java 27 and 26,000 terms in the store:
+
+| Request | Fuseki, median and 95th percentile | Virtuoso, median and 95th percentile | Allowed |
+|---|---|---|---|
+| 300 terms, not stored | 44 and 57 ms | 135 and 182 ms | 150 and 500 ms |
+| The same, from the cache, in Turtle | 1.3 and 1.6 ms | 1.0 and 1.1 ms | 95th percentile 50 ms |
+| A vocabulary that does not exist | 17 and 19 ms | 106 and 108 ms | |
+
+**The answers of the finished feature were compared with the calculation in Python once more,** through HTTP, on both stores, in Turtle, N-Triples, RDF/XML and JSON-LD, for vocabularies of 20 to 1,500 terms. All had exactly the expected graph. Virtuoso added a few labels and types of W3C terms, which it holds of itself. In JSON-LD each term had one object of its own.
+
 ## What was tried
+
+This was tried before the plan was written.
+
 
 On 2026-12-31, the query for the terms alone, on Fuseki 6.2 (TDB2) and Virtuoso 7, next to 500,000 triples of other data. The times are medians, with the labels of linked resources.
 

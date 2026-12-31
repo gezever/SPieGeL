@@ -53,6 +53,15 @@ spiegel:
                   PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                   CONSTRUCT { ?s ?p ?resource ; rdfs:label ?label }
                   WHERE { ?s ?p ?resource . OPTIONAL { ?s rdfs:label ?label } }
+        vocabulary:                  # /ns/example, with all its terms
+          kind: document
+          path: /ns/{model}
+          resource: "{base}/id/ontology/{model}"
+          describes: document-and-fragments
+        ontology:
+          kind: redirect
+          path: /id/ontology/{model}
+          location: /ns/{model}
         sparql:                      # queries of callers; needs none of the prefixes above declared
           kind: sparql
           path: /sparql

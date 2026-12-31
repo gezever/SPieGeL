@@ -6,7 +6,7 @@
 
 ## Status
 
-Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in RDF ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). People get a page in HTML, in Dutch or English, for every resource, list and error ([feature 005](docs/specs/005-html-pages/spec.md)). A domain can have a SPARQL endpoint ([feature 008](docs/specs/008-sparql-endpoint/spec.md)), and can send people to another application for the page of a resource ([feature 009](docs/specs/009-html-elsewhere/spec.md)). There is no house style or access control yet.
+Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in RDF ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). People get a page in HTML, in Dutch or English, for every resource, list and error ([feature 005](docs/specs/005-html-pages/spec.md)). A domain can have a SPARQL endpoint ([feature 008](docs/specs/008-sparql-endpoint/spec.md)), and can send people to another application for the page of a resource ([feature 009](docs/specs/009-html-elsewhere/spec.md)). The terms of a vocabulary can be looked up at their `ns` URI ([feature 010](docs/specs/010-vocabularies/spec.md)). There is no house style or access control yet.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 
@@ -49,6 +49,7 @@ curl -H 'Accept: application/rdf+xml' http://localhost:8080/doc/organisatie/42
 curl http://localhost:8080/doc/installatie/1.ttl           # an endpoint with queries of its own
 curl http://localhost:8080/doc/collectie/emissies.ttl      # the first members of a collection, and a link to its list
 curl -i 'http://localhost:8080/doc/collectie/emissies.ttl?_property=skos:member&_page=2'   # a page of that list
+curl -L -H 'Accept: text/turtle' http://localhost:8080/ns/example#Bron     # a term, in the document of its vocabulary
 curl -i http://localhost:8080/doc/installatie/3.ttl        # incomplete, because it has too many triples
 curl -i --etag-save tag http://localhost:8080/doc/organisatie/42.ttl      # keep the entity tag in a file
 curl -i --etag-compare tag http://localhost:8080/doc/organisatie/42.ttl   # 304, because nothing has changed
@@ -107,6 +108,7 @@ spiegel:
 - **Pages in HTML** need no settings. [Names and labels](docs/names-and-labels.md) says how to give a domain, its properties and its classes good names, in the languages of its visitors.
 - **A SPARQL endpoint** takes three lines, `sparql: { kind: sparql, path: /sparql }` among the endpoints. [Check a few things first](docs/sparql-endpoint.md): it opens everything that the account of the data source can read.
 - **Pages in another application** take one setting: [see below](#pages-in-another-application).
+- **Vocabularies** take one setting too: [see below](#vocabularies).
 - SPieGeL checks the configuration when it starts. If something is wrong, it names every problem and does not start.
 - **Accounts** for data sources come from the platform's secret store, as the properties `spiegel.credentials.<key>.username` and `.password`. Keep them out of this file. SPieGeL sends them with every query, as HTTP Basic authentication.
 - **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default. Without it, all visitors count as one client for the limits, and SPieGeL logs a warning.
@@ -165,6 +167,53 @@ Another application can have a better page for some resources. Give these a docu
 - **A variable in the host**, as in `https://{concept}.example.org/`, has to be followed by at least two fixed names. Otherwise a link to your domain could lead to any site. Use a domain of your own: in one such as `github.io`, anyone can register a name. This also holds for the `location` of a redirect endpoint.
 - **An application on the same host**, at `{base}/app/{id}`, needs a path that no endpoint of the domain answers. With an endpoint at `/{concept}/{id}`, use a pattern such as `/{concept:(?!app$).*}/{id}`.
 - The address has to follow from the path or the URI. SPieGeL does not look in the data for it, nor whether the resource exists.
+
+### Vocabularies
+
+The classes and properties of a domain often have URIs such as `https://data.example.org/ns/model#Installation`. A client never sends the part after the `#`, so one document has to describe them all:
+
+```yaml
+      endpoints:
+        vocabulary:
+          kind: document
+          path: /ns/{model}
+          resource: "{base}/id/ontology/{model}"   # the vocabulary itself, with its title and version
+          describes: document-and-fragments        # and every term of /ns/{model}#
+        ontology:
+          kind: redirect
+          path: /id/ontology/{model}
+          location: /ns/{model}
+```
+
+- If the vocabulary has the URL of the document as its URI, use `resource: "{base}/ns/{model}"` and leave the redirect out.
+- **SPieGeL has to be able to recognise a term.** It needs `rdfs:isDefinedBy`, with the vocabulary or the document as its value, or one of the classes `rdfs:Class`, `rdfs:Datatype`, `rdf:Property`, `owl:Class`, `owl:ObjectProperty`, `owl:DatatypeProperty`, `owl:AnnotationProperty`, `sh:NodeShape` and `sh:PropertyShape`. **A term with neither is left out, without a warning.** This query finds them. Run it on the store, before you publish. It reads all data, so it can take a while:
+
+    ```sparql
+    PREFIX owl: <http://www.w3.org/2002/07/owl#>
+    PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+    PREFIX sh: <http://www.w3.org/ns/shacl#>
+
+    SELECT DISTINCT ?term
+    WHERE {
+      ?term ?property ?value .
+      FILTER STRSTARTS(STR(?term), "https://data.example.org/ns/model#")
+      FILTER NOT EXISTS {
+        ?term rdfs:isDefinedBy ?ontology .
+        FILTER (?ontology IN (<https://data.example.org/id/ontology/model>, <https://data.example.org/ns/model>))
+      }
+      FILTER NOT EXISTS {
+        ?term a ?class .
+        FILTER (?class IN (rdfs:Class, rdfs:Datatype, rdf:Property, owl:Class, owl:ObjectProperty,
+          owl:DatatypeProperty, owl:AnnotationProperty, sh:NodeShape, sh:PropertyShape))
+      }
+    }
+    ```
+
+- **Definitions come along** to three levels of blank nodes, and lists to their end.
+- **`max-triples` holds for the whole document.** The default leaves room for some 1,700 terms with labels in two languages. Above it, the description of the vocabulary is kept and terms are missing, and the answer says that it is incomplete.
+- **An endpoint with queries of its own** gets nothing else, so these have to fetch the terms. In them, `?document` stands for the URL of the document, next to `?resource`. A default query of the tenant is used for the vocabulary itself, and SPieGeL still adds the terms.
+- The page in HTML shows all terms, but a link to one of them opens the top of the page.
 
 ### The cache and the limits
 
