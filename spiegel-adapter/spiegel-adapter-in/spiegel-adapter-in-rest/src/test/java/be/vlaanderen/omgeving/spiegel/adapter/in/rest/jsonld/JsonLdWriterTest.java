@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.apache.jena.graph.Graph;
@@ -114,6 +115,49 @@ class JsonLdWriterTest {
                 "{'id': '%1$sb', 'partner': [{'id': '%1$sc', 'partner': [{'id': '%1$sx'}]}]}", ID));
     assertThat(document.object(2)).isEqualTo(json("{'id': '%sc', 'partner': [%s]}", ID, x));
     assertThat(document.object(3)).isEqualTo(json("{'partner': [%s]}", x));
+  }
+
+  @Test
+  @DisplayName("AC-2.5 of feature 010: a term has an object of its own, and elsewhere only its id")
+  void keepsTermsApart() {
+    String rdf =
+        """
+        :x ex:partner ex:C .
+        ex:A ex:partner ex:B ; ex:code 'a' .
+        ex:B ex:partner ex:C , :other .
+        ex:C ex:partner ex:B ; ex:adres [ ex:partner ex:A , ex:unknown ] .
+        ex:D ex:list ( ex:A ex:B [ ex:partner ex:C ] ) .
+        :other ex:partner ex:A ; ex:code 'o' .
+        """;
+    String terms = "https://data.example.org/ns/example#";
+    for (JsonLdWriter each : List.of(writer, new JsonLdWriter())) {
+      JsonLdDocument document =
+          new JsonLdDocument(each.write(graph(rdf), List.of(ID + "x"), terms, UNLIMITED));
+
+      List<String> objects = new ArrayList<>();
+      document.json().get("@graph").forEach(object -> objects.add(object.get("id").asString()));
+      assertThat(objects)
+          .containsExactly(
+              ID + "x", ID + "other", terms + "A", terms + "B", terms + "C", terms + "D");
+      for (String term : List.of("A", "B", "C")) {
+        String text = document.json().toString();
+        String reference = "{\"id\":\"" + terms + term + "\"}";
+        String start = "{\"id\":\"" + terms + term + "\"";
+        // Once in full, and in all other places nothing but the id
+        assertThat(count(text, start) - count(text, reference)).as(term).isEqualTo(1);
+      }
+      assertThat(document.graph(CONTEXT).isIsomorphicWith(graph(rdf))).isTrue();
+    }
+    // A resource that is no term is nested as before
+    assertThat(
+            new JsonLdDocument(writer.write(graph(rdf), List.of(ID + "x"), terms, UNLIMITED))
+                .object(3)
+                .toString())
+        .contains("'code':['o']".replace('\'', '"'));
+  }
+
+  private static int count(String text, String part) {
+    return (text.length() - text.replace(part, "").length()) / part.length();
   }
 
   @Test

@@ -30,6 +30,7 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Feature 010: the document of a vocabulary describes all its terms. */
 @SpringBootTest(
@@ -147,6 +148,26 @@ class VocabularyTest {
         .toIterable()
         .hasSize(1);
     assertThat(subjects(found)).contains(BASE + "/fragment/one#A");
+  }
+
+  @Test
+  @DisplayName("AC-2.5 in JSON-LD the ontology comes first, and then every term by itself")
+  void keepsTermsApartInJsonLd() {
+    var graph =
+        JsonMapper.shared().readTree(http.get("/ns/model.jsonld").body()).get("@graph").values();
+
+    assertThat(graph.stream().map(object -> object.get("id").asString()))
+        .containsExactly(
+            ONTOLOGY,
+            TERM + "Installation",
+            TERM + "Old",
+            TERM + "Source",
+            TERM + "Vehicle",
+            TERM + "emits",
+            "https://other.example/ns#Thing");
+    // Without the setting, the ontology is the only object
+    assertThat(JsonMapper.shared().readTree(http.get("/plain/model.jsonld").body()).get("@graph"))
+        .hasSize(1);
   }
 
   @Test

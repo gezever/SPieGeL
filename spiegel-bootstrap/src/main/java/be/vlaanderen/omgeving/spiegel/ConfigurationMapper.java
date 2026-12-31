@@ -620,6 +620,7 @@ final class ConfigurationMapper {
             key,
             path,
             resource,
+            endpoint.describes() == Describes.DOCUMENT_AND_FRAGMENTS,
             html,
             defaultProfile,
             large.stream()

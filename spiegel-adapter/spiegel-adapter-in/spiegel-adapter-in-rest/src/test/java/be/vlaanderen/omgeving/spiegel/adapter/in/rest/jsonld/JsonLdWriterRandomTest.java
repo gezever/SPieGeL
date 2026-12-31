@@ -103,6 +103,10 @@ class JsonLdWriterRandomTest {
     JsonLdDocument document =
         new JsonLdDocument(writer.write(graph, List.of(RESOURCE.getURI()), maxRepeated));
     assertThat(document.graph(CONTEXT).isIsomorphicWith(graph)).as(name).isTrue();
+    // Feature 010: also when every resource has an object of its own
+    JsonLdDocument apart =
+        new JsonLdDocument(writer.write(graph, List.of(RESOURCE.getURI()), ID, maxRepeated));
+    assertThat(apart.graph(CONTEXT).isIsomorphicWith(graph)).as(name + ", apart").isTrue();
     return document.toString();
   }
 

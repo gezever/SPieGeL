@@ -165,7 +165,7 @@ final class SparqlController implements EndpointController {
                 .sorted()
                 .toList()
             : List.of();
-    return graphs.write(graph, subjects, format);
+    return graphs.write(graph, subjects, null, format);
   }
 
   private ResponseEntity.BodyBuilder response(

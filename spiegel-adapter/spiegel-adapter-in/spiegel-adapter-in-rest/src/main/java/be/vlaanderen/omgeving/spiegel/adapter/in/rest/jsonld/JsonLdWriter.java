@@ -80,29 +80,41 @@ public final class JsonLdWriter {
   }
 
   /**
+   * Writes a description in which any resource can be nested.
+   *
+   * @see #write(Graph, List, String, int)
+   */
+  public byte[] write(Graph description, List<String> first, int maxRepeated) {
+    return write(description, first, null, maxRepeated);
+  }
+
+  /**
    * Writes a description.
    *
    * @param description the description, which nobody may change meanwhile
    * @param first the URIs of what comes first, in this order: the resource that it describes, or a
    *     list and its resource. In other places they have only an {@code id}, and their links are
    *     ordered by IRI
+   * @param apart how the URIs begin of resources that are never nested, such as the terms of a
+   *     vocabulary, or {@code null} if there are none. They have an object of their own, and in
+   *     other places only an {@code id}
    * @param maxRepeated the number of triples from which nodes are no longer written more than once.
    *     Long text can end that sooner
    * @return the document, in UTF-8
    * @throws JenaException if JSON-LD cannot express the description
    */
-  public byte[] write(Graph description, List<String> first, int maxRepeated) {
-    return new Document(description, first, maxRepeated, false).write();
+  public byte[] write(Graph description, List<String> first, String apart, int maxRepeated) {
+    return new Document(description, first, apart, maxRepeated, false).write();
   }
 
   /**
    * Writes a description as JSON: the same document, but without the URL of the context. The
    * response has to refer to {@link #contextUrl()} then.
    *
-   * @see #write(Graph, List, int)
+   * @see #write(Graph, List, String, int)
    */
-  public byte[] writeJson(Graph description, List<String> first, int maxRepeated) {
-    return new Document(description, first, maxRepeated, true).write();
+  public byte[] writeJson(Graph description, List<String> first, String apart, int maxRepeated) {
+    return new Document(description, first, apart, maxRepeated, true).write();
   }
 
   /** Where clients find the context, or {@code null} if there is none. */
@@ -117,6 +129,7 @@ public final class JsonLdWriter {
 
     private final Graph graph;
     private final Set<Node> first;
+    private final String apart;
     private final int maxRepeated;
     private final boolean contextIsLinked;
     private final JsonLdContext names;
@@ -135,10 +148,12 @@ public final class JsonLdWriter {
     private int repeated;
     private long repeatedText;
 
-    Document(Graph graph, List<String> first, int maxRepeated, boolean contextIsLinked) {
+    Document(
+        Graph graph, List<String> first, String apart, int maxRepeated, boolean contextIsLinked) {
       this.graph = graph;
       this.first = new LinkedHashSet<>();
       first.forEach(uri -> this.first.add(NodeFactory.createURI(uri)));
+      this.apart = apart;
       this.maxRepeated = maxRepeated;
       this.contextIsLinked = contextIsLinked;
       names =
@@ -293,6 +308,7 @@ public final class JsonLdWriter {
 
     private boolean mustBeCut(Node node, int depth) {
       return first.contains(node)
+          || (apart != null && node.isURI() && node.getURI().startsWith(apart))
           || path.contains(node)
           || depth > MAX_DEPTH
           || (written.containsKey(node) && (lists.isIn(node) || isRepeatedEnough()));
