@@ -34,8 +34,10 @@ logging:
   level:
     # Every request already has its own log entry
     org.springframework.web.servlet.PageNotFound: error
-    # Jena quotes an answer that it cannot read; the log entry of the request says what went wrong
-    org.apache.jena.riot: "off"
+    # Jena quotes the data that it cannot read, and queries of callers with an unusual IRI, which may
+    # not be logged (ADR 0018). The log entry of the request says what went wrong
+    org.apache.jena: "off"
+    SPARQL: "off" # the name that Jena's parser of queries logs under
     # Tomcat quotes a request that it refuses, with the query values that may not be logged (ADR 0018)
     org.apache.coyote: warn
     org.apache.tomcat.util.http: warn

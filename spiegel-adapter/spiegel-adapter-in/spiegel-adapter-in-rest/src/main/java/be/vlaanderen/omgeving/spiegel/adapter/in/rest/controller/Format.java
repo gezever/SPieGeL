@@ -8,7 +8,7 @@ import org.apache.jena.riot.RDFFormat;
 import org.springframework.http.MediaType;
 
 /** The formats in which SPieGeL describes a resource, in its order of preference. */
-enum Format {
+enum Format implements NegotiableFormat {
   // Without a writer, because it is a page and not only the data
   HTML("HTML", "html", "text/html", null),
   TURTLE("Turtle", "ttl", "text/turtle", RDFFormat.TURTLE_PRETTY),
@@ -66,8 +66,8 @@ enum Format {
     return label;
   }
 
-  /** The value of {@code _format} for this format, such as {@code ttl}. */
-  String extension() {
+  @Override
+  public String extension() {
     return extension;
   }
 
@@ -76,12 +76,13 @@ enum Format {
     return "." + extension;
   }
 
-  MediaType mediaType() {
+  @Override
+  public MediaType mediaType() {
     return mediaType;
   }
 
-  /** The media type as it is in a response. */
-  MediaType contentType() {
+  @Override
+  public MediaType contentType() {
     return this == HTML ? Pages.CONTENT_TYPE : mediaType;
   }
 

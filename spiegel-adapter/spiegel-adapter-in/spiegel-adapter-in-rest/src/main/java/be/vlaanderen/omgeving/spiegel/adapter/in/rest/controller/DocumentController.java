@@ -5,7 +5,6 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Links;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Pages;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.RenderedPage;
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdWriter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.ListParameters;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.ResourceMapper;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
@@ -19,14 +18,10 @@ import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
-import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.apache.jena.graph.Graph;
-import org.apache.jena.riot.RDFWriter;
-import org.apache.jena.shared.JenaException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.ETag;
@@ -46,16 +41,14 @@ import org.springframework.web.context.request.ServletWebRequest;
  */
 final class DocumentController implements EndpointController {
 
-  private static final String CONTEXT_RELATION = "http://www.w3.org/ns/json-ld#context";
-
   private final EndpointRoute route;
   private final Document endpoint;
   private final GetResourceUseCase getResource;
   private final Pages pages;
   private final LargeResponses largeResponses;
-  private final JsonLdWriter jsonLd;
+  private final GraphWriter graphs;
   private final List<Format> formats;
-  private final FormatNegotiation negotiation;
+  private final FormatNegotiation<Format> negotiation;
 
   DocumentController(
       EndpointRoute route,
@@ -63,15 +56,15 @@ final class DocumentController implements EndpointController {
       GetResourceUseCase getResource,
       Pages pages,
       LargeResponses largeResponses,
-      JsonLdWriter jsonLd) {
+      GraphWriter graphs) {
     this.route = route;
     this.endpoint = endpoint;
     this.getResource = getResource;
     this.pages = pages;
     this.largeResponses = largeResponses;
-    this.jsonLd = jsonLd;
+    this.graphs = graphs;
     formats = Format.of(route.tenant());
-    negotiation = new FormatNegotiation(formats);
+    negotiation = new FormatNegotiation<>(formats);
   }
 
   @Override
@@ -133,7 +126,8 @@ final class DocumentController implements EndpointController {
     for (MediaType mediaType : acceptable) {
       Format format = Format.of(mediaType);
       RenderedPage html = format == Format.HTML ? writePage(description, answer) : null;
-      byte[] body = html != null ? html.body() : write(description.graph(), answer, format);
+      byte[] body =
+          html != null ? html.body() : graphs.write(description.graph(), answer.subjects(), format);
       if (body != null) {
         // Without a tag, no client keeps a page that lacks names which the next one can have
         boolean lasting = html == null || html.complete();
@@ -215,29 +209,8 @@ final class DocumentController implements EndpointController {
     }
   }
 
-  /** The description in a format, or {@code null} if that format cannot express it. */
-  private byte[] write(Graph description, Answer answer, Format format) {
-    try {
-      int maxRepeated = route.tenant().maxTriples();
-      if (format == Format.JSON_LD) {
-        return jsonLd.write(description, answer.subjects(), maxRepeated);
-      }
-      if (format == Format.JSON) {
-        return jsonLd.writeJson(description, answer.subjects(), maxRepeated);
-      }
-      ByteArrayOutputStream body = new ByteArrayOutputStream();
-      RDFWriter.source(description).format(format.writer()).output(body);
-      return body.toByteArray();
-    } catch (JenaException e) {
-      return switch (format) {
-        case RDF_XML, JSON_LD, JSON -> null;
-        case HTML, TURTLE, N_TRIPLES, RDF_JSON -> throw e;
-      };
-    }
-  }
-
   private RenderedPage writePage(Description description, Answer answer) {
-    byte[] jsonLd = write(description.graph(), answer, Format.JSON_LD);
+    byte[] jsonLd = graphs.write(description.graph(), answer.subjects(), Format.JSON_LD);
     List<Links.Format> others =
         formats.stream()
             .filter(format -> format != Format.HTML && (jsonLd != null || !format.isJsonLd()))
@@ -297,12 +270,7 @@ final class DocumentController implements EndpointController {
     if (answer.page() != null) {
       addPageLinks(response, answer, description);
     }
-    if (format == Format.JSON) {
-      response.header(
-          HttpHeaders.LINK,
-          "<%s>; rel=\"%s\"; type=\"%s\""
-              .formatted(jsonLd.contextUrl(), CONTEXT_RELATION, Format.JSON_LD.mediaType()));
-    }
+    graphs.addContextLink(response, format);
     if (!description.complete()) {
       response.header(HttpHeaders.LINK, "<%s>; rel=\"type\"".formatted(Description.INCOMPLETE));
     }

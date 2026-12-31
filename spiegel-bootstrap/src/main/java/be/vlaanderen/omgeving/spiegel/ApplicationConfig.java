@@ -3,15 +3,19 @@ package be.vlaanderen.omgeving.spiegel;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlQueryRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetLabelsUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
+import be.vlaanderen.omgeving.spiegel.application.port.in.RunSparqlQueryUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.LabelRepository;
+import be.vlaanderen.omgeving.spiegel.application.port.out.QueryRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort;
 import be.vlaanderen.omgeving.spiegel.application.service.GetLabelsService;
 import be.vlaanderen.omgeving.spiegel.application.service.GetResourceService;
+import be.vlaanderen.omgeving.spiegel.application.service.RunSparqlQueryService;
 import com.github.benmanes.caffeine.cache.Ticker;
 import java.util.HashMap;
 import java.util.Map;
@@ -67,6 +71,11 @@ public class ApplicationConfig {
   @Bean
   GetLabelsUseCase getLabelsUseCase(LabelRepository labels, CachePort cache, VersionPort versions) {
     return new GetLabelsService(labels, cache, versions);
+  }
+
+  @Bean
+  RunSparqlQueryUseCase runSparqlQueryUseCase(QueryRepository queries) {
+    return new RunSparqlQueryService(queries);
   }
 
   @Bean
@@ -127,5 +136,21 @@ public class ApplicationConfig {
       dataSource.queries().keySet().forEach(endpoint -> byEndpoint.put(endpoint, repository));
     }
     return new RoutingResourceRepository(byEndpoint);
+  }
+
+  /** The same for the queries of callers. */
+  @Bean
+  RoutingQueryRepository queryRepository(ConfigurationMapper.Result configuration) {
+    Map<String, QueryRepository> byEndpoint = new HashMap<>();
+    for (SparqlEndpointConfiguration dataSource : configuration.dataSources()) {
+      if (!dataSource.callerQueries().isEmpty()) {
+        SparqlQueryRepository repository = new SparqlQueryRepository(dataSource);
+        dataSource
+            .callerQueries()
+            .keySet()
+            .forEach(endpoint -> byEndpoint.put(endpoint, repository));
+      }
+    }
+    return new RoutingQueryRepository(byEndpoint);
   }
 }

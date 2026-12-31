@@ -35,3 +35,5 @@ Without compaction, a web developer gets full IRIs, unlike what `/doc` returns. 
 - Compaction costs time per response, bounded by the result limit. `/sparql` is not cached by default, so the cost is paid on every request; it is to be measured in the spike of ADR 0017.
 - The forms are more variants to test, with the same context as the descriptions.
 - Descriptions on `/doc` remain framed (ADR 0017). Whether they also honour `expanded` and `flattened` is not decided here.
+
+*Amended on 2026-12-29*, with [feature 008](../specs/008-sparql-endpoint/spec.md): the result is compacted, whatever `profile` a client asks for. `expanded` and `flattened` (decision 1) can follow when somebody needs them; another RDF format has the plain graph. The web adapter writes the result, with the writer for descriptions, because the whole result is there before the response begins (decision 4).

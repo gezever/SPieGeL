@@ -103,7 +103,9 @@ class SparqlEndpointConnectionTest {
                         Map.of("default", List.of("CONSTRUCT WHERE { ?resource ?p ?o }")),
                         false,
                         10,
-                        List.of()))));
+                        List.of())),
+                new PoolConfiguration(1, 0, Duration.ofSeconds(1)),
+                Map.of()));
     var resource =
         new SpResource(
             "https://data.example.org/id/",

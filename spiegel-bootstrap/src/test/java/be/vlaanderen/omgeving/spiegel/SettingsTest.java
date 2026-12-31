@@ -52,7 +52,11 @@ class SettingsTest {
     assertThat(configuration.settings().get("example"))
         .isEqualTo(
             new TenantSettings(
-                Duration.ofMinutes(10), null, new RateLimit(600, 100), new RateLimit(1200, 200)));
+                Duration.ofMinutes(10),
+                null,
+                new RateLimit(600, 100),
+                new RateLimit(1200, 200),
+                new RateLimit(120, 30)));
   }
 
   @Test
@@ -91,6 +95,7 @@ class SettingsTest {
                   rate-limits:
                     document: { burst: 20 }
                     redirect: { per-minute: 5 }
+                    sparql: { burst: 7 }
                 redirects: # nothing to read a data version from
                   base: https://redirects.example
                   match: { host: redirects.example }
@@ -115,7 +120,8 @@ class SettingsTest {
                 Duration.ofMinutes(10),
                 new DataVersion(store, Duration.ofSeconds(30), "# shared"),
                 new RateLimit(60, 10),
-                new RateLimit(1200, 200)));
+                new RateLimit(1200, 200),
+                new RateLimit(120, 30)));
     assertThat(maxAge(configuration, "own")).isEqualTo(Duration.ZERO);
     assertThat(configuration.settings().get("own"))
         .isEqualTo(
@@ -123,7 +129,8 @@ class SettingsTest {
                 Duration.ofHours(1),
                 new DataVersion(store, Duration.ofSeconds(30), "# own"),
                 new RateLimit(60, 20),
-                new RateLimit(5, 200)));
+                new RateLimit(5, 200),
+                new RateLimit(120, 7)));
     assertThat(configuration.settings().get("redirects").dataVersion()).isNull();
   }
 
@@ -142,7 +149,7 @@ class SettingsTest {
                     max-age: 300 # milliseconds, without a unit
                     cache-lifetime: -1m
                     data-version: { interval: 60 }
-                    rate-limits: { redirect: { per-minute: 0 } }
+                    rate-limits: { redirect: { per-minute: 0 }, sparql: { concurrent: 0 } }
                   data-sources:
                     store:
                       kind: sparql
@@ -179,6 +186,7 @@ class SettingsTest {
             "    Property: spiegel.cacheSize",
             "    Property: spiegel.defaults.maxTriples",
             "    Property: spiegel.defaults.rateLimits.redirect.perMinute",
+            "    Property: spiegel.defaults.rateLimits.sparql.concurrent",
             "    Property: spiegel.dataSources[store].pool.size",
             "    Property: spiegel.dataSources[store].pool.queue",
             "    Property: spiegel.tenants[one].maxTriples",

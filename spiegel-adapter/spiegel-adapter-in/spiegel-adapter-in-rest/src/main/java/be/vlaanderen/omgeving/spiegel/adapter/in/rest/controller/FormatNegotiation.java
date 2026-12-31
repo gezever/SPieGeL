@@ -3,20 +3,21 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import java.util.Comparator;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.accept.ContentNegotiationStrategy;
 import org.springframework.web.context.request.NativeWebRequest;
 
 /**
- * Lists the formats of a tenant that a client accepts, the best first: the one of {@code _format},
- * or else those of {@code Accept}. The client's quality counts first, and SPieGeL's own preference
- * decides between equals (FR-CN-08). Spring's own strategies keep the client's order instead.
+ * Lists the formats that a client accepts, the best first: the one of {@code _format}, or else
+ * those of {@code Accept}. The client's quality counts first, and SPieGeL's own preference decides
+ * between equals (FR-CN-08). Spring's own strategies keep the client's order instead.
  */
-final class FormatNegotiation implements ContentNegotiationStrategy {
+final class FormatNegotiation<F extends NegotiableFormat> implements ContentNegotiationStrategy {
 
   static final String PARAMETER = "_format";
 
@@ -26,28 +27,37 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
               range -> range.isWildcardType() ? 0 : range.isWildcardSubtype() ? 1 : 2)
           .thenComparingDouble(MediaType::getQualityValue);
 
-  private final List<Format> formats;
+  private final List<F> formats;
 
   /**
-   * @param formats the formats of the tenant, in the order of preference
+   * @param formats the formats that there are, in the order of preference
    */
-  FormatNegotiation(List<Format> formats) {
+  FormatNegotiation(List<F> formats) {
     this.formats = formats;
   }
 
   /**
-   * @return media types of {@link Format}; at least one
-   * @throws ProblemException if the client accepts none of the formats, or if its request cannot be
-   *     read
+   * @return the media types of {@link #choose(NativeWebRequest)}
    */
   @Override
   public List<MediaType> resolveMediaTypes(NativeWebRequest request) {
+    return choose(request).stream().map(NegotiableFormat::mediaType).toList();
+  }
+
+  /**
+   * The formats that a client accepts, the best first.
+   *
+   * @return at least one format
+   * @throws ProblemException if the client accepts none of the formats, or if its request cannot be
+   *     read
+   */
+  List<F> choose(NativeWebRequest request) {
     String parameter = parameter(request);
     if (parameter != null) {
       return formats.stream()
           .filter(format -> format.extension().equals(parameter))
           .findFirst()
-          .map(format -> List.of(format.mediaType()))
+          .map(List::of)
           .orElseThrow(
               () ->
                   new ProblemException(
@@ -55,9 +65,7 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
                       "The value of _format is not one of " + extensions() + "."));
     }
     String[] headers = request.getHeaderValues(HttpHeaders.ACCEPT);
-    return accepted(headers == null ? List.of() : List.of(headers)).stream()
-        .map(Format::mediaType)
-        .toList();
+    return accepted(headers == null ? List.of() : List.of(headers));
   }
 
   /**
@@ -66,15 +74,14 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
    * @param headers its {@code Accept} headers; without one, it accepts everything
    * @throws ProblemException if it accepts none, or if the headers cannot be read
    */
-  List<Format> accepted(List<String> headers) {
+  List<F> accepted(List<String> headers) {
     List<MediaType> ranges = parse(headers);
-    Map<Format, Double> qualities = new EnumMap<>(Format.class);
-    for (Format format : formats) {
-      ranges.stream()
-          .filter(range -> range.includes(format.mediaType()))
-          .max(LEAST_SPECIFIC_FIRST)
-          .filter(range -> range.getQualityValue() > 0)
-          .ifPresent(range -> qualities.put(format, range.getQualityValue()));
+    Map<F, Double> qualities = new LinkedHashMap<>();
+    for (F format : formats) {
+      double quality = quality(format, ranges);
+      if (quality > 0) {
+        qualities.put(format, quality);
+      }
     }
     if (qualities.isEmpty()) {
       throw new ProblemException(
@@ -83,13 +90,41 @@ final class FormatNegotiation implements ContentNegotiationStrategy {
     }
     // The map has SPieGeL's order, and sorting keeps that between equals.
     return qualities.entrySet().stream()
-        .sorted(Map.Entry.<Format, Double>comparingByValue().reversed())
+        .sorted(Map.Entry.<F, Double>comparingByValue().reversed())
         .map(Map.Entry::getKey)
         .toList();
   }
 
+  /**
+   * How much a client wants a format, or zero if it does not accept it. Another name of the format
+   * only counts if the client writes that name, and not for a range such as {@code *}{@code /*}.
+   * And whoever excludes the type of the response does not get it by another name.
+   */
+  private static double quality(NegotiableFormat format, List<MediaType> ranges) {
+    Optional<MediaType> own = best(format.mediaType(), ranges);
+    double quality = own.map(MediaType::getQualityValue).orElse(0.0);
+    if (quality == 0 && own.filter(MediaType::isConcrete).isPresent()) {
+      return 0;
+    }
+    for (MediaType name : format.acceptedAs()) {
+      quality =
+          Math.max(
+              quality,
+              best(name, ranges)
+                  .filter(MediaType::isConcrete)
+                  .map(MediaType::getQualityValue)
+                  .orElse(0.0));
+    }
+    return quality;
+  }
+
+  /** The most specific range with a media type. */
+  private static Optional<MediaType> best(MediaType mediaType, List<MediaType> ranges) {
+    return ranges.stream().filter(range -> range.includes(mediaType)).max(LEAST_SPECIFIC_FIRST);
+  }
+
   private String extensions() {
-    List<String> extensions = formats.stream().map(Format::extension).toList();
+    List<String> extensions = formats.stream().map(NegotiableFormat::extension).toList();
     return String.join(", ", extensions.subList(0, extensions.size() - 1))
         + " and "
         + extensions.getLast();

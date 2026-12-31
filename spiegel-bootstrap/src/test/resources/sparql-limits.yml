@@ -1,0 +1,29 @@
+# The limits on the queries of callers, behind a reverse proxy on this machine.
+server:
+  tomcat:
+    remoteip:
+      internal-proxies: 127\.0\.0\.1|0:0:0:0:0:0:0:1
+spiegel:
+  query-log-secret: a-secret-of-the-test
+  defaults:
+    rate-limits: { document: { burst: 10000 }, sparql: { burst: 10000 } }
+  data-sources:
+    store:
+      kind: sparql
+      url: "${stub.base}/scripted"
+      timeout: 2s
+      query-pool: { size: 3, queue: 1, max-wait: 1500ms }
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      endpoints: &endpoints
+        description: { kind: document, path: "/doc/{id}", resource: "{base}/id/{id}" }
+        sparql: { kind: sparql, path: /sparql }
+    slow:
+      base: https://data.example.org
+      match: { path-prefix: /slow }
+      default-data-source: store
+      rate-limits: { sparql: { per-minute: 1, burst: 2 } }
+      endpoints: *endpoints

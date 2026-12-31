@@ -166,6 +166,7 @@ class InMemoryRateLimitTest {
         Duration.ofMinutes(1),
         null,
         new RateLimit(perMinute, document),
+        new RateLimit(perMinute, redirect),
         new RateLimit(perMinute, redirect));
   }
 

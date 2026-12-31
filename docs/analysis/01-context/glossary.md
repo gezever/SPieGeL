@@ -54,6 +54,9 @@
 **Incomplete description**
 :   A description that leaves out a part of what its queries return, because it reached the ceiling. It always says so, with a term from [SPieGeL's vocabulary](../../vocabulary.md).
 
+**Incomplete result**
+:   The result of a SPARQL query with more rows or triples than SPieGeL returns. It says so in a header, with the term [`spiegel:IncompleteResult`](../../vocabulary.md#incompleteresult).
+
 **Label file**
 :   A file in Turtle with labels for properties and classes that the data source of a domain does not have. Only pages in HTML use it. See [Names and labels](../../names-and-labels.md).
 
@@ -92,6 +95,9 @@
 
 **Skolem IRI**
 :   An IRI that replaces a blank node, conventionally under `/.well-known/genid/`. See [RDF 1.1 Concepts §3.5](https://www.w3.org/TR/rdf11-concepts/#section-skolemization).
+
+**SPARQL endpoint** (of a domain)
+:   An endpoint of the kind `sparql`, which runs the queries of callers on one data source, after a check and within limits. A domain only has one if it [configures it](../../sparql-endpoint.md).
 
 **Stored description**
 :   A description that SPieGeL keeps in its cache.

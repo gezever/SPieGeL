@@ -54,7 +54,7 @@ All packages start with `be.vlaanderen.omgeving.spiegel`, left out below.
 |---|---|
 | `adapter.in.rest` | Inbound HTTP adapter (Spring MVC): redirecting, dereferencing, content negotiation, generating views and responses |
 | `adapter.in.rest.configuration` | What the web adapter needs to know: the tenants, their endpoints and their templates |
-| `adapter.in.rest.controller` | One web controller per kind of endpoint, registered as a route per configured endpoint ([ADR 0031](../../adr/0031-configure-endpoints-by-kind.md)); entity tags; the check of the limits per client, before the controllers |
+| `adapter.in.rest.controller` | One web controller per kind of endpoint, registered as a route per configured endpoint ([ADR 0031](../../adr/0031-configure-endpoints-by-kind.md)); entity tags; the check of the limits per client, before the controllers; the SPARQL 1.1 Protocol, with its result formats and the service description |
 | `adapter.in.rest.filter` | What every request needs: identifier, CORS headers and log entry; the warning about a reverse proxy that is not configured |
 | `adapter.in.rest.html` | Pages in HTML: the model of a page, with its names and order, and rendering it; the stylesheet and the icon. The templates and the texts are resources of the module |
 | `adapter.in.rest.jsonld` | JSON-LD and JSON: reading and checking the contexts of a tenant, and writing the documents |
@@ -66,13 +66,13 @@ All packages start with `be.vlaanderen.omgeving.spiegel`, left out below.
 
 ### `spiegel-adapter-out-sparqlendpoint`
 
-`ResourceRepository` over SPARQL 1.1.
+`ResourceRepository` and `QueryRepository` over SPARQL 1.1.
 
 | Package | Contents |
 |---|---|
 | `adapter.out.sparqlendpoint` | Generic SPARQL endpoint adapter |
-| `adapter.out.sparqlendpoint.configuration` | The data source, the bounds on its use, and the queries per endpoint and profile, with SPieGeL's default queries |
-| `adapter.out.sparqlendpoint.repository` | The SPARQL endpoint's resource repository, with the ceiling and the pool of queries; reading the data version |
+| `adapter.out.sparqlendpoint.configuration` | The data source, the bounds on its use, and the queries per endpoint and profile, with SPieGeL's default queries; the prefixes and the result limit for callers' queries |
+| `adapter.out.sparqlendpoint.repository` | The SPARQL endpoint's resource repository, with the ceiling and the pool of queries; reading the data version; checking callers' queries, and running them with a pool and limits of their own |
 
 ### `spiegel-adapter-out-virtuoso`
 

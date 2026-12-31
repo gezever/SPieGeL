@@ -3,12 +3,14 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Document;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Redirect;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Sparql;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Pages;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdWriter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.TenantFinder;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
+import be.vlaanderen.omgeving.spiegel.application.port.in.RunSparqlQueryUseCase;
 import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -32,6 +34,9 @@ class EndpointRegistrar implements SmartInitializingSingleton {
   private static final Method DESCRIBE =
       ClassUtils.getMethod(DocumentController.class, "describe", ServletWebRequest.class);
 
+  private static final Method QUERY =
+      ClassUtils.getMethod(SparqlController.class, "query", ServletWebRequest.class);
+
   private static final Method CONTEXT =
       ClassUtils.getMethod(ContextController.class, "context", HttpServletRequest.class);
 
@@ -40,6 +45,8 @@ class EndpointRegistrar implements SmartInitializingSingleton {
 
   private final RestAdapterConfiguration configuration;
   private final GetResourceUseCase getResource;
+  private final RunSparqlQueryUseCase runQuery;
+  private final RunningQueries running;
   private final Pages pages;
   private final LargeResponses largeResponses;
   private final TenantFinder tenants;
@@ -48,12 +55,16 @@ class EndpointRegistrar implements SmartInitializingSingleton {
   EndpointRegistrar(
       RestAdapterConfiguration configuration,
       GetResourceUseCase getResource,
+      RunSparqlQueryUseCase runQuery,
+      RunningQueries running,
       Pages pages,
       LargeResponses largeResponses,
       TenantFinder tenants,
       @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mapping) {
     this.configuration = configuration;
     this.getResource = getResource;
+    this.runQuery = runQuery;
+    this.running = running;
     this.pages = pages;
     this.largeResponses = largeResponses;
     this.tenants = tenants;
@@ -69,14 +80,15 @@ class EndpointRegistrar implements SmartInitializingSingleton {
       register(tenant, assets.pattern(), assets, ASSET);
       JsonLdWriter jsonLd =
           tenant.contexts() == null ? new JsonLdWriter() : tenant.contexts().writer(tenant.base());
+      GraphWriter graphs = new GraphWriter(jsonLd, tenant.maxTriples());
       for (EndpointConfiguration endpoint : tenant.endpoints()) {
-        register(tenant, endpoint, jsonLd);
+        register(tenant, endpoint, graphs);
       }
     }
   }
 
   private void register(
-      TenantConfiguration tenant, EndpointConfiguration endpoint, JsonLdWriter jsonLd) {
+      TenantConfiguration tenant, EndpointConfiguration endpoint, GraphWriter graphs) {
     switch (endpoint) {
       case Redirect redirect -> {
         for (EndpointRoute route : routes(tenant, redirect)) {
@@ -92,9 +104,25 @@ class EndpointRegistrar implements SmartInitializingSingleton {
           register(
               tenant,
               route.pattern(),
-              new DocumentController(route, document, getResource, pages, largeResponses, jsonLd),
+              new DocumentController(route, document, getResource, pages, largeResponses, graphs),
               DESCRIBE);
         }
+      }
+      case Sparql sparql -> {
+        // Without routes for suffixes, because the format of a result is no part of its URL
+        EndpointRoute route = new EndpointRoute(tenant, sparql.path(), null);
+        register(
+            tenant,
+            route.pattern(),
+            new SparqlController(
+                route,
+                sparql,
+                runQuery,
+                graphs,
+                running,
+                configuration.queryHash(),
+                largeResponses),
+            QUERY);
       }
     }
   }

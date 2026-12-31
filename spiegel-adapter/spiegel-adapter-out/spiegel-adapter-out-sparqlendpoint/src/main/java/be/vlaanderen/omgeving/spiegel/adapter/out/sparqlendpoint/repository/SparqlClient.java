@@ -8,18 +8,22 @@ import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 /**
  * Sends queries to one SPARQL endpoint, over the SPARQL 1.1 Protocol, and has each answer read
@@ -37,10 +41,30 @@ final class SparqlClient {
     /**
      * Reads an answer.
      *
-     * @param contentType the content type, or an empty string if the answer names none
+     * @param headers what the data source says about it
      * @param body the answer itself
      */
-    void read(String contentType, InputStream body) throws IOException;
+    void read(AnswerHeaders headers, InputStream body) throws IOException;
+  }
+
+  /**
+   * What a data source says about an answer.
+   *
+   * @param contentType the content type, or an empty string if the answer names none
+   * @param maxRows the number of rows at which the data source itself cuts off a table, if it says
+   *     so. Virtuoso does, and still answers with status {@code 200}
+   */
+  record AnswerHeaders(String contentType, int maxRows) {
+
+    static AnswerHeaders of(HttpHeaders headers) {
+      return new AnswerHeaders(
+          headers.firstValue("Content-Type").orElse(""),
+          headers
+              .firstValue("X-SPARQL-MaxRows")
+              .filter(value -> value.matches("[0-9]{1,9}"))
+              .map(Integer::valueOf)
+              .orElse(Integer.MAX_VALUE));
+    }
   }
 
   private final SparqlEndpointConfiguration configuration;
@@ -69,10 +93,25 @@ final class SparqlClient {
    * @throws SourceFailedException if there is no answer, or one that cannot be read
    */
   void run(String purpose, String query, String accept, AnswerReader reader) {
+    run(purpose, List.of(Map.entry("query", query)), accept, reader);
+  }
+
+  /**
+   * Runs a query like {@link #run(String, String, String, AnswerReader)}, with other parameters of
+   * the protocol.
+   *
+   * @param parameters the names and values, with the query among them
+   * @throws RefusedQueryException if the data source says that the query is wrong
+   */
+  void run(
+      String purpose,
+      List<Map.Entry<String, String>> parameters,
+      String accept,
+      AnswerReader reader) {
     Future<?> answer =
         executor.submit(
             () -> {
-              send(purpose, request(query, accept), reader);
+              send(purpose, request(parameters, accept), reader);
               return null;
             });
     try {
@@ -90,15 +129,21 @@ final class SparqlClient {
     }
   }
 
-  private HttpRequest request(String query, String accept) {
+  private HttpRequest request(List<Map.Entry<String, String>> parameters, String accept) {
+    String form =
+        parameters.stream()
+            .map(
+                parameter ->
+                    parameter.getKey()
+                        + "="
+                        + URLEncoder.encode(parameter.getValue(), StandardCharsets.UTF_8))
+            .collect(Collectors.joining("&"));
     HttpRequest.Builder request =
         HttpRequest.newBuilder(configuration.url())
             .timeout(configuration.timeout())
             .header("Accept", accept)
             .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(
-                BodyPublishers.ofString(
-                    "query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)));
+            .POST(BodyPublishers.ofString(form));
     if (configuration.credentials() != null) {
       // Without waiting for a 401: a store that also answers without an account never sends one.
       request.header("Authorization", configuration.credentials().basicAuthorisation());
@@ -111,10 +156,13 @@ final class SparqlClient {
     HttpResponse<InputStream> response = exchange(request);
     // Closing the body before its end closes the connection.
     try (InputStream body = response.body()) {
+      if (response.statusCode() == 400) {
+        throw new RefusedQueryException(message(purpose, "HTTP status 400"));
+      }
       if (response.statusCode() != 200) {
         throw failed(purpose, "HTTP status " + response.statusCode());
       }
-      reader.read(response.headers().firstValue("Content-Type").orElse(""), body);
+      reader.read(AnswerHeaders.of(response.headers()), body);
     }
   }
 
@@ -151,8 +199,11 @@ final class SparqlClient {
 
   /** The reason is for the log, and never holds a message of the data source or of Jena. */
   SourceFailedException failed(String purpose, String reason) {
-    return new SourceFailedException(
-        "Data source '%s' failed for %s: %s".formatted(configuration.name(), purpose, reason));
+    return new SourceFailedException(message(purpose, reason));
+  }
+
+  private String message(String purpose, String reason) {
+    return "Data source '%s' failed for %s: %s".formatted(configuration.name(), purpose, reason);
   }
 
   private SourceTimeoutException tooLate(String purpose) {

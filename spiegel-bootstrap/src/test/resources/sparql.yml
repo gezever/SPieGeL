@@ -1,0 +1,32 @@
+# SPARQL endpoints: one that works, and others whose data source goes wrong.
+spiegel:
+  defaults:
+    max-results: 5
+    prefixes:
+      rdfs: http://www.w3.org/2000/01/rdf-schema#
+    rate-limits: { document: { burst: 10000 }, sparql: { burst: 10000 } } # the tests are one client
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+    scripted: { kind: sparql, url: "${stub.base}/scripted", timeout: 1s }
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      json-ld: { contexts: "classpath:contexts/example/" }
+      endpoints:
+        thing: { kind: redirect, path: "/id/{concept}/{id}", location: "/doc/{concept}/{id}" }
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "{base}/id/{concept}/{id}" }
+        sparql: { kind: sparql, path: /sparql }
+        scripted: { kind: sparql, path: /scripted/query, data-source: scripted }
+    prefixed:
+      base: https://data.example.org/part
+      match: { path-prefix: /_part }
+      default-data-source: store
+      max-results: 2
+      endpoints:
+        sparql: { kind: sparql, path: /sparql }
+    without:
+      base: https://without.example
+      match: { host: without.example }
+      default-data-source: store

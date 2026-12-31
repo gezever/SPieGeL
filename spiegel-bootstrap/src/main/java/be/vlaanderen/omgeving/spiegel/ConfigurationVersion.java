@@ -58,6 +58,8 @@ final class ConfigurationVersion {
     version.add(dataVersion == null ? "" : dataVersion.query());
     version.add(dataVersion == null ? "" : dataVersion.dataSource().url());
     tenant.endpoints().stream()
+        // It determines no description
+        .filter(endpoint -> !(endpoint instanceof EndpointConfiguration.Sparql))
         .sorted(Comparator.comparing(EndpointConfiguration::key))
         .forEach(endpoint -> version.add(endpoint, dataSources));
     JsonLdContexts contexts = tenant.contexts();
@@ -99,6 +101,7 @@ final class ConfigurationVersion {
     add(endpoint.path());
     switch (endpoint) {
       case EndpointConfiguration.Redirect redirect -> add(redirect.location().text());
+      case EndpointConfiguration.Sparql sparql -> {}
       case EndpointConfiguration.Document document -> {
         add(document.resource().text());
         add(document.defaultProfile());

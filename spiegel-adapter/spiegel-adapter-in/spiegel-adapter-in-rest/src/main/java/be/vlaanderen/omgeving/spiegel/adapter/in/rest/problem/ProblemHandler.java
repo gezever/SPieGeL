@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
+import be.vlaanderen.omgeving.spiegel.model.exception.InvalidQueryException;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceOverloadedException;
@@ -12,6 +13,7 @@ import java.net.URI;
 import java.time.Duration;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
@@ -69,6 +71,27 @@ class ProblemHandler {
       RequestFilter.logFailure(request, exception);
     }
     return retryAfter(exception.retryAfter(), exception.type(), request);
+  }
+
+  /** Says what is wrong with a query, and where, but never quotes it. */
+  @ExceptionHandler
+  ResponseEntity<Object> handle(InvalidQueryException exception, HttpServletRequest request) {
+    String detail =
+        switch (exception.reason()) {
+          case TOO_LONG -> "The query is too long.";
+          case TOO_DEEP -> "The query is nested too deeply.";
+          case SYNTAX -> "The query is not valid SPARQL 1.1.";
+          case UNKNOWN_PREFIX -> "The query uses a prefix that it does not declare.";
+          case UPDATE -> "Only queries are allowed, and no updates.";
+          case SERVICE -> "SERVICE is not allowed.";
+          case REFUSED_BY_SOURCE -> "The data source cannot run this query.";
+        };
+    ProblemDetail problem = body(ProblemType.INVALID_QUERY, detail, request);
+    exception.line().ifPresent(line -> problem.setProperty("line", line));
+    exception.column().ifPresent(column -> problem.setProperty("column", column));
+    return ResponseEntity.badRequest()
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
   }
 
   private ResponseEntity<Object> retryAfter(

@@ -148,13 +148,13 @@ class StartUpConfigurationTest {
     assertRefused(
         tenantWithEndpoints(
             """
-            query:
-              kind: sparql
-              path: /sparql
+            home:
+              kind: page
+              path: /home
             """),
         output,
-        "endpoint 'query' of tenant 'example'",
-        "'sparql'");
+        "endpoint 'home' of tenant 'example'",
+        "'page'");
   }
 
   @Test

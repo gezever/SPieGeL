@@ -198,3 +198,5 @@ flowchart LR
 *Amended on 2026-12-26:* the shared defaults of [ADR 0028](0028-tenant-configuration-in-yaml.md), `spiegel.defaults`, came with [feature 002](../specs/002-cache-and-limits/plan.md#settings), for the settings of the cache and the limits.
 
 *Amended on 2026-12-28:* a tenant's JSON-LD contexts are not served by an endpoint of the kind `static`, as in the sketch, but have a setting of their own ([ADR 0017](0017-framed-json-ld-with-a-frozen-context.md), amended). The path `/context/` belongs to SPieGeL for every tenant, like the paths that a standard fixes.
+
+*Amended on 2026-12-29*, with [feature 008](../specs/008-sparql-endpoint/spec.md#questions-and-answers): a tenant without endpoints gets no SPARQL endpoint (decision 13). It opens everything that the account of the data source can read, so somebody has to ask for it.

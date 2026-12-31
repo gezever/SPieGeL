@@ -22,6 +22,9 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param nodes the number of nodes, by which the limits per client are divided
  * @param cacheSize the number of triples that the cache may hold, per node
+ * @param queryLogSecret the key of the hashes that stand for the queries of callers in the log.
+ *     Like the credentials, it comes from the platform's secret store. Without it, each start makes
+ *     one
  * @param defaults the settings that hold for every tenant that does not set them itself
  * @param dataSources the data sources by name, shared by all tenants
  * @param credentials the accounts for the data sources, by the key that a data source names. They
@@ -33,6 +36,7 @@ import org.springframework.validation.annotation.Validated;
 public record SpiegelProperties(
     @DefaultValue("1") @Positive(message = POSITIVE) int nodes,
     @DefaultValue("500000") @Positive(message = POSITIVE) long cacheSize,
+    String queryLogSecret,
     @DefaultValue @Valid Defaults defaults,
     Map<String, @Valid DataSource> dataSources,
     Map<String, @Valid Account> credentials,
@@ -49,6 +53,12 @@ public record SpiegelProperties(
     tenants = copy(tenants);
   }
 
+  /** Leaves the secret out, so that it never ends up in a log. */
+  @Override
+  public String toString() {
+    return "SpiegelProperties[tenants=" + tenants.keySet() + "]";
+  }
+
   /**
    * The settings that a tenant and the shared defaults have in common. A value that is not set is
    * {@code null}. {@link TenantSettingsResolver} finds the value that applies.
@@ -57,6 +67,9 @@ public record SpiegelProperties(
 
     /** The ceiling: the highest number of triples of a description. */
     Integer maxTriples();
+
+    /** The highest number of rows or triples in the result of a caller's query. */
+    Integer maxResults();
 
     /** How long clients and caches outside SPieGeL may use a response. */
     Duration maxAge();
@@ -89,6 +102,7 @@ public record SpiegelProperties(
   /** The settings for all tenants, under {@code spiegel.defaults}. */
   public record Defaults(
       @Positive(message = POSITIVE) Integer maxTriples,
+      @Positive(message = POSITIVE) Integer maxResults,
       Duration maxAge,
       Duration cacheLifetime,
       DataVersion dataVersion,
@@ -117,7 +131,18 @@ public record SpiegelProperties(
   public record DataVersion(Duration interval, String query) {}
 
   /** The limits per client, for each kind of endpoint. */
-  public record RateLimits(@Valid RateLimit document, @Valid RateLimit redirect) {}
+  public record RateLimits(
+      @Valid RateLimit document, @Valid RateLimit redirect, @Valid SparqlRateLimit sparql) {}
+
+  /** What the limits for all kinds of endpoint have. */
+  public sealed interface Rate permits RateLimit, SparqlRateLimit {
+
+    /** The steady number of requests per minute. */
+    Integer perMinute();
+
+    /** The number of requests that may come at once. */
+    Integer burst();
+  }
 
   /**
    * A limit on the requests of one client.
@@ -126,21 +151,36 @@ public record SpiegelProperties(
    * @param burst the number of requests that may come at once
    */
   public record RateLimit(
+      @Positive(message = POSITIVE) Integer perMinute, @Positive(message = POSITIVE) Integer burst)
+      implements Rate {}
+
+  /**
+   * A limit on the queries of one client.
+   *
+   * @param perMinute the steady number of requests per minute
+   * @param burst the number of requests that may come at once
+   * @param concurrent the number of queries that may run at the same time, per node
+   */
+  public record SparqlRateLimit(
       @Positive(message = POSITIVE) Integer perMinute,
-      @Positive(message = POSITIVE) Integer burst) {}
+      @Positive(message = POSITIVE) Integer burst,
+      @Positive(message = POSITIVE) Integer concurrent)
+      implements Rate {}
 
   /**
    * @param url the address for SPARQL 1.1 Protocol queries
    * @param timeout how long to wait for the answer to one query
    * @param credentialKey the key of the account, if the data source asks for one
-   * @param pool the bounds on its use
+   * @param pool the bounds on its use for descriptions
+   * @param queryPool the bounds on its use for the queries of callers, next to {@code pool}
    */
   public record DataSource(
       @NotNull(message = REQUIRED) DataSourceKind kind,
       @NotNull(message = REQUIRED) URI url,
       @DefaultValue("10s") Duration timeout,
       String credentialKey,
-      @DefaultValue @Valid Pool pool) {}
+      @DefaultValue @Valid Pool pool,
+      @DefaultValue @Valid QueryPool queryPool) {}
 
   /**
    * The bounds on the use of a data source, per node.
@@ -152,7 +192,31 @@ public record SpiegelProperties(
   public record Pool(
       @DefaultValue("10") @Positive(message = POSITIVE) int size,
       @DefaultValue("50") @PositiveOrZero(message = "must not be negative") int queue,
-      @DefaultValue("2s") Duration maxWait) {}
+      @DefaultValue("2s") Duration maxWait)
+      implements PoolSettings {}
+
+  /**
+   * The bounds on the use of a data source for the queries of callers, per node.
+   *
+   * @param size the number of queries that may run at the same time
+   * @param queue the number of queries that may wait for a place; zero for none
+   * @param maxWait how long a query may wait for a place
+   */
+  public record QueryPool(
+      @DefaultValue("4") @Positive(message = POSITIVE) int size,
+      @DefaultValue("20") @PositiveOrZero(message = "must not be negative") int queue,
+      @DefaultValue("2s") Duration maxWait)
+      implements PoolSettings {}
+
+  /** What both kinds of pool have. */
+  public sealed interface PoolSettings permits Pool, QueryPool {
+
+    int size();
+
+    int queue();
+
+    Duration maxWait();
+  }
 
   /** The name and password of an account, which may only read (NFR-SEC-01). */
   public record Account(
@@ -190,6 +254,7 @@ public record SpiegelProperties(
       Map<String, @Valid Endpoint> endpoints,
       @Valid JsonLd jsonLd,
       @Positive(message = POSITIVE) Integer maxTriples,
+      @Positive(message = POSITIVE) Integer maxResults,
       Duration maxAge,
       Duration cacheLifetime,
       DataVersion dataVersion,
@@ -226,7 +291,7 @@ public record SpiegelProperties(
    * @param path the URI template of the endpoint
    * @param location for a redirect: where to
    * @param resource for a document: the URI of the resource that it describes
-   * @param dataSource for a document: the data source to read from
+   * @param dataSource for a document and for SPARQL: the data source to read from
    * @param defaultProfile for a document with several profiles: which one is the default
    * @param profiles for a document: the profiles by name
    * @param largeProperties for a document: replaces the large properties of the tenant

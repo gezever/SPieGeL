@@ -164,10 +164,10 @@ In IntelliJ, use the icon next to a test class or method. These tests need neith
 | `spiegel-bootstrap` | the acceptance criteria, with real HTTP requests; the configuration; the architecture rules |
 | `spiegel-adapter-in-rest` and the other modules | unit tests of parts with many cases |
 
-**After a change to the pages in HTML**, also run the tests in real browsers, for accessibility, the keyboard, narrow screens and the security policy:
+**After a change to the pages in HTML or to CORS**, also run the tests in real browsers, for accessibility, the keyboard, narrow screens, the security policy and scripts of other sites:
 
 ```shell
-mvn -pl spiegel-bootstrap -am verify -Pbrowser -Dtest=PageInBrowserTest \
+mvn -pl spiegel-bootstrap -am verify -Pbrowser -Dtest='*InBrowserTest' \
   -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
@@ -177,7 +177,7 @@ The name of a test starts with the acceptance criterion that it proves, such as 
 
 ### By hand
 
-Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md), [feature 002](docs/specs/002-cache-and-limits/contracts/api.md), [feature 003](docs/specs/003-json-ld-with-a-context/contracts/api.md), [feature 004](docs/specs/004-paged-lists/contracts/api.md) and [feature 005](docs/specs/005-html-pages/contracts/api.md) say what to expect.
+Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md), [feature 002](docs/specs/002-cache-and-limits/contracts/api.md), [feature 003](docs/specs/003-json-ld-with-a-context/contracts/api.md), [feature 004](docs/specs/004-paged-lists/contracts/api.md), [feature 005](docs/specs/005-html-pages/contracts/api.md) and [feature 008](docs/specs/008-sparql-endpoint/contracts/api.md) say what to expect.
 
 To see what is in the triple store, ask it directly:
 

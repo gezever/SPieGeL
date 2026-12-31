@@ -92,7 +92,7 @@ class FormatNegotiationTest {
 
   private static String formats(MockHttpServletRequest request) {
     return List.copyOf(
-            new FormatNegotiation(WITHOUT_JSON).resolveMediaTypes(new ServletWebRequest(request)))
+            new FormatNegotiation<>(WITHOUT_JSON).resolveMediaTypes(new ServletWebRequest(request)))
         .stream()
         .map(type -> Format.of(type).extension())
         .collect(Collectors.joining(" "));

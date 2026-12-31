@@ -1,6 +1,6 @@
 # API Contracts: Feature 001, Dereference a resource as RDF
 
-[Feature 002](../../002-cache-and-limits/contracts/api.md) adds entity tags, `304`, `429` and `503` to this contract. [Feature 003](../../003-json-ld-with-a-context/contracts/api.md) gives JSON-LD another form, and adds JSON for some domains. [Feature 005](../../005-html-pages/contracts/api.md) adds HTML, **which is now the format for a client without `Accept`**, and pages for errors.
+[Feature 002](../../002-cache-and-limits/contracts/api.md) adds entity tags, `304`, `429` and `503` to this contract. [Feature 003](../../003-json-ld-with-a-context/contracts/api.md) gives JSON-LD another form, and adds JSON for some domains. [Feature 005](../../005-html-pages/contracts/api.md) adds HTML, **which is now the format for a client without `Accept`**, and pages for errors. [Feature 008](../../008-sparql-endpoint/contracts/api.md) adds SPARQL endpoints.
 
 The paths below are the defaults. A domain can configure other paths for its redirect and document endpoints, and can leave the redirect to its reverse proxy ([ADR 0031](../../../adr/0031-configure-endpoints-by-kind.md)). A path prefix by which the proxy addresses the domain is not part of these paths and never appears in a response.
 
@@ -38,7 +38,7 @@ Response `200 OK`: body in the chosen format; `Content-Type`; `Link` with `rel="
 
 ## CORS preflight
 
-A browser sends `OPTIONS` with `Origin` and `Access-Control-Request-Method` before some requests of a script, for example one with a `profile` in `Accept`. The response is `204`, with `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Methods: GET, HEAD` and `Access-Control-Allow-Headers: *`, for any path.
+A browser sends `OPTIONS` with `Origin` and `Access-Control-Request-Method` before some requests of a script, for example one with a `profile` in `Accept`. The response is `204`, with `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Methods: GET, HEAD, POST` and `Access-Control-Allow-Headers: *`, for any path. `POST` is there for [SPARQL endpoints](../../008-sparql-endpoint/contracts/api.md); every other path answers it with `405`.
 
 ## Problems
 

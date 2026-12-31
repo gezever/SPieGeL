@@ -29,6 +29,7 @@ On `/sparql`, a `400` is most useful when it says where the query went wrong, or
     | `404` | `…/problem/not-found` | no template, no resource, or a resource the caller may not see |
     | `405` | `…/problem/method-not-allowed` | a method other than those the resource allows, with `Allow` |
     | `406` | `…/problem/not-acceptable` | no acceptable media type, or the description cannot be written in the format asked for |
+    | `415` | `…/problem/unsupported-media-type` | `/sparql`: a `POST` whose type is neither a form nor a query |
     | `429` | `…/problem/rate-limited` | this client is over its limit |
     | `500` | `…/problem/internal-error` | an unexpected failure inside SPieGeL itself |
     | `502` | `…/problem/source-error` | a data source failed |
@@ -47,3 +48,5 @@ On `/sparql`, a `400` is most useful when it says where the query went wrong, or
 - An RDF client gets JSON on an error, not RDF. We accept this: an error is not a description of the resource.
 - A tombstone (`410`) and a moved resource (`301`) stay outside this scheme, because they are answers about the resource, not errors.
 - The error texts for machines are English only. HTML error pages follow the visitor's language (FR-HTML-12).
+
+*Amended on 2026-12-29:* a SPARQL endpoint has no HTML, so its errors are always `application/problem+json`, also for a browser ([feature 008](../specs/008-sparql-endpoint/spec.md)). `invalid-query` is also the answer when the data source refuses a query that is valid SPARQL.

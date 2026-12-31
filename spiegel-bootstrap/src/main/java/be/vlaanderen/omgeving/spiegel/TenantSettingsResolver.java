@@ -3,9 +3,11 @@ package be.vlaanderen.omgeving.spiegel;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataVersion;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Defaults;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.LargeProperty;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Rate;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.RateLimit;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.RateLimits;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.SparqlRateLimit;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import java.time.Duration;
@@ -27,10 +29,12 @@ final class TenantSettingsResolver {
   private static final Defaults BUILT_IN =
       new Defaults(
           10_000,
+          10_000,
           Duration.ofMinutes(5),
           Duration.ofMinutes(10),
           new DataVersion(Duration.ofSeconds(60), null),
-          new RateLimits(new RateLimit(600, 100), new RateLimit(1200, 200)),
+          new RateLimits(
+              new RateLimit(600, 100), new RateLimit(1200, 200), new SparqlRateLimit(120, 30, 2)),
           100,
           Map.of(),
           List.of(),
@@ -45,6 +49,16 @@ final class TenantSettingsResolver {
 
   int maxTriples(Tenant tenant) {
     return find(tenant, Settings::maxTriples);
+  }
+
+  int maxResults(Tenant tenant) {
+    return find(tenant, Settings::maxResults);
+  }
+
+  /** The number of queries that one client may have running at the same time, per node. */
+  int maxConcurrent(Tenant tenant) {
+    return find(
+        tenant, settings -> rate(settings, RateLimits::sparql, SparqlRateLimit::concurrent));
   }
 
   /** For an answer that belongs to no tenant. */
@@ -101,13 +115,15 @@ final class TenantSettingsResolver {
             ? new TenantSettings.DataVersion(defaultDataSource, interval, dataVersionQuery(tenant))
             : null,
         rateLimit(tenant, RateLimits::document),
-        rateLimit(tenant, RateLimits::redirect));
+        rateLimit(tenant, RateLimits::redirect),
+        rateLimit(tenant, RateLimits::sparql));
   }
 
-  private TenantSettings.RateLimit rateLimit(Tenant tenant, Function<RateLimits, RateLimit> kind) {
+  private TenantSettings.RateLimit rateLimit(
+      Tenant tenant, Function<RateLimits, ? extends Rate> kind) {
     return new TenantSettings.RateLimit(
-        find(tenant, settings -> rate(settings, kind, RateLimit::perMinute)),
-        find(tenant, settings -> rate(settings, kind, RateLimit::burst)));
+        find(tenant, settings -> rate(settings, kind, Rate::perMinute)),
+        find(tenant, settings -> rate(settings, kind, Rate::burst)));
   }
 
   private <T> T find(Tenant tenant, Function<Settings, T> setting) {
@@ -122,8 +138,8 @@ final class TenantSettingsResolver {
     return Optional.ofNullable(settings.dataVersion()).map(value).orElse(null);
   }
 
-  private static Integer rate(
-      Settings settings, Function<RateLimits, RateLimit> kind, Function<RateLimit, Integer> value) {
-    return Optional.ofNullable(settings.rateLimits()).map(kind).map(value).orElse(null);
+  private static <R extends Rate> Integer rate(
+      Settings settings, Function<RateLimits, R> kind, Function<? super R, Integer> value) {
+    return Optional.ofNullable(settings.rateLimits()).map(kind).<Integer>map(value).orElse(null);
   }
 }

@@ -1,6 +1,9 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /** An endpoint of a tenant. Each kind of endpoint has its own configuration (ADR 0031). */
 public sealed interface EndpointConfiguration {
@@ -36,6 +39,27 @@ public sealed interface EndpointConfiguration {
 
     public Document {
       largeProperties = List.copyOf(largeProperties);
+    }
+  }
+
+  /**
+   * Answers SPARQL queries.
+   *
+   * @param path a path without variables
+   * @param maxConcurrent the number of queries that one client may have running, per node
+   * @param maxResults the highest number of rows or triples in a result
+   * @param prefixes the namespaces by the prefix that a query need not declare
+   */
+  record Sparql(
+      String key,
+      PathTemplate path,
+      int maxConcurrent,
+      int maxResults,
+      Map<String, String> prefixes)
+      implements EndpointConfiguration {
+
+    public Sparql {
+      prefixes = Collections.unmodifiableMap(new TreeMap<>(prefixes));
     }
   }
 }

@@ -44,6 +44,7 @@ final class InMemoryRateLimit implements RateLimitPort {
         (tenant, own) -> {
           limits.put(new Limited(tenant, Kind.DOCUMENT), Limit.of(own.documentRate(), nodes));
           limits.put(new Limited(tenant, Kind.REDIRECT), Limit.of(own.redirectRate(), nodes));
+          limits.put(new Limited(tenant, Kind.SPARQL), Limit.of(own.sparqlRate(), nodes));
         });
     this.clock = clock;
     // A client whose bucket is full is as good as new, so it can be forgotten
