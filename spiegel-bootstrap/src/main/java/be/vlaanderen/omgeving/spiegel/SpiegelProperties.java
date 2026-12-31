@@ -291,6 +291,7 @@ public record SpiegelProperties(
    * @param path the URI template of the endpoint
    * @param location for a redirect: where to
    * @param resource for a document: the URI of the resource that it describes
+   * @param html for a document: where another application has a page about the resource; optional
    * @param dataSource for a document and for SPARQL: the data source to read from
    * @param defaultProfile for a document with several profiles: which one is the default
    * @param profiles for a document: the profiles by name
@@ -301,6 +302,7 @@ public record SpiegelProperties(
       @NotBlank(message = REQUIRED) String path,
       String location,
       String resource,
+      String html,
       String dataSource,
       String defaultProfile,
       Map<String, @Valid Profile> profiles,

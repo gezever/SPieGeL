@@ -1,0 +1,68 @@
+# Descriptions whose page is in another application. The path prefix stands for the domain.
+spiegel:
+  data-sources:
+    store: { kind: sparql, url: "${stub.base}/sparql" }
+    down: { kind: sparql, url: "http://localhost:1/sparql" }
+  defaults:
+    max-age: 5m
+    rate-limits: { document: { burst: 10000 }, redirect: { burst: 10000 } } # the tests are one client
+    prefixes: { ex: "https://example.org/ns/" }
+    large-properties: [{ property: "ex:deel", page-size: 2 }]
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      endpoints:
+        thing: { kind: redirect, path: "/id/{concept}/{id}", location: "/doc/{concept}/{id}" }
+        product:
+          kind: document
+          path: /doc/product/{id}
+          resource: "{base}/id/product/{id}"
+          html: https://products.example.org/product/{id}
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "{base}/id/{concept}/{id}" }
+        viewer:
+          kind: document
+          path: /viewer/{*path}
+          resource: "{base}/id/{path}"
+          html: https://viewer.example.org/?uri={resource}&view=full#top
+        found:
+          kind: document
+          path: /found/{id}
+          resource: "{base}/id/product/{id}"
+          html: https://search.example.org/find?id={id}
+        beside:
+          kind: document
+          path: /beside/{id}
+          resource: "{base}/id/product/{id}"
+          html: "{base}/app/product/{id}"
+        hosted:
+          kind: document
+          path: /hosted/{concept}/{id}
+          resource: "{base}/id/{concept}/{id}"
+          html: https://{concept}.apps.example.org/{id}
+        down:
+          kind: document
+          path: /down/{id}
+          resource: "{base}/id/product/{id}"
+          data-source: down
+          html: https://products.example.org/product/{id}
+    plain: # the same as the first, without a location
+      base: https://data.example.org
+      match: { path-prefix: /plain }
+      default-data-source: store
+      endpoints:
+        thing: { kind: redirect, path: "/id/{concept}/{id}", location: "/doc/{concept}/{id}" }
+        product: { kind: document, path: "/doc/product/{id}", resource: "{base}/id/product/{id}" }
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "{base}/id/{concept}/{id}" }
+    limited:
+      base: https://data.example.org
+      match: { path-prefix: /limited }
+      default-data-source: store
+      rate-limits: { document: { per-minute: 1, burst: 2 } }
+      endpoints:
+        product:
+          kind: document
+          path: /doc/product/{id}
+          resource: "{base}/id/product/{id}"
+          html: https://products.example.org/product/{id}

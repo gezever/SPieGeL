@@ -12,6 +12,7 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Profile;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.LocationTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PageConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PagedProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
@@ -304,6 +305,9 @@ final class ConfigurationMapper {
     checkEndpointsDoNotConflict(where, endpoints);
     checkTermsForLists(where, contexts, endpoints.values());
     URI base = base(where, tenant.base());
+    if (base != null && isHttp(base)) {
+      checkHtmlIsElsewhere(where, base, endpoints);
+    }
     return new TenantConfiguration(
         name,
         base,
@@ -566,14 +570,12 @@ final class ConfigurationMapper {
             : valid(where, () -> PathTemplate.parse(endpoint.path()));
     checkPathIsFree(where, path);
     if (endpoint.kind() == EndpointKind.REDIRECT) {
-      UriTemplate location = template(where, "location", endpoint.location(), path);
-      if (location != null && !location.text().matches("(\\{base})?/.*|https?://.*")) {
-        violations.add(
-            where
-                + ": the location '"
-                + location.text()
-                + "' is neither a path nor an http(s) URL");
+      if (endpoint.html() != null) {
+        violations.add(where + ": a redirect endpoint has no html");
       }
+      UriTemplate template = template(where, "location", endpoint.location(), path, Set.of());
+      LocationTemplate location =
+          template == null ? null : valid(where, () -> LocationTemplate.of(template));
       return path == null || location == null
           ? null
           : new EndpointConfiguration.Redirect(key, path, location);
@@ -581,7 +583,7 @@ final class ConfigurationMapper {
     if (endpoint.kind() == EndpointKind.SPARQL) {
       return sparql(where, tenant, key, endpoint, path);
     }
-    UriTemplate resource = template(where, "resource", endpoint.resource(), path);
+    UriTemplate resource = template(where, "resource", endpoint.resource(), path, Set.of());
     if (resource != null && !resource.text().matches("(\\{base}|https?://[^/?#]+)/.*")) {
       violations.add(
           where
@@ -589,6 +591,7 @@ final class ConfigurationMapper {
               + resource.text()
               + "' is not {base} or an http(s) address with a path");
     }
+    LocationTemplate html = html(where, endpoint, path);
     List<LargeProperty> large =
         endpoint.largeProperties() == null
             ? largeOfTenant
@@ -609,10 +612,75 @@ final class ConfigurationMapper {
             key,
             path,
             resource,
+            html,
             defaultProfile,
             large.stream()
                 .map(property -> new PagedProperty(property.name(), property.iri()))
                 .toList());
+  }
+
+  /** Where the page of a resource is, or {@code null} if SPieGeL has it or it is not valid. */
+  private LocationTemplate html(String where, Endpoint endpoint, PathTemplate path) {
+    if (endpoint.html() == null) {
+      return null;
+    }
+    if (path != null && path.variables().contains(LocationTemplate.RESOURCE)) {
+      violations.add(
+          "%s: with an html, the path '%s' cannot have a variable called '%s'"
+              .formatted(where, path, LocationTemplate.RESOURCE));
+      return null;
+    }
+    UriTemplate template =
+        template(where, "html", endpoint.html(), path, Set.of(LocationTemplate.RESOURCE));
+    if (template == null) {
+      return null;
+    }
+    if (template.text().startsWith("/")) {
+      violations.add(
+          "%s: the html '%s' does not start with {base} or an http(s) address"
+              .formatted(where, template.text()));
+      return null;
+    }
+    LocationTemplate html = valid(where, () -> LocationTemplate.of(template));
+    if (html != null && html.variablesInHost().contains(LocationTemplate.RESOURCE)) {
+      violations.add(
+          "%s: the html '%s' has {%s} in its host"
+              .formatted(where, html, LocationTemplate.RESOURCE));
+      return null;
+    }
+    return html;
+  }
+
+  /** A browser could go round in circles, or not find the other application behind an endpoint. */
+  private void checkHtmlIsElsewhere(
+      String where, URI base, Map<String, EndpointConfiguration> endpoints) {
+    endpoints.forEach(
+        (name, endpoint) -> {
+          if (!(endpoint instanceof EndpointConfiguration.Document document)
+              || document.html() == null) {
+            return;
+          }
+          Map.of(
+                  JsonLdContexts.FOLDER, "JSON-LD contexts",
+                  Assets.FOLDER, "the files of its pages")
+              .forEach(
+                  (folder, what) -> {
+                    if (document.html().isBelow(base, document.path(), folder)) {
+                      violations.add(
+                          "%s: the html '%s' of endpoint '%s' leads to a path that belongs to SPieGeL, for %s"
+                              .formatted(where, document.html(), name, what));
+                    }
+                  });
+          endpoints.forEach(
+              (otherName, other) -> {
+                boolean withSuffix = !(other instanceof EndpointConfiguration.Sparql);
+                if (document.html().canLeadTo(base, document.path(), other.path(), withSuffix)) {
+                  violations.add(
+                      "%s: the html '%s' of endpoint '%s' can lead to endpoint '%s' (%s) of the same domain"
+                          .formatted(where, document.html(), name, otherName, other.path()));
+                }
+              });
+        });
   }
 
   /** The name of the data source of an endpoint, or {@code null} if it has none that exists. */
@@ -635,6 +703,7 @@ final class ConfigurationMapper {
     Map<String, Boolean> others = new LinkedHashMap<>();
     others.put("location", endpoint.location() != null);
     others.put("resource", endpoint.resource() != null);
+    others.put("html", endpoint.html() != null);
     others.put("default-profile", endpoint.defaultProfile() != null);
     others.put("profiles", !endpoint.profiles().isEmpty());
     others.put("large-properties", endpoint.largeProperties() != null);
@@ -714,8 +783,13 @@ final class ConfigurationMapper {
     return profiles.iterator().next();
   }
 
-  /** A template that uses only variables of the path, or {@code null} if it is not valid. */
-  private UriTemplate template(String where, String property, String text, PathTemplate path) {
+  /**
+   * A template that uses only variables of the path, or {@code null} if it is not valid.
+   *
+   * @param others the names of placeholders that it can also have, next to the base
+   */
+  private UriTemplate template(
+      String where, String property, String text, PathTemplate path, Set<String> others) {
     if (text == null || text.isBlank()) {
       violations.add(where + ": no " + property);
       return null;
@@ -725,12 +799,13 @@ final class ConfigurationMapper {
       Set<String> unknown = new HashSet<>(template.variables());
       unknown.remove(UriTemplate.BASE);
       unknown.removeAll(path.variables());
+      unknown.removeAll(others);
       for (String variable : unknown) {
         violations.add(
             "%s: the variable '%s' of its %s is not in the path '%s'"
                 .formatted(where, variable, property, path));
       }
-      if (unknown.isEmpty() && !isUri(template, path)) {
+      if (unknown.isEmpty() && !isUri(template)) {
         violations.add(
             "%s: the %s '%s' is not a URI; percent-encode what a URI does not allow"
                 .formatted(where, property, text));
@@ -740,9 +815,9 @@ final class ConfigurationMapper {
   }
 
   /** Whether a template gives a URI, here with the plainest of values. */
-  private static boolean isUri(UriTemplate template, PathTemplate path) {
+  private static boolean isUri(UriTemplate template) {
     Map<String, String> values = new HashMap<>();
-    path.variables().forEach(variable -> values.put(variable, "x"));
+    template.variables().forEach(variable -> values.put(variable, "x"));
     try {
       String uri = template.expand(URI.create("https://x.example"), values);
       return URI.create(uri).toASCIIString().equals(uri);
@@ -781,6 +856,7 @@ final class ConfigurationMapper {
             null,
             null,
             null,
+            null,
             null));
     endpoints.put(
         "description",
@@ -789,6 +865,7 @@ final class ConfigurationMapper {
             "/doc/{concept}/{id}",
             null,
             "{base}/id/{concept}/{id}",
+            null,
             null,
             null,
             null,

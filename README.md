@@ -6,7 +6,7 @@
 
 ## Status
 
-Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in RDF ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). People get a page in HTML, in Dutch or English, for every resource, list and error ([feature 005](docs/specs/005-html-pages/spec.md)). A domain can have a SPARQL endpoint ([feature 008](docs/specs/008-sparql-endpoint/spec.md)). There is no house style or access control yet.
+Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in RDF ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). People get a page in HTML, in Dutch or English, for every resource, list and error ([feature 005](docs/specs/005-html-pages/spec.md)). A domain can have a SPARQL endpoint ([feature 008](docs/specs/008-sparql-endpoint/spec.md)), and can send people to another application for the page of a resource ([feature 009](docs/specs/009-html-elsewhere/spec.md)). There is no house style or access control yet.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 
@@ -106,6 +106,7 @@ spiegel:
 - **JSON-LD contexts** give the properties of a domain short names. [How to write and extend one](docs/json-ld-contexts.md) has its own page: a published context never changes.
 - **Pages in HTML** need no settings. [Names and labels](docs/names-and-labels.md) says how to give a domain, its properties and its classes good names, in the languages of its visitors.
 - **A SPARQL endpoint** takes three lines, `sparql: { kind: sparql, path: /sparql }` among the endpoints. [Check a few things first](docs/sparql-endpoint.md): it opens everything that the account of the data source can read.
+- **Pages in another application** take one setting: [see below](#pages-in-another-application).
 - SPieGeL checks the configuration when it starts. If something is wrong, it names every problem and does not start.
 - **Accounts** for data sources come from the platform's secret store, as the properties `spiegel.credentials.<key>.username` and `.password`. Keep them out of this file. SPieGeL sends them with every query, as HTTP Basic authentication.
 - **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default. Without it, all visitors count as one client for the limits, and SPieGeL logs a warning.
@@ -139,6 +140,31 @@ spiegel:
 - **A store sorts the whole list for each page** that SPieGeL has not stored. That took half a second for 100,000 members on Fuseki, so give the data source a `timeout` that fits its longest list.
 - **A store has to sort by character code**, as Fuseki and Virtuoso do. SPieGeL tries this when it starts, and does not start if members would be missing from lists. If the store does not answer then, SPieGeL starts with a warning.
 - For a tenant with a JSON-LD context, [add the terms for lists](docs/json-ld-contexts.md#terms-for-lists).
+
+### Pages in another application
+
+Another application can have a better page for some resources. Give these a document endpoint of their own, and say in `html` where the page is:
+
+```yaml
+      endpoints:
+        product:                        # the more specific path wins
+          kind: document
+          path: /doc/product/{id}
+          resource: "{base}/id/product/{id}"
+          html: https://products.example.org/product/{id}
+        description:                    # everything else has its page in SPieGeL
+          kind: document
+          path: /doc/{concept}/{id}
+          resource: "{base}/id/{concept}/{id}"
+```
+
+- **People are redirected, programs are not.** Who prefers `text/html` goes to the other application. All other formats still come from the same URL ([API contract](docs/specs/009-html-elsewhere/contracts/api.md)).
+- **SPieGeL's own page stays** at the URL with `.html`. The other application can link to it.
+- **A client that accepts everything, such as `curl`, gets Turtle here**, and HTML from other endpoints.
+- `html` starts with `{base}` or an `http(s)` address, and has a path. It can have the variables of `path`, and `{resource}`, the whole URI of the resource, as in `https://viewer.example.org/?uri={resource}`.
+- **A variable in the host**, as in `https://{concept}.example.org/`, has to be followed by at least two fixed names. Otherwise a link to your domain could lead to any site. Use a domain of your own: in one such as `github.io`, anyone can register a name. This also holds for the `location` of a redirect endpoint.
+- **An application on the same host**, at `{base}/app/{id}`, needs a path that no endpoint of the domain answers. With an endpoint at `/{concept}/{id}`, use a pattern such as `/{concept:(?!app$).*}/{id}`.
+- The address has to follow from the path or the URI. SPieGeL does not look in the data for it, nor whether the resource exists.
 
 ### The cache and the limits
 

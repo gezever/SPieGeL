@@ -19,13 +19,15 @@ public sealed interface EndpointConfiguration {
    *
    * @param location where to: a path on the tenant's public address, or an absolute URL
    */
-  record Redirect(String key, PathTemplate path, UriTemplate location)
+  record Redirect(String key, PathTemplate path, LocationTemplate location)
       implements EndpointConfiguration {}
 
   /**
    * Describes a resource.
    *
    * @param resource the URI of the resource that a path describes
+   * @param html where another application has a page about the resource, or {@code null} if people
+   *     get the page of SPieGeL
    * @param defaultProfile the profile for a request that asks for none
    * @param largeProperties the properties that have a list
    */
@@ -33,6 +35,7 @@ public sealed interface EndpointConfiguration {
       String key,
       PathTemplate path,
       UriTemplate resource,
+      LocationTemplate html,
       String defaultProfile,
       List<PagedProperty> largeProperties)
       implements EndpointConfiguration {

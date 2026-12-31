@@ -35,3 +35,15 @@ spiegel:
           kind: redirect
           path: /elsewhere/{id}
           location: "https://other.example/find?id={id}#top"
+        applications:
+          kind: redirect
+          path: /application/{name}/{id}
+          location: "https://{name}.apps.example.org/view/{id}"
+        product:
+          kind: redirect
+          path: "/product/{*path}"
+          location: "https://products.example.org/product/{path}?from={path}"
+        written-out:
+          kind: redirect
+          path: /written/{id}
+          location: "https://DATA.example.org:443/doc/{id}"

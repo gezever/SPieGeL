@@ -96,6 +96,92 @@ class RedirectTest {
   }
 
   @ParameterizedTest
+  @CsvSource({
+    "/elsewhere/5&view=none, https://other.example/find?id=5%26view%3Dnone#top",
+    "/elsewhere/5%26view%3dnone, https://other.example/find?id=5%26view%3dnone#top",
+    "/elsewhere/a+b, https://other.example/find?id=a%2Bb#top",
+    "/elsewhere/a%23b, https://other.example/find?id=a%23b#top",
+    "/elsewhere/a%0d%0aX:1, https://other.example/find?id=a%0d%0aX%3A1#top",
+    "/product/a&b/c+d, https://products.example.org/product/a&b/c+d?from=a%26b%2Fc%2Bd",
+  })
+  @DisplayName("Feature 009, AC-5.3 a value stays one value in the query of a location")
+  void keepsValuesApart(String path, String location) {
+    var response = http.get(path);
+
+    assertThat(response.statusCode()).isEqualTo(303);
+    assertThat(header(response, "Location")).isEqualTo(location);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/product/%2e%2e",
+        "/product/%2E%2e.ttl",
+        "/product/a/%2e",
+        "/product/a/.%2e/b",
+        "/product/..%2fadmin",
+        "/product/a%5c%2e%2e%5cb",
+        "/elsewhere/%2e%2e",
+        "/application/viewer/..%2f5",
+      })
+  @DisplayName("Feature 009, AC-5.2 a value cannot lead to another part of another host")
+  void refusesDotSegments(String path) {
+    assertProblem(http.get(path), 404, "not-found");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/written/..%2F42, https://DATA.example.org:443/doc/..%2F42",
+    // two dots in a name, and what a browser does not read as a dot
+    "/product/a..b, https://products.example.org/product/a..b?from=a..b",
+    "/product/%252e%252e, https://products.example.org/product/%252e%252e?from=%252e%252e",
+    "/application/viewer-2/5, https://viewer-2.apps.example.org/view/5",
+    "/application/viewer/5.ttl?x=1, https://viewer.apps.example.org/view/5.ttl?x=1",
+  })
+  @DisplayName("Feature 009, AC-4.8, AC-5.2 other values are passed on, also into the host")
+  void passesOnOtherValues(String path, String location) {
+    var response = http.get(path);
+
+    assertThat(response.statusCode()).isEqualTo(303);
+    assertThat(header(response, "Location")).isEqualTo(location);
+  }
+
+  @Test
+  @DisplayName("Feature 009 a location that does not fit in the headers gives 400")
+  void refusesLongLocation() {
+    for (int length = 1_900; length <= 7_800; length += 100) {
+      var encoded = http.get("/elsewhere/" + ",".repeat(length));
+      var asSent = http.get("/id/organisatie/" + "a".repeat(length));
+
+      assertThat(encoded.statusCode()).as("%d", length).isEqualTo(length <= 2_300 ? 303 : 400);
+      assertThat(asSent.statusCode()).as("%d", length).isEqualTo(length <= 6_900 ? 303 : 400);
+    }
+    assertProblem(http.get("/elsewhere/" + ",".repeat(3_000)), 400, "invalid-request");
+    // Also when only the query string makes it long
+    assertProblem(
+        http.get("/elsewhere/" + ",".repeat(2_000) + "?x=" + "a".repeat(1_500)),
+        400,
+        "invalid-request");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/application/evil.example%2F/5",
+        "/application/evil.example/5",
+        "/application/evil%2Eexample%23/5",
+        "/application/user@evil/5",
+        "/application/evil:80/5",
+        "/application/-viewer/5",
+        "/application/viewer-/5",
+        "/application/%76iewer/5",
+      })
+  @DisplayName("Feature 009, AC-5.1, AC-5.7 a value in the host is one name")
+  void refusesOtherHosts(String path) {
+    assertProblem(http.get(path), 404, "not-found");
+  }
+
+  @ParameterizedTest
   @ValueSource(
       strings = {
         "/number/organisatie/abc",

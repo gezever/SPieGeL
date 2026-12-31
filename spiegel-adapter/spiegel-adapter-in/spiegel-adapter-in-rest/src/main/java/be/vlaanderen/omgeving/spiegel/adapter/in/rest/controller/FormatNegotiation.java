@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.accept.ContentNegotiationStrategy;
@@ -28,12 +29,23 @@ final class FormatNegotiation<F extends NegotiableFormat> implements ContentNego
           .thenComparingDouble(MediaType::getQualityValue);
 
   private final List<F> formats;
+  private final Set<F> onlyByName;
 
   /**
    * @param formats the formats that there are, in the order of preference
    */
   FormatNegotiation(List<F> formats) {
+    this(formats, Set.of());
+  }
+
+  /**
+   * @param formats the formats that there are, in the order of preference
+   * @param onlyByName those that a client only accepts if it writes their media type, and not with
+   *     a range such as {@code *}{@code /*}
+   */
+  FormatNegotiation(List<F> formats, Set<F> onlyByName) {
     this.formats = formats;
+    this.onlyByName = onlyByName;
   }
 
   /**
@@ -100,8 +112,10 @@ final class FormatNegotiation<F extends NegotiableFormat> implements ContentNego
    * only counts if the client writes that name, and not for a range such as {@code *}{@code /*}.
    * And whoever excludes the type of the response does not get it by another name.
    */
-  private static double quality(NegotiableFormat format, List<MediaType> ranges) {
-    Optional<MediaType> own = best(format.mediaType(), ranges);
+  private double quality(F format, List<MediaType> ranges) {
+    Optional<MediaType> own =
+        best(format.mediaType(), ranges)
+            .filter(range -> range.isConcrete() || !onlyByName.contains(format));
     double quality = own.map(MediaType::getQualityValue).orElse(0.0);
     if (quality == 0 && own.filter(MediaType::isConcrete).isPresent()) {
       return 0;

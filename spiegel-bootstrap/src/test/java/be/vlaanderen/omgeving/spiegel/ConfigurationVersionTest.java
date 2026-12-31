@@ -92,7 +92,9 @@ class ConfigurationVersionTest {
     "interval: 30s, interval: 90s",
     "timeout: 20s, timeout: 5s",
     "'timeout: 20s', 'pool: { size: 2 }'",
-    "'timeout: 20s', 'credential-key: reader'"
+    "'timeout: 20s', 'credential-key: reader'",
+    // Feature 009: descriptions stay as they are when people are sent elsewhere
+    "'default-profile: full', 'html: \"https://x.example/{id}\"\n          default-profile: full'"
   })
   @DisplayName("ADR 0020 what does not change a description leaves the version as it is")
   void ignoresLimits(String original, String replacement) throws IOException {

@@ -81,19 +81,24 @@ public class Pages {
    * Makes a page of a list.
    *
    * @param description the description of that page
+   * @param resourceUrl the URL of SPieGeL's page of the resource
    */
   public RenderedPage list(
       TenantConfiguration tenant,
       SpResource resource,
       ListPage page,
       Description description,
+      String resourceUrl,
       Links links) {
     ListLayout layout = new ListLayout(description.graph(), resource, page);
     FoundLabels labels = find(resource, layout.unnamedTerms());
     Names names = new Names(description.graph(), labels.labels(), tenant.pages());
     ValueOrder order = new ValueOrder(tenant.pages().languages());
     return render(
-        "list", tenant, layout.content(names, order, links, !description.complete()), labels);
+        "list",
+        tenant,
+        layout.content(names, order, resourceUrl, links, !description.complete()),
+        labels);
   }
 
   /**

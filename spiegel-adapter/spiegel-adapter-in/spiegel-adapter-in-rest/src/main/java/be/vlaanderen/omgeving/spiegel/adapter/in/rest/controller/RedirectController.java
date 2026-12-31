@@ -1,12 +1,10 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.LocationTemplate;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import jakarta.servlet.http.HttpServletRequest;
-import java.net.URI;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 
@@ -17,9 +15,9 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 final class RedirectController implements EndpointController {
 
   private final EndpointRoute route;
-  private final UriTemplate location;
+  private final LocationTemplate location;
 
-  RedirectController(EndpointRoute route, UriTemplate location) {
+  RedirectController(EndpointRoute route, LocationTemplate location) {
     this.route = route;
     this.location = location;
   }
@@ -38,17 +36,12 @@ final class RedirectController implements EndpointController {
       throws HttpRequestMethodNotSupportedException {
     EndpointRoute.checkMethod(request);
     EndpointRoute.Requested requested = route.read(request);
-    URI base = route.tenant().base();
-    String target = location.expand(base, requested.variables());
-    if (target.startsWith("/")) {
-      target = base + target;
-    }
+    String target =
+        location
+            .expand(route.tenant().base(), requested.variables())
+            .orElseThrow(() -> new ProblemException(ProblemType.NOT_FOUND));
     String suffix = requested.format() == null ? "" : requested.format().suffix();
-    // As text, because a URI object would refuse or rewrite some values that clients send.
-    return ResponseEntity.status(HttpStatus.SEE_OTHER)
-        .cacheControl(CacheControl.maxAge(route.tenant().maxAge()).cachePublic())
-        .header(HttpHeaders.LOCATION, extend(target, suffix, request.getQueryString()))
-        .build();
+    return Redirects.to(extend(target, suffix, request.getQueryString()), route.tenant()).build();
   }
 
   /** Adds a suffix to the path of a URL, and a query string to its query. */

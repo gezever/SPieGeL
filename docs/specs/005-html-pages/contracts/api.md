@@ -5,6 +5,8 @@ What this feature adds to the contracts of [feature 001](../../001-dereference-r
 !!! warning "What changes for programs"
     **A client without `Accept`, or with `*/*`, now gets HTML instead of Turtle.** That includes `curl` without options. Ask for a format with `Accept`, a suffix or `_format`. RDF libraries do so already.
 
+    Since [feature 009](../../009-html-elsewhere/contracts/api.md), an endpoint whose pages are in another application still gives such a client Turtle.
+
 ## GET /doc/{path}[.html][?_format=html]
 
 **Purpose:** a page for people. **Spec requirement:** FR-1 to FR-3, Stories 1 to 4 and 6 to 8.
