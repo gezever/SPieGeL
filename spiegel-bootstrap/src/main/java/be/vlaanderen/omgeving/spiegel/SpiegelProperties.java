@@ -58,6 +58,9 @@ public record SpiegelProperties(
     /** The ceiling: the highest number of triples of a description. */
     Integer maxTriples();
 
+    /** The highest number of rows or triples in the result of a caller's query. */
+    Integer maxResults();
+
     /** How long clients and caches outside SPieGeL may use a response. */
     Duration maxAge();
 
@@ -89,6 +92,7 @@ public record SpiegelProperties(
   /** The settings for all tenants, under {@code spiegel.defaults}. */
   public record Defaults(
       @Positive(message = POSITIVE) Integer maxTriples,
+      @Positive(message = POSITIVE) Integer maxResults,
       Duration maxAge,
       Duration cacheLifetime,
       DataVersion dataVersion,
@@ -216,6 +220,7 @@ public record SpiegelProperties(
       Map<String, @Valid Endpoint> endpoints,
       @Valid JsonLd jsonLd,
       @Positive(message = POSITIVE) Integer maxTriples,
+      @Positive(message = POSITIVE) Integer maxResults,
       Duration maxAge,
       Duration cacheLifetime,
       DataVersion dataVersion,
@@ -252,7 +257,7 @@ public record SpiegelProperties(
    * @param path the URI template of the endpoint
    * @param location for a redirect: where to
    * @param resource for a document: the URI of the resource that it describes
-   * @param dataSource for a document: the data source to read from
+   * @param dataSource for a document and for SPARQL: the data source to read from
    * @param defaultProfile for a document with several profiles: which one is the default
    * @param profiles for a document: the profiles by name
    * @param largeProperties for a document: replaces the large properties of the tenant

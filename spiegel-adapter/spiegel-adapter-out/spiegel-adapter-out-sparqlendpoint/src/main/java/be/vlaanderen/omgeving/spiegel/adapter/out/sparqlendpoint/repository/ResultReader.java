@@ -25,6 +25,7 @@ import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.exec.QueryExecResult;
 import org.apache.jena.sparql.exec.RowSet;
+import org.apache.jena.sys.JenaSystem;
 
 /**
  * Reads the answer to a query while it comes in, up to the limits on its number of results and on
@@ -40,7 +41,8 @@ final class ResultReader {
       List.of("application/sparql-results+json", "application/json");
 
   static {
-    ResultSetLang.init();
+    JenaSystem.init();
+    RowSetReaderRegistry.init();
   }
 
   private final QueryForm form;

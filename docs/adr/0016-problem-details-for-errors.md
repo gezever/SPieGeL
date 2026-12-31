@@ -29,6 +29,7 @@ On `/sparql`, a `400` is most useful when it says where the query went wrong, or
     | `404` | `…/problem/not-found` | no template, no resource, or a resource the caller may not see |
     | `405` | `…/problem/method-not-allowed` | a method other than those the resource allows, with `Allow` |
     | `406` | `…/problem/not-acceptable` | no acceptable media type, or the description cannot be written in the format asked for |
+    | `415` | `…/problem/unsupported-media-type` | `/sparql`: a `POST` whose type is neither a form nor a query |
     | `429` | `…/problem/rate-limited` | this client is over its limit |
     | `500` | `…/problem/internal-error` | an unexpected failure inside SPieGeL itself |
     | `502` | `…/problem/source-error` | a data source failed |

@@ -115,6 +115,13 @@ The settings with their checks, the route, the three ways to send a query, the f
 
 **Proves:** AC-1.1 to AC-1.5, AC-2.1, AC-2.3 to AC-2.6, AC-2.8, AC-3.1 to AC-3.5, AC-4.1 to AC-4.6, AC-5.1 to AC-5.3, AC-6.1 to AC-6.5.
 
+As built:
+
+- **A `415` has a problem type of its own**, `unsupported-media-type`. Until now, such an error was an `invalid-request` with status `400`.
+- **A body of more than about 3 MB closes the connection**, because Tomcat does not read it to its end. The client may then not see the `400`.
+- **A triple as a value**, which some data sources have, is written in JSON and XML as SPARQL 1.2 does.
+- An endpoint with a setting that does not belong to it is refused for this kind only. For the other kinds, configurations that work now could then stop working.
+
 ### 4. `CONSTRUCT` and `DESCRIBE`
 
 The RDF formats of the domain without HTML, JSON-LD with its context, and the prefixes.

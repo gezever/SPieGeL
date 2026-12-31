@@ -27,6 +27,7 @@ final class TenantSettingsResolver {
   private static final Defaults BUILT_IN =
       new Defaults(
           10_000,
+          10_000,
           Duration.ofMinutes(5),
           Duration.ofMinutes(10),
           new DataVersion(Duration.ofSeconds(60), null),
@@ -45,6 +46,10 @@ final class TenantSettingsResolver {
 
   int maxTriples(Tenant tenant) {
     return find(tenant, Settings::maxTriples);
+  }
+
+  int maxResults(Tenant tenant) {
+    return find(tenant, Settings::maxResults);
   }
 
   /** For an answer that belongs to no tenant. */

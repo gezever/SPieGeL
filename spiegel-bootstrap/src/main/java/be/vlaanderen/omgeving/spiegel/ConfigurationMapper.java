@@ -59,6 +59,10 @@ import org.apache.jena.graph.Graph;
  */
 final class ConfigurationMapper {
 
+  /** The kinds of endpoint that are built. */
+  private static final Set<EndpointKind> SUPPORTED =
+      Set.of(EndpointKind.DOCUMENT, EndpointKind.REDIRECT, EndpointKind.SPARQL);
+
   /** The endpoints of a tenant that configures none (ADR 0031, decision 13). */
   private static final Map<String, Endpoint> DEFAULT_ENDPOINTS = defaultEndpoints();
 
@@ -545,7 +549,7 @@ final class ConfigurationMapper {
     if (endpoint.kind() == null) {
       return null;
     }
-    if (endpoint.kind() != EndpointKind.DOCUMENT && endpoint.kind() != EndpointKind.REDIRECT) {
+    if (!SUPPORTED.contains(endpoint.kind())) {
       violations.add(
           where
               + ": the kind '"
@@ -572,6 +576,9 @@ final class ConfigurationMapper {
           ? null
           : new EndpointConfiguration.Redirect(key, path, location);
     }
+    if (endpoint.kind() == EndpointKind.SPARQL) {
+      return sparql(where, tenant, key, endpoint, path);
+    }
     UriTemplate resource = template(where, "resource", endpoint.resource(), path);
     if (resource != null && !resource.text().matches("(\\{base}|https?://[^/?#]+)/.*")) {
       violations.add(
@@ -588,13 +595,8 @@ final class ConfigurationMapper {
     boolean shipped =
         endpoint.profiles().isEmpty() && !tenant.profiles().containsKey(DEFAULT_PROFILE);
     String defaultProfile = defaultProfile(where, endpoint, queries.keySet());
-    String dataSource =
-        endpoint.dataSource() != null ? endpoint.dataSource() : tenant.defaultDataSource();
-    if (dataSource == null) {
-      violations.add(where + ": no data-source, and the tenant has no default-data-source");
-    } else if (!properties.dataSources().containsKey(dataSource)) {
-      violations.add(where + ": the data source '" + dataSource + "' is not configured");
-    } else {
+    String dataSource = dataSource(where, tenant, endpoint);
+    if (dataSource != null) {
       queriesByDataSource
           .computeIfAbsent(dataSource, any -> new HashMap<>())
           .put(key, new DescriptionQueries(queries, shipped, settings.maxTriples(tenant), large));
@@ -609,6 +611,47 @@ final class ConfigurationMapper {
             large.stream()
                 .map(property -> new PagedProperty(property.name(), property.iri()))
                 .toList());
+  }
+
+  /** The name of the data source of an endpoint, or {@code null} if it has none that exists. */
+  private String dataSource(String where, Tenant tenant, Endpoint endpoint) {
+    String dataSource =
+        endpoint.dataSource() != null ? endpoint.dataSource() : tenant.defaultDataSource();
+    if (dataSource == null) {
+      violations.add(where + ": no data-source, and the tenant has no default-data-source");
+      return null;
+    }
+    if (!properties.dataSources().containsKey(dataSource)) {
+      violations.add(where + ": the data source '" + dataSource + "' is not configured");
+      return null;
+    }
+    return dataSource;
+  }
+
+  private EndpointConfiguration sparql(
+      String where, Tenant tenant, String key, Endpoint endpoint, PathTemplate path) {
+    Map<String, Boolean> others = new LinkedHashMap<>();
+    others.put("location", endpoint.location() != null);
+    others.put("resource", endpoint.resource() != null);
+    others.put("default-profile", endpoint.defaultProfile() != null);
+    others.put("profiles", !endpoint.profiles().isEmpty());
+    others.put("large-properties", endpoint.largeProperties() != null);
+    others.forEach(
+        (setting, isSet) -> {
+          if (isSet) {
+            violations.add("%s: a SPARQL endpoint has no %s".formatted(where, setting));
+          }
+        });
+    if (path != null && !path.variables().isEmpty()) {
+      violations.add("%s: the path '%s' has a variable".formatted(where, path));
+    }
+    String dataSource = dataSource(where, tenant, endpoint);
+    if (dataSource != null) {
+      callersByDataSource
+          .computeIfAbsent(dataSource, any -> new HashMap<>())
+          .put(key, new CallerQueries(settings.prefixes(tenant), settings.maxResults(tenant)));
+    }
+    return path == null ? null : new EndpointConfiguration.Sparql(key, path);
   }
 
   private void checkPathIsFree(String where, PathTemplate path) {
@@ -713,6 +756,10 @@ final class ConfigurationMapper {
         && ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()));
   }
 
+  /**
+   * The endpoints of a tenant that configures none. A SPARQL endpoint is not among them, because it
+   * opens all that the account of the data source can read (ADR 0031).
+   */
   private static Map<String, Endpoint> defaultEndpoints() {
     Map<String, Endpoint> endpoints = new LinkedHashMap<>();
     endpoints.put(

@@ -38,4 +38,11 @@ public sealed interface EndpointConfiguration {
       largeProperties = List.copyOf(largeProperties);
     }
   }
+
+  /**
+   * Answers SPARQL queries.
+   *
+   * @param path a path without variables
+   */
+  record Sparql(String key, PathTemplate path) implements EndpointConfiguration {}
 }

@@ -55,7 +55,7 @@ final class DocumentController implements EndpointController {
   private final LargeResponses largeResponses;
   private final JsonLdWriter jsonLd;
   private final List<Format> formats;
-  private final FormatNegotiation negotiation;
+  private final FormatNegotiation<Format> negotiation;
 
   DocumentController(
       EndpointRoute route,
@@ -71,7 +71,7 @@ final class DocumentController implements EndpointController {
     this.largeResponses = largeResponses;
     this.jsonLd = jsonLd;
     formats = Format.of(route.tenant());
-    negotiation = new FormatNegotiation(formats);
+    negotiation = new FormatNegotiation<>(formats);
   }
 
   @Override
