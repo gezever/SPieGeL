@@ -7,14 +7,17 @@ import be.vlaanderen.omgeving.spiegel.application.port.in.RunSparqlQueryUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import be.vlaanderen.omgeving.spiegel.model.PreparedQuery;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult;
+import be.vlaanderen.omgeving.spiegel.model.QueryResult.Triples;
 import be.vlaanderen.omgeving.spiegel.model.SparqlQuery;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.io.IOException;
 import java.util.List;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -32,17 +35,23 @@ final class SparqlController implements EndpointController {
   private final EndpointRoute route;
   private final Sparql endpoint;
   private final RunSparqlQueryUseCase runQuery;
+  private final GraphWriter graphs;
   private final LargeResponses largeResponses;
+  private final List<Format> graphFormats;
 
   SparqlController(
       EndpointRoute route,
       Sparql endpoint,
       RunSparqlQueryUseCase runQuery,
+      GraphWriter graphs,
       LargeResponses largeResponses) {
     this.route = route;
     this.endpoint = endpoint;
     this.runQuery = runQuery;
+    this.graphs = graphs;
     this.largeResponses = largeResponses;
+    this.graphFormats =
+        Format.of(route.tenant()).stream().filter(format -> format != Format.HTML).toList();
   }
 
   @Override
@@ -64,17 +73,22 @@ final class SparqlController implements EndpointController {
             .orElseThrow(
                 () -> new ProblemException(ProblemType.INVALID_REQUEST, "There is no query."));
     PreparedQuery prepared = runQuery.prepare(UserContext.ANONYMOUS, endpoint.key(), query);
-    // Before the data source is asked, because without an acceptable format there is no answer
-    List<ResultFormat> acceptable =
-        new FormatNegotiation<>(ResultFormat.of(prepared.form())).choose(request);
     boolean negotiated = FormatNegotiation.parameter(request) == null;
+    return prepared.form().hasGraph()
+        ? answer(request, prepared, negotiated, graphFormats)
+        : answer(request, prepared, negotiated, ResultFormat.of(prepared.form()));
+  }
 
-    QueryResult result = prepared.run();
-    for (ResultFormat format : acceptable) {
-      byte[] body = ResultWriter.write(result, format);
+  private <F extends NegotiableFormat> ResponseEntity<byte[]> answer(
+      ServletWebRequest request, PreparedQuery query, boolean negotiated, List<F> formats) {
+    // Before the data source is asked, because without an acceptable format there is no answer
+    List<F> acceptable = new FormatNegotiation<>(formats).choose(request);
+    QueryResult result = query.run();
+    for (F format : acceptable) {
+      byte[] body = write(result, format);
       if (body != null) {
         largeResponses.hold(request.getRequest(), body);
-        return response(result, negotiated, format.contentType(), format.extension()).body(body);
+        return response(result, negotiated, format).body(body);
       }
     }
     ProblemException problem =
@@ -83,19 +97,48 @@ final class SparqlController implements EndpointController {
     throw negotiated ? problem.varyingOnAccept() : problem;
   }
 
+  /** The result in a format, or {@code null} if that format cannot express it. */
+  private byte[] write(QueryResult result, NegotiableFormat format) {
+    return switch (format) {
+      case ResultFormat table -> ResultWriter.write(result, table);
+      case Format graph -> writeGraph(((Triples) result).graph(), graph);
+    };
+  }
+
+  /**
+   * In JSON-LD, each subject with an IRI is an object of its own, to which the others refer. Unlike
+   * a description, a result is about no subject more than another.
+   */
+  private byte[] writeGraph(Graph graph, Format format) {
+    List<String> subjects =
+        format.isJsonLd()
+            ? graph.stream()
+                .map(Triple::getSubject)
+                .filter(Node::isURI)
+                .map(Node::getURI)
+                .distinct()
+                .sorted()
+                .toList()
+            : List.of();
+    return graphs.write(graph, subjects, format);
+  }
+
   private ResponseEntity.BodyBuilder response(
-      QueryResult result, boolean negotiated, MediaType contentType, String extension) {
+      QueryResult result, boolean negotiated, NegotiableFormat format) {
     String path = endpoint.path().toString();
-    String fileName = path.substring(path.lastIndexOf('/') + 1) + "." + extension;
+    String fileName = path.substring(path.lastIndexOf('/') + 1) + "." + format.extension();
     ResponseEntity.BodyBuilder response =
         ResponseEntity.ok()
-            .contentType(contentType)
+            .contentType(format.contentType())
             .cacheControl(CacheControl.noCache())
             .header(
                 HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.inline().filename(fileName).build().toString());
     if (negotiated) {
       response.varyBy(HttpHeaders.ACCEPT);
+    }
+    if (format instanceof Format graph) {
+      graphs.addContextLink(response, graph);
     }
     if (!result.complete()) {
       response.header(HttpHeaders.LINK, "<%s>; rel=\"type\"".formatted(QueryResult.INCOMPLETE));

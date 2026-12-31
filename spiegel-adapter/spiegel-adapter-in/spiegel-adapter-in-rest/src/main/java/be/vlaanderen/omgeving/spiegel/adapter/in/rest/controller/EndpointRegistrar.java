@@ -77,14 +77,15 @@ class EndpointRegistrar implements SmartInitializingSingleton {
       register(tenant, assets.pattern(), assets, ASSET);
       JsonLdWriter jsonLd =
           tenant.contexts() == null ? new JsonLdWriter() : tenant.contexts().writer(tenant.base());
+      GraphWriter graphs = new GraphWriter(jsonLd, tenant.maxTriples());
       for (EndpointConfiguration endpoint : tenant.endpoints()) {
-        register(tenant, endpoint, jsonLd);
+        register(tenant, endpoint, graphs);
       }
     }
   }
 
   private void register(
-      TenantConfiguration tenant, EndpointConfiguration endpoint, JsonLdWriter jsonLd) {
+      TenantConfiguration tenant, EndpointConfiguration endpoint, GraphWriter graphs) {
     switch (endpoint) {
       case Redirect redirect -> {
         for (EndpointRoute route : routes(tenant, redirect)) {
@@ -100,7 +101,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
           register(
               tenant,
               route.pattern(),
-              new DocumentController(route, document, getResource, pages, largeResponses, jsonLd),
+              new DocumentController(route, document, getResource, pages, largeResponses, graphs),
               DESCRIBE);
         }
       }
@@ -110,7 +111,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
         register(
             tenant,
             route.pattern(),
-            new SparqlController(route, sparql, runQuery, largeResponses),
+            new SparqlController(route, sparql, runQuery, graphs, largeResponses),
             QUERY);
       }
     }

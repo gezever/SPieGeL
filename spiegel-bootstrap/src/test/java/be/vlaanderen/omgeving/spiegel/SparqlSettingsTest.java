@@ -104,7 +104,8 @@ class SparqlSettingsTest {
   @Test
   @DisplayName("AC-6.4 a pool for queries that nobody can wait for is refused")
   void refusesPool() throws IOException {
-    assertThat(ConfigurationMapperTest.map(START.replace("max-wait: 5s", "max-wait: 0s")).violations())
+    assertThat(
+            ConfigurationMapperTest.map(START.replace("max-wait: 5s", "max-wait: 0s")).violations())
         .containsExactly(
             "data source 'public-store': the max-wait of its query-pool must be longer than zero");
   }

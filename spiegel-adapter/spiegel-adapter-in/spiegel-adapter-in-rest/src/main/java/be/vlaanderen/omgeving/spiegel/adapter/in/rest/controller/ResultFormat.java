@@ -40,8 +40,9 @@ enum ResultFormat implements NegotiableFormat {
     return this == JSON ? List.of(mediaType, MediaType.APPLICATION_JSON) : List.of(mediaType);
   }
 
-  /** The media type as it is in a response. The other two say in the document what they are in. */
-  MediaType contentType() {
+  @Override
+  public MediaType contentType() {
+    // The other two say in the document in what encoding they are
     return this == CSV || this == TSV
         ? new MediaType(mediaType, StandardCharsets.UTF_8)
         : mediaType;

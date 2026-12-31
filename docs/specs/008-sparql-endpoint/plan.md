@@ -128,6 +128,11 @@ The RDF formats of the domain without HTML, JSON-LD with its context, and the pr
 
 **Proves:** AC-2.2 and AC-2.7; and AC-1.2, AC-2.3 and AC-3.1 for graphs.
 
+As built:
+
+- **Descriptions and results share one class that writes graphs.** It came out of the controller for descriptions, which otherwise stays as it was.
+- **The subjects in JSON-LD are sorted by their IRI**, because the order in which a data source sends triples can differ each time.
+
 ### 5. Limits per client, scripts and the log
 
 The limit per minute, the number of queries at the same time, the preflight request, and the fields of the log entry.

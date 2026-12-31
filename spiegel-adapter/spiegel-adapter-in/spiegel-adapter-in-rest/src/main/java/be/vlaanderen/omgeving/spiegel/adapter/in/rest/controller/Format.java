@@ -81,8 +81,8 @@ enum Format implements NegotiableFormat {
     return mediaType;
   }
 
-  /** The media type as it is in a response. */
-  MediaType contentType() {
+  @Override
+  public MediaType contentType() {
     return this == HTML ? Pages.CONTENT_TYPE : mediaType;
   }
 
