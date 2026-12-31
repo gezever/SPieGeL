@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
@@ -46,6 +47,9 @@ public final class LocationTemplate {
 
   private static final Pattern ENCODED = Pattern.compile("%[0-9A-Fa-f]{2}");
   private static final String UNRESERVED = "-._~";
+
+  /** Any number of segments, in the notation of {@link PathTemplate}. */
+  private static final String REST = "{*rest}";
 
   private final UriTemplate template;
 
@@ -173,6 +177,101 @@ public final class LocationTemplate {
               return placeholder.start() < pathEnd ? value : encode(value, true);
             });
     return Optional.of(location.startsWith("/") ? base + location : location);
+  }
+
+  /**
+   * Whether an endpoint of a tenant can get the requests for this location. The check is cautious:
+   * a segment with a variable can be anything.
+   *
+   * @param base the public address of the tenant
+   * @param from the path with the variables of this location
+   * @param endpoint the path of the endpoint
+   * @param withSuffix whether the endpoint also answers its paths with a format suffix
+   */
+  public boolean canLeadTo(URI base, PathTemplate from, PathTemplate endpoint, boolean withSuffix) {
+    if (address != null && !canBeOn(base, from)) {
+      return false;
+    }
+    List<String> segments = segmentsOnTenant(base, from);
+    if (segments == null || (!segments.isEmpty() && segments.getLast().isEmpty())) {
+      // Outside the path of the tenant, or with a final slash, which no endpoint answers
+      return false;
+    }
+    if (endpoint.overlaps(path(segments))) {
+      return true;
+    }
+    if (!withSuffix || segments.isEmpty()) {
+      return false;
+    }
+    String last = PathTemplate.FORMAT_SUFFIX.matcher(segments.removeLast()).replaceFirst("");
+    segments.add(last);
+    return !last.isEmpty() && endpoint.overlaps(path(segments));
+  }
+
+  private static PathTemplate path(List<String> segments) {
+    return PathTemplate.parse("/" + String.join("/", segments));
+  }
+
+  /** Whether the address, with some values, is the scheme, host and port of a tenant. */
+  private boolean canBeOn(URI base, PathTemplate from) {
+    if (!address.scheme().equalsIgnoreCase(base.getScheme())
+        || port(address.scheme(), address.port()) != port(address.scheme(), base.getPort())) {
+      return false;
+    }
+    String shape = "\\Q" + address.host().replace(name -> "\\E([A-Za-z0-9-]+)\\Q") + "\\E";
+    Matcher host =
+        Pattern.compile(shape, Pattern.CASE_INSENSITIVE).matcher(String.valueOf(base.getHost()));
+    if (!host.matches()) {
+      return false;
+    }
+    // With several variables, it is not clear which part of the host belongs to which
+    return host.groupCount() != 1
+        || from.accepts(address.host().variables().iterator().next(), host.group(1));
+  }
+
+  /**
+   * The path of this location below the address of a tenant, as the segments of a {@link
+   * PathTemplate}, or {@code null} if it is not below it. After a final slash, the last one is
+   * empty.
+   */
+  private List<String> segmentsOnTenant(URI base, PathTemplate from) {
+    String text = template.text();
+    int start =
+        address != null
+            ? text.indexOf('/', text.indexOf("://") + 3)
+            : text.startsWith("/") ? 0 : text.indexOf('/');
+    List<String> segments = new ArrayList<>();
+    for (String segment : text.substring(start + 1, pathEnd).split("/", -1)) {
+      Set<String> variables = new UriTemplate(segment).variables();
+      if (variables.contains(UriTemplate.BASE)
+          || variables.stream().anyMatch(from::isForSeveralSegments)) {
+        segments.add(REST);
+        break;
+      }
+      segments.add(PathTemplate.isPlain(segment) ? segment : "{any" + segments.size() + "}");
+    }
+    if (address != null && !base.getRawPath().isEmpty()) {
+      for (String part : base.getRawPath().substring(1).split("/", -1)) {
+        if (segments.isEmpty()) {
+          return null;
+        }
+        String first = segments.getFirst();
+        if (first.equals(REST)) {
+          break;
+        }
+        if (!first.equals(part) && !first.startsWith("{")) {
+          return null;
+        }
+        segments.removeFirst();
+      }
+    }
+    if (text.charAt(pathEnd - 1) == '/' && !segments.isEmpty() && !segments.contains(REST)) {
+      segments.removeLast();
+      if (!segments.isEmpty()) {
+        segments.add("");
+      }
+    }
+    return segments;
   }
 
   /** Whether the location is below the address of a tenant, whatever the values. */

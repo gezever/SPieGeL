@@ -21,6 +21,10 @@ import org.springframework.web.util.pattern.PathPatternParser;
  */
 public final class PathTemplate {
 
+  /** What the path of an endpoint can end in, to ask for one of the formats of a description. */
+  public static final Pattern FORMAT_SUFFIX =
+      Pattern.compile("\\.(?:html|ttl|jsonld|json|nt|rdf|rj)$");
+
   private static final Pattern LITERAL = Pattern.compile("[A-Za-z0-9._~!$&'()+,=:@-]+");
   private static final Pattern VARIABLE =
       Pattern.compile("\\{(?<rest>\\*)?(?<name>[A-Za-z][A-Za-z0-9_]*)(?::(?<pattern>.+))?}");
@@ -131,6 +135,23 @@ public final class PathTemplate {
     return names;
   }
 
+  /** Whether a variable can stand for several segments. */
+  boolean isForSeveralSegments(String variable) {
+    return endsInSeveralSegments() && segments.getLast().variable().equals(variable);
+  }
+
+  /** Whether a variable can have a value. One for several segments can have any. */
+  boolean accepts(String variable, String value) {
+    return segments.stream()
+        .filter(segment -> variable.equals(segment.variable()))
+        .allMatch(segment -> segment.overlaps(new Segment.Literal(value)));
+  }
+
+  /** Whether a segment is plain text that means the same in a path that a browser asks for. */
+  static boolean isPlain(String segment) {
+    return LITERAL.matcher(segment).matches();
+  }
+
   /** Whether the template ends in a variable for several segments, such as <code>{*path}</code>. */
   public boolean endsInSeveralSegments() {
     return !segments.isEmpty() && segments.getLast() instanceof Segment.Rest;
@@ -202,7 +223,8 @@ public final class PathTemplate {
     return PathPatternParser.defaultInstance.parse(text + ".ttl");
   }
 
-  private boolean overlaps(PathTemplate other) {
+  /** Whether a path may exist that both templates match, without a format suffix. */
+  boolean overlaps(PathTemplate other) {
     int shortest = Math.min(segments.size(), other.segments.size());
     for (int i = 0; i < shortest; i++) {
       Segment left = segments.get(i);

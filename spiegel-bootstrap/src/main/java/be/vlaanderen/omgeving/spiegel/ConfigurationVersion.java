@@ -103,6 +103,7 @@ final class ConfigurationVersion {
       case EndpointConfiguration.Redirect redirect -> add(redirect.location().text());
       case EndpointConfiguration.Sparql sparql -> {}
       case EndpointConfiguration.Document document -> {
+        // Not where its HTML is, because that does not change what SPieGeL answers itself
         add(document.resource().text());
         add(document.defaultProfile());
         for (SparqlEndpointConfiguration dataSource : dataSources) {
