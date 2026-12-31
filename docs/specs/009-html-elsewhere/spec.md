@@ -1,6 +1,6 @@
 # Feature 009: Send people to another application
 
-**Status:** Approved on 2026-12-31, with the proposed answers to the six [questions](#questions-and-answers)
+**Status:** Approved on 2026-12-31, with the proposed answers to the six [questions](#questions-and-answers). See the [plan](plan.md)
 **Created:** 2026-12-31
 **Branch:** `009-html-elsewhere`
 
@@ -142,9 +142,10 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 - [ ] **AC-4.2** Given a location with `{resource}`, as in `https://viewer.example.org/?uri={resource}` When a request is redirected Then it has the URI of the resource, encoded as one value
 - [ ] **AC-4.3** Given a location with `{base}` at the start When a request is redirected Then it has the public address of the domain, so that an application can have a path on the same host
 - [ ] **AC-4.4** Given a part of a domain, with a more specific path, that has an endpoint of its own with a location When a browser asks for a resource outside that part Then it gets SPieGeL's page
-- [ ] **AC-4.5** Given a location that is not an absolute `http` or `https` URL, has a variable in its host, or has a variable that the path does not have When SPieGeL starts Then it refuses the configuration, and says which endpoint is wrong and why
+- [ ] **AC-4.5** Given a location that is not an absolute `http` or `https` URL, has a variable in its host that is not followed by at least two fixed names, or has a variable that the path does not have When SPieGeL starts Then it refuses the configuration, and says which endpoint is wrong and why
 - [ ] **AC-4.6** Given a location that an endpoint of the same domain would answer When SPieGeL starts Then it refuses the configuration, because a browser could go round in circles
 - [ ] **AC-4.7** Given a location on an endpoint of another kind When SPieGeL starts Then it refuses the configuration
+- [ ] **AC-4.8** Given a location with a variable in its host, as in `https://{concept}.example.org/{id}` When a request is redirected Then the host has the value of that request
 
 ### Story 5: Stay in control of where a link leads
 
@@ -152,12 +153,13 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 
 **Acceptance Criteria:**
 
-- [ ] **AC-5.1** Given any path or query string When a request is redirected Then the scheme, the host and the port are those of the configuration
+- [ ] **AC-5.1** Given any path or query string When a request is redirected Then the scheme, the port and the host are those of the configuration. Where the host has a variable, the fixed names after it are
 - [ ] **AC-5.2** Given a value with a segment `.` or `..`, encoded or not When a request would be redirected Then the answer is `404`
 - [ ] **AC-5.3** Given a value with characters such as `&`, `=`, `+` or `#`, encoded or not When it is filled in after the `?` of a location Then it stays one value
 - [ ] **AC-5.4** Given a query string in the request When it is redirected Then the query string is not passed on
 - [ ] **AC-5.5** Given a client over its limit for descriptions When it asks for one Then it gets `429`, also where it would have been redirected
 - [ ] **AC-5.6** Given a redirect When a shared cache stores it Then `Vary: Accept` keeps it from programs, and it is stored no longer than the domain allows for its descriptions
+- [ ] **AC-5.7** Given a variable in the host of a location When its value has anything but letters, digits and hyphens, or begins or ends with a hyphen Then the answer is `404`
 
 ## Functional Requirements
 
@@ -186,12 +188,12 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 
 - know the placeholders `{base}`, `{resource}` and the variables of the path of the endpoint;
 - encode a value for the place where it stands: in the path as it was sent, after the `?` so that it stays one value;
-- hold for redirect endpoints too, where they lead to another host (AC-5.2 and AC-5.3). They have the same gap today.
+- hold for redirect endpoints too, where they lead to another host (AC-5.2, AC-5.3 and AC-5.7). They have the same gap today.
 
 ## Non-Functional Requirements
 
 - **Performance:** a redirect takes at most 20 ms at the 95th percentile, as it does no more than read the request.
-- **Security:** no input of a client decides to which host a visitor is sent (AC-5.1).
+- **Security:** no input of a client sends a visitor to a host outside the domains in the configuration (AC-5.1 and AC-5.7).
 - **Privacy:** the log says that a request was redirected, by its status, and not where to. The location can hold a value that [ADR 0018](../../adr/0018-personal-data-in-requests-and-caches.md) keeps out of the log.
 
 ## Error Scenarios
@@ -201,13 +203,13 @@ On 2026-12-31, with a small server that redirects as in the example, and with th
 | The resource does not exist, browser | `303`; the other application says that it does not know it |
 | The resource does not exist, program | `404`, as before |
 | The other application is out of order | `303`; the browser shows its error. The `.html` URL still works |
-| `.` or `..` in the path | `404`, `not-found` |
+| `.` or `..` in the path, or a value that cannot be in a host name | `404`, `not-found` |
 | No format that fits `Accept` | `406`, as before |
 | A wrong location in the configuration | SPieGeL does not start, and says why |
 
 ## Questions and answers
 
-Answered on 2026-12-31, all as proposed.
+Answered on 2026-12-31, all as proposed. Later that day, while the plan was written, it was decided that the host of a location can have a variable (AC-4.5, AC-4.8, AC-5.1 and AC-5.7).
 
 1. **Does SPieGeL do this, or the proxy in front of it?** **SPieGeL, when it is configured.** A proxy would have to weigh `Accept` as SPieGeL does, and the trial shows that a simple rule sends programs the wrong way. It would also need its own copy of the paths, which is why [ADR 0022](../../adr/0022-edge-concerns.md) brought the other redirect to SPieGeL. A deployment that prefers its proxy leaves the setting out.
 2. **What does a client get that accepts everything, such as `curl` or `fetch` without a format?** **Turtle, from SPieGeL.** Everywhere else such a client gets HTML (FR-CN-08). Here that would send a program to an application that may have no data for it. The price is a difference between endpoints: the same `curl` command gives HTML for one resource and Turtle for another. Some link previews also accept everything, and would show nothing.
