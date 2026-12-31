@@ -45,6 +45,14 @@ final class QueryCheck {
   private static final Pattern ASCII_ESCAPE =
       Pattern.compile("\\\\(?:u00|U000000)([0-7][0-9A-Fa-f])");
 
+  /**
+   * The scheme of what relative IRIs are relative to while a query is checked. Without a base, Jena
+   * takes the folder in which SPieGeL runs, which is nobody's business.
+   */
+  private static final String RELATIVE = "spiegel-relative:";
+
+  private static final String BASE = RELATIVE + "//base/";
+
   private static final Pattern PREFIX =
       Pattern.compile("(?:\\p{L}(?:[\\w\\p{L}.-]*[\\w\\p{L}-])?)?");
 
@@ -90,7 +98,8 @@ final class QueryCheck {
    * A query that may run.
    *
    * @param text the query as the caller wrote it, with the declarations that were missing
-   * @param prefixes the namespaces of the prefixes that it uses
+   * @param prefixes the namespaces of the prefixes that it uses, without those that are relative to
+   *     an address that only the data source knows
    */
   record CheckedQuery(String text, QueryForm form, Map<String, String> prefixes) {}
 
@@ -131,7 +140,10 @@ final class QueryCheck {
     Map<String, String> used = new HashMap<>();
     StringBuilder missing = new StringBuilder();
     for (String prefix : found.used()) {
-      used.put(prefix, query.getPrefix(prefix));
+      String namespace = query.getPrefix(prefix);
+      if (!namespace.startsWith(RELATIVE)) {
+        used.put(prefix, namespace);
+      }
       if (!found.declared().contains(prefix)) {
         missing.append("PREFIX %s: <%s> ".formatted(prefix, prefixes.get(prefix)));
       }
@@ -173,7 +185,7 @@ final class QueryCheck {
     Query query = new Query();
     prefixes.forEach(query::setPrefix);
     try {
-      return QueryFactory.parse(query, text, null, Syntax.syntaxSPARQL_11);
+      return QueryFactory.parse(query, text, BASE, Syntax.syntaxSPARQL_11);
     } catch (StackOverflowError e) {
       throw new InvalidQueryException(Reason.TOO_DEEP);
     } catch (QueryException e) {

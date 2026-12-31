@@ -256,6 +256,35 @@ class SparqlLimitsTest {
     assertThat(output.toString()).doesNotContain("confidential", "a-secret-of-the-test");
   }
 
+  @Test
+  @DisplayName("AC-5.10 neither an odd IRI nor an ampersand brings a query into the log")
+  void hidesQueryInEveryLog(CapturedOutput output) {
+    for (String iri :
+        List.of(
+            "http://h/%zzconfidential",
+            "http://h/a/../confidential",
+            "HTTP://h/confidential",
+            "http://h:80/confidential",
+            "http://h:x/confidential",
+            "http://confidential_h/",
+            "http://user:confidential@h/",
+            "urn:x",
+            "urn:x:confidential#a#b",
+            "file:confidential",
+            "confidential",
+            "x-confidential:a",
+            "http://[confidential/")) {
+      query("192.0.2.81", "PREFIX a: <" + iri + "> ASK { <" + iri + "> a:b <" + iri + "> }");
+    }
+    http.get("/sparql?query=ASK%7BFILTER(1=1&&%22confidential%22=%22x%22)%7D", "Accept", "*/*");
+    http.get("/sparql?confidential&query=ASK%7B%7D&_format=json", "Accept", "*/*");
+
+    await().until(() -> output.toString().contains("GET /sparql?*&query&_format=json 200"));
+    assertThat(output.toString())
+        .contains("GET /sparql?query&*&* 400")
+        .doesNotContain("confidential");
+  }
+
   private static String hash(String query) throws Exception {
     Mac mac = Mac.getInstance("HmacSHA256");
     mac.init(new SecretKeySpec("a-secret-of-the-test".getBytes(), "HmacSHA256"));

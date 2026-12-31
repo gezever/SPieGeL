@@ -80,4 +80,6 @@ The log has no text of queries, because they can hold personal data ([ADR 0018](
 | `spiegel.query_form` | `select`, `ask`, `construct` or `describe`; not for a query that is not valid |
 | `spiegel.results` | the number of rows or triples, if there was a result |
 
+The URL in the entry has the names of the parameters that SPieGeL knows, and `*` for others.
+
 The key is `spiegel.query-log-secret`: a long, random text from the secret store of the platform, the same on every node. Change it at least as often as logs are deleted. Without it, each node makes a key when it starts, and hashes can only be compared within one node until it stops.

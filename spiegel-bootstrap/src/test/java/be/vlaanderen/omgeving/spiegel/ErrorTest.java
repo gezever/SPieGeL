@@ -89,7 +89,7 @@ class ErrorTest {
     assertThat(linesWith(output, identifier))
         .singleElement()
         .asString()
-        .contains("GET /nothing?name&_format=ttl")
+        .contains("GET /nothing?*&_format=ttl")
         .contains(" 404 ")
         .containsPattern("\\d+ ms")
         .doesNotContain("jan")
@@ -109,7 +109,7 @@ class ErrorTest {
         .containsEntry("request", Map.of("id", identifier, "method", "GET"))
         .containsEntry("response", Map.of("status_code", 404));
     assertThat(entry)
-        .contains("\"original\":\"/nothing?name&_format=ttl\"")
+        .contains("\"original\":\"/nothing?*&_format=ttl\"")
         .containsPattern("\"event\":\\{\"duration\":\\d+}");
   }
 
@@ -159,7 +159,7 @@ class ErrorTest {
     assertThat(linesWith(output, identifier))
         .singleElement()
         .asString()
-        .contains("TRACE /id/organisatie/42?name 405");
+        .contains("TRACE /id/organisatie/42?* 405");
   }
 
   @Test

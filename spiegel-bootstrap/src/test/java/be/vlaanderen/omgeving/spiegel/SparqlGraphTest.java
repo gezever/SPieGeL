@@ -112,6 +112,23 @@ class SparqlGraphTest {
   }
 
   @Test
+  @DisplayName("AC-1.4 a relative prefix does not show where SPieGeL runs")
+  void hidesWorkingDirectory() {
+    for (String type : List.of("text/turtle", "application/rdf+xml", "application/ld+json")) {
+      HttpResponse<String> answer =
+          query(
+              "PREFIX : <#> CONSTRUCT { <http://h/a> a <http://h/b> } { OPTIONAL { ?s a :c } }",
+              "Accept",
+              type);
+
+      assertThat(answer.statusCode()).isEqualTo(200);
+      assertThat(answer.body())
+          .contains("http://h/b")
+          .doesNotContain("file:", System.getProperty("user.dir"), "spiegel-relative");
+    }
+  }
+
+  @Test
   @DisplayName("AC-2.7 JSON-LD has the names of the context, and an object for each subject")
   void answersInJsonLd() {
     HttpResponse<String> answer = query(COMPANIES, "Accept", "application/ld+json");

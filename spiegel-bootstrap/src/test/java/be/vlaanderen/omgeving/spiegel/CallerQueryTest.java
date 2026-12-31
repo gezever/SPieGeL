@@ -158,6 +158,20 @@ class CallerQueryTest {
   }
 
   @Test
+  @DisplayName("AC-1.2 a column that the data source names twice is there once")
+  void readsColumnsOnce() {
+    STORE.setScript(
+        200,
+        JSON,
+        HEAD.replace("[\"n\"]", "[\"n\",\"m\",\"n\"]") + row("1") + "," + row("2") + "]}}");
+
+    QueryResult.Rows rows = (QueryResult.Rows) run("/scripted", "SELECT ?n ?m ?n { }");
+
+    assertThat(rows.variables()).containsExactly("n", "m");
+    assertThat(rows.rows()).hasSize(2).allSatisfy(row -> assertThat(row).hasSize(2));
+  }
+
+  @Test
   @DisplayName("AC-3.3 a result that is too large ends after its last whole result")
   void stopsAtTheSize() {
     String text = "x".repeat(9_000_000);

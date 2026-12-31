@@ -44,3 +44,5 @@ Responses with personal data reach callers at higher access levels. SPieGeL cach
 - Short public caching means more revalidation requests. They are cheap, because a `304` from the data version needs no query (NFR-OPS-03), but shared caches help less than with a long lifetime.
 - Removing personal data that was published in error is done in the store and the loading chain. SPieGeL's cache follows with the next data version, and shared caches within minutes.
 - The secret for the hashes is one more secret to manage, from the platform's secret store, like the store credentials.
+
+*Amended on 2026-12-31*, after the code review of [feature 008](../specs/008-sparql-endpoint/plan.md#8-after-the-code-review): the log has the names of the query parameters that SPieGeL knows, and `*` for every other one (decision 2). An unknown name can be a part of a value: the rest of a query in which an `&` is not encoded, for example.

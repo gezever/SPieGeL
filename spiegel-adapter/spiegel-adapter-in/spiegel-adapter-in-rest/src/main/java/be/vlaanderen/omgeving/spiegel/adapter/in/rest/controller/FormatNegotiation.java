@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.accept.ContentNegotiationStrategy;
@@ -77,12 +78,9 @@ final class FormatNegotiation<F extends NegotiableFormat> implements ContentNego
     List<MediaType> ranges = parse(headers);
     Map<F, Double> qualities = new LinkedHashMap<>();
     for (F format : formats) {
-      for (MediaType mediaType : format.acceptedAs()) {
-        ranges.stream()
-            .filter(range -> range.includes(mediaType))
-            .max(LEAST_SPECIFIC_FIRST)
-            .filter(range -> range.getQualityValue() > 0)
-            .ifPresent(range -> qualities.merge(format, range.getQualityValue(), Math::max));
+      double quality = quality(format, ranges);
+      if (quality > 0) {
+        qualities.put(format, quality);
       }
     }
     if (qualities.isEmpty()) {
@@ -95,6 +93,34 @@ final class FormatNegotiation<F extends NegotiableFormat> implements ContentNego
         .sorted(Map.Entry.<F, Double>comparingByValue().reversed())
         .map(Map.Entry::getKey)
         .toList();
+  }
+
+  /**
+   * How much a client wants a format, or zero if it does not accept it. Another name of the format
+   * only counts if the client writes that name, and not for a range such as {@code *}{@code /*}.
+   * And whoever excludes the type of the response does not get it by another name.
+   */
+  private static double quality(NegotiableFormat format, List<MediaType> ranges) {
+    Optional<MediaType> own = best(format.mediaType(), ranges);
+    double quality = own.map(MediaType::getQualityValue).orElse(0.0);
+    if (quality == 0 && own.filter(MediaType::isConcrete).isPresent()) {
+      return 0;
+    }
+    for (MediaType name : format.acceptedAs()) {
+      quality =
+          Math.max(
+              quality,
+              best(name, ranges)
+                  .filter(MediaType::isConcrete)
+                  .map(MediaType::getQualityValue)
+                  .orElse(0.0));
+    }
+    return quality;
+  }
+
+  /** The most specific range with a media type. */
+  private static Optional<MediaType> best(MediaType mediaType, List<MediaType> ranges) {
+    return ranges.stream().filter(range -> range.includes(mediaType)).max(LEAST_SPECIFIC_FIRST);
   }
 
   private String extensions() {

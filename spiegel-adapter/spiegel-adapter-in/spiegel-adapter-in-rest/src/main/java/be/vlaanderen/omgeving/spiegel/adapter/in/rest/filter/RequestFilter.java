@@ -45,7 +45,17 @@ public class RequestFilter extends OncePerRequestFilter {
           HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
               "Link, Location, Content-Location, ETag, Retry-After");
 
-  /** The query parameters whose value may be logged (ADR 0018). Of others, only the name is. */
+  /** Stands in the log for the name of a parameter that SPieGeL does not know. */
+  private static final String UNKNOWN = "*";
+
+  /**
+   * The query parameters whose name may be logged, next to those of {@link #LOGGED_VALUES}. Any
+   * other name can be a part of a value, such as a query with an ampersand that is not encoded.
+   */
+  private static final Set<String> LOGGED_NAMES =
+      Set.of("query", "update", "default-graph-uri", "named-graph-uri");
+
+  /** The query parameters whose value may be logged (ADR 0018). */
   private static final Set<String> LOGGED_VALUES =
       Set.of("_format", "_profile", "_page", "_property", "_inverse");
 
@@ -164,7 +174,10 @@ public class RequestFilter extends OncePerRequestFilter {
         .map(
             parameter -> {
               String name = parameter.split("=", 2)[0];
-              return LOGGED_VALUES.contains(name) ? parameter : name;
+              if (LOGGED_VALUES.contains(name)) {
+                return parameter;
+              }
+              return LOGGED_NAMES.contains(name) ? name : UNKNOWN;
             })
         .collect(Collectors.joining("&", path + "?", ""));
   }

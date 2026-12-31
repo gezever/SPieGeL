@@ -24,6 +24,30 @@ class QueryCheckTest {
 
   private final QueryCheck check = new QueryCheck(Map.of("skos", SKOS, "ex", EX, "", "urn:none:"));
 
+  @ParameterizedTest
+  @DisplayName("AC-1.4: a relative prefix does not show where SPieGeL runs")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "PREFIX : <#>                            | ",
+        "PREFIX : <>                             | ",
+        "PREFIX : <a/b#>                         | ",
+        "PREFIX : </a#>                          | ",
+        "PREFIX : <//h/a#>                       | ",
+        "BASE <a/> PREFIX : <#>                  | ",
+        "BASE <http://h/a/> PREFIX : <#>         | http://h/a/#",
+        "BASE <http://h/a/> PREFIX : <//other/b> | http://other/b",
+        "PREFIX : <urn:own:>                     | urn:own:"
+      })
+  void leavesOutRelativePrefixes(String declarations, String namespace) {
+    String query = declarations + " CONSTRUCT { :a :b :c } { }";
+
+    CheckedQuery checked = check.check(query);
+
+    assertThat(checked.text()).isEqualTo(query);
+    assertThat(checked.prefixes()).isEqualTo(namespace == null ? Map.of() : Map.of("", namespace));
+  }
+
   /** Whoever finds another way to write a {@code SERVICE} adds it here. */
   @ParameterizedTest
   @DisplayName("AC-5.1: SERVICE is refused wherever it is")

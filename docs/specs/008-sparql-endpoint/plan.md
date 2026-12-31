@@ -173,6 +173,17 @@ As built:
 - **All tests pass on Java 21 and on Java 27**, and those in Chromium and Firefox on Java 27.
 - **A relative IRI does not show where the data source is.** Fuseki makes it `http://server/unset-base/…`, and Virtuoso leaves it as it is.
 
+### 8. After the code review
+
+A review in a fresh session on 2026-12-31 reported six findings. All six were reproduced, and are solved with a test:
+
+- **A relative prefix showed the folder in which SPieGeL runs.** `PREFIX : <#>` came back in a graph as `file:///…`, because Jena takes that folder as the base of a query without one. The check now has a base of its own, and a prefix that is relative to it is left out of the result.
+- **Jena wrote queries in the log**, when an IRI in them is unusual, such as one with a wrong port. It does so under the name `SPARQL`, outside its packages. Everything that Jena logs is now off.
+- **An `&` that is not encoded brought a part of a query into the log**, as the name of a parameter. Names that SPieGeL does not know are now `*`, on every path ([ADR 0018](../../adr/0018-personal-data-in-requests-and-caches.md)).
+- **`application/sparql-results+json;q=0, */*` still gave that format**, by its other name `application/json`. Another name now only counts when the client writes it, and never for a type that the client excludes.
+- **A form above the 2 MB that Tomcat reads** gave `invalid-request`, and now `invalid-query`, as a query that is too long should.
+- **A column that a data source names twice**, for `SELECT ?x ?x`, gave a `500` in CSV and TSV. It is now read once.
+
 ## Measured performance
 
 Measured on 2026-12-31 with the executable jar on Java 27, with a heap of 512 MB, on a laptop (Apple M5 Pro) that was also used for other things, with Fuseki 6.2.0 in Docker and 500,009 triples. The first six rows are 500 requests each after a warm-up, or 300 and 80 for the check; the others 20.

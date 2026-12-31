@@ -173,7 +173,14 @@ class SparqlQueryTest {
         "text/html, application/xhtml+xml, application/xml;q=0.9, */*;q=0.8"
             + " | application/sparql-results+json",
         "text/csv;q=0.5, application/sparql-results+xml | application/sparql-results+xml",
-        "text/turtle, text/csv;q=0.1     | text/csv;charset=UTF-8"
+        "text/turtle, text/csv;q=0.1     | text/csv;charset=UTF-8",
+        // What the client excludes, it does not get by another name
+        "application/sparql-results+json;q=0, */*                | application/sparql-results+xml",
+        "application/sparql-results+json;q=0, application/*      | application/sparql-results+xml",
+        "application/sparql-results+json;q=0, application/json, text/csv | text/csv;charset=UTF-8",
+        "application/sparql-results+json;q=0.5, */*              | application/sparql-results+xml",
+        "*/*;q=0, application/json       | application/sparql-results+json",
+        "application/json;q=0, */*       | application/sparql-results+json"
       })
   @DisplayName("AC-2.1, AC-2.3, AC-2.4 the client chooses the format")
   void negotiates(String accept, String type) {
@@ -216,6 +223,7 @@ class SparqlQueryTest {
         "SELECT * { } |          | text/html",
         "SELECT * { } | ttl      | */*",
         "SELECT * { } | html     | */*",
+        "ASK { }      |          | application/sparql-results+json;q=0, application/json",
         "ASK { }      |          | text/csv",
         "ASK { }      | csv      | */*"
       })
@@ -361,7 +369,7 @@ class SparqlQueryTest {
   @Test
   @DisplayName("AC-5.3 a query that is too long is refused, however long")
   void refusesLongQueries() {
-    for (int length : new int[] {100_001, 1_500_000}) {
+    for (int length : new int[] {100_001, 1_500_000, 2_200_000}) {
       String query = "ASK { } #" + "x".repeat(length - 9);
       assertProblem(http.post("/sparql", QUERY, query), 400, "invalid-query");
       assertProblem(http.post("/sparql", FORM, "query=" + encode(query)), 400, "invalid-query");

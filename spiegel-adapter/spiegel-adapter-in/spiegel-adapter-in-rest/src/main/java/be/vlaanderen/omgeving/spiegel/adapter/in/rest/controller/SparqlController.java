@@ -85,8 +85,9 @@ final class SparqlController implements EndpointController {
       throws HttpRequestMethodNotSupportedException,
           HttpMediaTypeNotSupportedException,
           IOException {
-    boolean negotiated = FormatNegotiation.parameter(request) == null;
+    // First, because it tells a form that is too large from one that cannot be read
     Optional<SparqlQuery> query = QueryRequest.read(request.getRequest());
+    boolean negotiated = FormatNegotiation.parameter(request) == null;
     if (query.isEmpty()) {
       return answer(request, () -> description, negotiated, graphFormats);
     }

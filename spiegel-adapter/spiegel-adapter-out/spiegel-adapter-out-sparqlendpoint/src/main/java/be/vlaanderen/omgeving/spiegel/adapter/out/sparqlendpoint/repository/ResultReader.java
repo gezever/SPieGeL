@@ -90,7 +90,8 @@ final class ResultReader {
     List<List<Node>> rows = new ArrayList<>();
     try {
       RowSet table = readTable(body).rowSet();
-      List<Var> columns = table.getResultVars();
+      // SELECT ?x ?x has one column, but a data source can name it twice
+      List<Var> columns = table.getResultVars().stream().distinct().toList();
       variables = columns.stream().map(Var::getVarName).toList();
       while (table.hasNext()) {
         if (rows.size() == maxResults) {
