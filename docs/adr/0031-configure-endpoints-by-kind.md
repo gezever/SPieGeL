@@ -200,3 +200,8 @@ flowchart LR
 *Amended on 2026-12-28:* a tenant's JSON-LD contexts are not served by an endpoint of the kind `static`, as in the sketch, but have a setting of their own ([ADR 0017](0017-framed-json-ld-with-a-frozen-context.md), amended). The path `/context/` belongs to SPieGeL for every tenant, like the paths that a standard fixes.
 
 *Amended on 2026-12-29*, with [feature 008](../specs/008-sparql-endpoint/spec.md#questions-and-answers): a tenant without endpoints gets no SPARQL endpoint (decision 13). It opens everything that the account of the data source can read, so somebody has to ask for it.
+
+*Amended on 2026-12-31*, with [feature 009](../specs/009-html-elsewhere/spec.md#questions-and-answers):
+
+- **A document endpoint can have a location for its HTML** (decision 2), in another application. This is not the forwarding to different documents of Cool URIs §4.3: the `id` URI still leads to one document, whatever the client accepts.
+- **A value cannot change where a location on another host leads** (decision 5): it stays one value in a query, and a segment `.` or `..` gives `404`. The host of a location has no variables.
