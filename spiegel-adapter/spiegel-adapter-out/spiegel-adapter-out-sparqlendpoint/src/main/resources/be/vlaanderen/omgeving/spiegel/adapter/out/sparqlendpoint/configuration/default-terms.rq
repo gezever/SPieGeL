@@ -1,0 +1,78 @@
+# SPieGeL's default query for the terms of a document with its hash URIs (feature 010): their own
+# triples, blank nodes to three levels, every list to its end, and the label and type of every
+# linked resource. ?document is the URL of the document, and ?resource is what the endpoint
+# describes. That has a query of its own.
+#
+# Its form is for speed, and was measured on Fuseki and Virtuoso. Not every correct query gives the
+# right answer on Virtuoso, and the tests only use Jena. So after a change, try it there too:
+# - the terms are found by what is said about them. By the start of their URI alone, a store reads
+#   all its data;
+# - one level is rdf:rest*/!rdf:rest. A filter on the property takes six times as long;
+# - there is no isIRI(?term). The start of the URI ensures that, and the check takes 55 ms.
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+CONSTRUCT {
+  ?subject ?property ?value .
+  ?value ?presentation ?text .
+}
+WHERE {
+  {
+    SELECT DISTINCT ?term
+    WHERE {
+      {
+        VALUES ?ontology { ?resource ?document }
+        ?term rdfs:isDefinedBy ?ontology .
+      }
+      UNION
+      {
+        VALUES ?class {
+          rdfs:Class rdfs:Datatype rdf:Property
+          owl:Class owl:ObjectProperty owl:DatatypeProperty owl:AnnotationProperty
+          sh:NodeShape sh:PropertyShape
+        }
+        ?term rdf:type ?class .
+      }
+      FILTER (?term != ?resource && STRSTARTS(STR(?term), CONCAT(STR(?document), "#")))
+    }
+  }
+  {
+    ?term ?property ?value .
+    BIND (?term AS ?subject)
+  }
+  UNION
+  {
+    ?term ?p1 ?node1 .
+    FILTER isBlank(?node1)
+    ?node1 rdf:rest* ?subject .
+    ?subject ?property ?value .
+  }
+  UNION
+  {
+    ?term ?p1 ?node1 .
+    FILTER isBlank(?node1)
+    ?node1 rdf:rest*/!rdf:rest ?node2 .
+    FILTER isBlank(?node2)
+    ?node2 rdf:rest* ?subject .
+    ?subject ?property ?value .
+  }
+  UNION
+  {
+    ?term ?p1 ?node1 .
+    FILTER isBlank(?node1)
+    ?node1 rdf:rest*/!rdf:rest ?node2 .
+    FILTER isBlank(?node2)
+    ?node2 rdf:rest*/!rdf:rest ?node3 .
+    FILTER isBlank(?node3)
+    ?node3 rdf:rest* ?subject .
+    ?subject ?property ?value .
+  }
+  OPTIONAL {
+    ?value ?presentation ?text .
+    FILTER (isIRI(?value) && ?presentation IN (rdfs:label, skos:prefLabel, dct:title, rdf:type))
+  }
+}

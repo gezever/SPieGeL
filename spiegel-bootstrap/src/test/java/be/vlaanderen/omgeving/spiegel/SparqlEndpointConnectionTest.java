@@ -102,6 +102,7 @@ class SparqlEndpointConnectionTest {
                     new DescriptionQueries(
                         Map.of("default", List.of("CONSTRUCT WHERE { ?resource ?p ?o }")),
                         false,
+                        DescriptionQueries.Fragments.NONE,
                         10,
                         List.of())),
                 new PoolConfiguration(1, 0, Duration.ofSeconds(1)),

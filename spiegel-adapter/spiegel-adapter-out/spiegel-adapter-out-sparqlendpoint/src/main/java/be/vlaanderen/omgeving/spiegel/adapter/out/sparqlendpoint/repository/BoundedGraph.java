@@ -71,6 +71,14 @@ final class BoundedGraph extends StreamRDFWrapper {
     }
   }
 
+  /** Adds what has been read into another graph, as far as there is room, with its prefixes. */
+  synchronized void addAll(BoundedGraph other) {
+    other.graph().getPrefixMapping().getNsPrefixMap().forEach(this::prefix);
+    if (addAll(other.graph().find().toList()) && other.isOverflown()) {
+      markOverflown();
+    }
+  }
+
   /** What has been read. Nobody may read into it any more. */
   synchronized Graph graph() {
     return graph;

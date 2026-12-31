@@ -129,7 +129,7 @@ The first way reads every triple, so it gets slower as the store grows, and it c
 **Acceptance Criteria:**
 
 - [ ] **AC-2.1** Given a class with `owl:unionOf` or `owl:intersectionOf` When a client asks for the document Then the list is whole, whatever its length
-- [ ] **AC-2.2** Given a restriction or a shape, with blank nodes to three levels When a client asks for the document Then all levels are there. The members of one list count as one level
+- [ ] **AC-2.2** Given a restriction or a shape, with blank nodes to three levels When a client asks for the document Then all levels are there. A list counts as one level, however many members it has, and a blank node in it as the next
 - [ ] **AC-2.3** Given a term that refers to a resource outside the vocabulary When the store has a label or a type for that resource Then the description has them too, as for any resource
 - [ ] **AC-2.4** Given a resource that is itself a fragment of the document When a client asks for the document Then its blank nodes are there once, and not twice
 - [ ] **AC-2.5** Given a tenant with or without a JSON-LD context When a client reads the JSON-LD Then every term is an object of its own in `@graph`, after the ontology, and other terms refer to it with its `id`

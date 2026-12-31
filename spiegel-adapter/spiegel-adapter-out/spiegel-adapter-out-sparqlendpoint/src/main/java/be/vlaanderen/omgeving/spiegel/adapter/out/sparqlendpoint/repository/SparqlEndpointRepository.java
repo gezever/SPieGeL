@@ -1,6 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.Fragments;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.application.port.out.LabelRepository;
@@ -14,7 +15,9 @@ import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -32,10 +35,10 @@ import org.apache.jena.riot.system.ErrorHandlerFactory;
 /**
  * Describes resources with queries on one SPARQL endpoint, over the SPARQL 1.1 Protocol.
  *
- * <p>A query is sent as configured, with only {@code ?resource} filled in, so that the syntax of
- * one kind of store works too (ADR 0011). SPieGeL does not parse it. Only its own default query is
- * changed for an endpoint with large properties, whose first values then come from another query
- * (ADR 0015).
+ * <p>A query is sent as configured, with only {@code ?resource} filled in, and {@code ?document}
+ * where a description holds the fragments of its document, so that the syntax of one kind of store
+ * works too (ADR 0011). SPieGeL does not parse it. Only its own default query is changed for an
+ * endpoint with large properties, whose first values then come from another query (ADR 0015).
  */
 public class SparqlEndpointRepository implements ResourceRepository, LabelRepository {
 
@@ -46,6 +49,7 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
   private static final int MIN_LABELS = 10_000;
 
   private static final String RESOURCE = "resource";
+  private static final String DOCUMENT = "document";
 
   /**
    * The parts of a query in which a quote has a meaning of its own: IRIs, comments, escapes and the
@@ -63,7 +67,8 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
           |['"].*+)""",
           Pattern.DOTALL);
 
-  private static final Pattern VARIABLE = Pattern.compile("[?$]" + RESOURCE + "(?!\\w)");
+  private static final Map<String, Pattern> VARIABLES =
+      Map.of(RESOURCE, variable(RESOURCE), DOCUMENT, variable(DOCUMENT));
 
   /** Turtle first, because N-Triples has no prefixes, and those of the query are for the client. */
   static final String ACCEPT =
@@ -71,6 +76,10 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
 
   /** No JSON-LD: its contexts would make SPieGeL fetch URLs that the data chooses (NFR-SEC-06). */
   static final Set<Lang> LANGUAGES = Set.of(Lang.NTRIPLES, Lang.TURTLE, Lang.RDFXML);
+
+  private static Pattern variable(String name) {
+    return Pattern.compile("[?$]" + name + "(?!\\w)");
+  }
 
   private final SparqlEndpointConfiguration configuration;
   private final SparqlClient client;
@@ -99,6 +108,13 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
       String query = fillIn(ListQueries.firstMembers(large), resource.uri());
       tasks.add(() -> read(query, resource, first));
     }
+    // Apart from the rest, which comes first when there is no room for everything
+    BoundedGraph terms = new BoundedGraph(configured.maxTriples());
+    if (configured.fragments() == Fragments.DEFAULT_QUERY) {
+      String query =
+          fillIn(DescriptionQueries.SHIPPED_FOR_TERMS, resource.uri(), resource.documentUri());
+      tasks.add(() -> read(query, resource, terms));
+    }
     pool.run(tasks, graph::isOverflown);
     Set<String> continued;
     if (!leavesOutMembers) {
@@ -108,6 +124,10 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
       continued = Set.of();
     } else {
       continued = addFirstMembers(graph, first, resource, large);
+    }
+    if (!graph.isOverflown()) {
+      // Otherwise the query for the terms has been stopped, and can still be writing
+      graph.addAll(terms);
     }
     Description description = graph.toDescription(continued);
     return description.graph().isEmpty() ? Optional.empty() : Optional.of(description);
@@ -237,47 +257,74 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     pool.run(List.of(() -> read(query, resource, answer)), answer::isOverflown);
   }
 
+  /** The queries of the configuration, filled in. */
   private List<String> queries(SpResource resource, Profile profile) {
     DescriptionQueries configured = configuration.queries().get(resource.endpoint());
     List<LargeProperty> large = configured.largeProperties();
     List<String> templates = configured.byProfile().get(profile.name());
-    if (configured.shipped() && !large.isEmpty()) {
-      templates =
-          templates.stream().map(query -> ListQueries.withoutMembers(query, large)).toList();
-    }
+    String document = configured.fragments() == Fragments.NONE ? null : resource.documentUri();
     List<String> queries = new ArrayList<>();
     for (String template : templates) {
-      try {
-        queries.add(fillIn(template, resource.uri()));
-      } catch (RuntimeException e) {
-        // Without the cause, because its message can hold the query.
-        throw new IllegalStateException(
-            "Query %d of profile '%s' of endpoint '%s' cannot be filled in: %s"
-                .formatted(
-                    queries.size() + 1,
-                    profile.name(),
-                    resource.endpoint(),
-                    e.getClass().getSimpleName()));
+      boolean leavesOutMembers = configured.shipped() && !large.isEmpty();
+      String ofResource = leavesOutMembers ? ListQueries.withoutMembers(template, large) : template;
+      queries.add(fillIn(ofResource, resource.uri(), document, resource, profile, queries.size()));
+    }
+    if (configured.fragments() == Fragments.DEFAULT_QUERY && !document.equals(resource.uri())) {
+      for (int i = 0; i < templates.size(); i++) {
+        queries.add(fillIn(templates.get(i), document, document, resource, profile, i));
       }
     }
     return queries;
   }
 
-  /**
-   * Fills in the resource as a term (NFR-SEC-04).
-   *
-   * @throws RuntimeException if {@code ?resource} is inside a quoted string. A URI with a quote
-   *     could then end that string and change the query. Jena does not check this for an IRI.
-   */
+  private static String fillIn(
+      String template,
+      String uri,
+      String document,
+      SpResource resource,
+      Profile profile,
+      int index) {
+    try {
+      return fillIn(template, uri, document);
+    } catch (RuntimeException e) {
+      // Without the cause, because its message can hold the query.
+      throw new IllegalStateException(
+          "Query %d of profile '%s' of endpoint '%s' cannot be filled in: %s"
+              .formatted(
+                  index + 1, profile.name(), resource.endpoint(), e.getClass().getSimpleName()));
+    }
+  }
+
+  /** Fills in only the resource. */
   static String fillIn(String template, String uri) {
+    return fillIn(template, uri, null);
+  }
+
+  /**
+   * Fills in the resource and the document as terms (NFR-SEC-04).
+   *
+   * @param document the URL of the document, or {@code null} if {@code ?document} is a variable
+   *     like any other
+   * @throws RuntimeException if one of them is inside a quoted string. A URI with a quote could
+   *     then end that string and change the query. Jena does not check this for an IRI.
+   */
+  static String fillIn(String template, String uri, String document) {
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put(RESOURCE, uri);
+    if (document != null) {
+      values.put(DOCUMENT, document);
+    }
     Matcher quoted = QUOTED.matcher(template);
     while (quoted.find()) {
-      if (quoted.group("string") != null && VARIABLE.matcher(quoted.group("string")).find()) {
-        throw new IllegalArgumentException("?resource is inside a quoted string");
+      String string = quoted.group("string");
+      for (String name : values.keySet()) {
+        if (string != null && VARIABLES.get(name).matcher(string).find()) {
+          throw new IllegalArgumentException("?" + name + " is inside a quoted string");
+        }
       }
     }
     ParameterizedSparqlString query = new ParameterizedSparqlString(template);
-    query.setIri(RESOURCE, uri);
+    values.forEach(query::setIri);
     return query.toString();
   }
 
