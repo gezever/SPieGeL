@@ -9,6 +9,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.D
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.Fragments;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -57,7 +58,7 @@ final class ConfigurationVersion {
     ConfigurationVersion version = new ConfigurationVersion();
     version.add(tenant.base());
     version.add(dataVersion == null ? "" : dataVersion.query());
-    version.add(dataVersion == null ? "" : dataVersion.dataSource().url());
+    version.add(dataVersion == null ? "" : dataVersion.dataSource().publicAccess().url());
     tenant.endpoints().stream()
         // It determines no description
         .filter(endpoint -> !(endpoint instanceof EndpointConfiguration.Sparql))
@@ -110,12 +111,24 @@ final class ConfigurationVersion {
         for (SparqlEndpointConfiguration dataSource : dataSources) {
           DescriptionQueries queries = dataSource.queries().get(endpoint.key());
           if (queries != null) {
-            add(dataSource.url());
+            add(dataSource);
             add(queries);
           }
         }
       }
     }
+  }
+
+  /** Not the accounts, which are secret. Nothing for a data source that only has a public level. */
+  private void add(SparqlEndpointConfiguration dataSource) {
+    add(dataSource.publicAccess().url());
+    new TreeMap<>(dataSource.levels())
+        .tailMap(AccessLevel.PUBLIC, false)
+        .forEach(
+            (level, access) -> {
+              add(level.id());
+              add(access.url());
+            });
   }
 
   private void add(DescriptionQueries queries) {

@@ -171,6 +171,8 @@ public record SpiegelProperties(
    * @param url the address for SPARQL 1.1 Protocol queries
    * @param timeout how long to wait for the answer to one query
    * @param credentialKey the key of the account, if the data source asks for one
+   * @param levels what differs for the access levels above public, by their name. The address and
+   *     the account outside it are those of the public level
    * @param pool the bounds on its use for descriptions
    * @param queryPool the bounds on its use for the queries of callers, next to {@code pool}
    */
@@ -179,8 +181,22 @@ public record SpiegelProperties(
       @NotNull(message = REQUIRED) URI url,
       @DefaultValue("10s") Duration timeout,
       String credentialKey,
+      Map<String, Level> levels,
       @DefaultValue @Valid Pool pool,
-      @DefaultValue @Valid QueryPool queryPool) {}
+      @DefaultValue @Valid QueryPool queryPool) {
+
+    public DataSource {
+      levels = copy(levels);
+    }
+  }
+
+  /**
+   * How one access level of a data source is read. What is not set is that of the public level.
+   *
+   * @param url another address
+   * @param credentialKey the key of another account
+   */
+  public record Level(URI url, String credentialKey) {}
 
   /**
    * The bounds on the use of a data source, per node.

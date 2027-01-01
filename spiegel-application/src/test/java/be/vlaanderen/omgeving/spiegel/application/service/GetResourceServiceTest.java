@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.vlaanderen.omgeving.spiegel.application.port.in.DescribedResource;
 import be.vlaanderen.omgeving.spiegel.application.port.in.KnownDescription;
+import be.vlaanderen.omgeving.spiegel.application.port.out.AccessPort.AccessRules;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheEntry;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheKey;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort.Version;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Hydra;
 import be.vlaanderen.omgeving.spiegel.model.ListPage;
@@ -42,6 +44,10 @@ class GetResourceServiceTest {
   private static final Node NODE = NodeFactory.createURI("https://example.org/a");
   private static final Profile PROFILE = new Profile("default");
 
+  /** Here everybody has the public level. */
+  private static final GetAccessLevelService LEVELS =
+      new GetAccessLevelService(endpoint -> AccessRules.PUBLIC_ONLY);
+
   private static final String MEMBER = "https://example.org/ns/member";
   private static final ResourceList LIST =
       new ResourceList(MEMBER, "https://data.example.org/list", "https://data.example.org/page/");
@@ -66,18 +72,15 @@ class GetResourceServiceTest {
   }
 
   @Test
-  @DisplayName("NFR-SEC-03 a caller who is known neither fills nor uses the cache")
-  void keepsKnownCallersOutOfCache() {
+  @DisplayName("NFR-SEC-03 callers of one level share what is stored, whoever they are")
+  void sharesWithinLevel() {
     GetResourceService service = service(cache);
 
-    describe(service, UserContext.of("jan", Set.of("reader")), "1");
-    describe(service, UserContext.of("jan", Set.of()), "1");
-    assertThat(cache.entries).isEmpty();
-
-    assertThat(describe(service, UserContext.ANONYMOUS, "1").fromCache()).isFalse();
+    assertThat(describe(service, UserContext.of("one", Set.of("reader")), "1").fromCache())
+        .isFalse();
+    assertThat(describe(service, UserContext.of("two", Set.of()), "1").fromCache()).isTrue();
     assertThat(describe(service, UserContext.ANONYMOUS, "1").fromCache()).isTrue();
-    assertThat(describe(service, UserContext.of("jan", Set.of()), "1").fromCache()).isFalse();
-    assertThat(fetches).hasValue(4);
+    assertThat(fetches).hasValue(1);
   }
 
   @Test
@@ -137,7 +140,8 @@ class GetResourceServiceTest {
                   return Optional.of(description());
                 }),
             cache,
-            endpoint -> version);
+            endpoint -> version,
+            LEVELS);
     for (int resource = 0; resource < 500; resource++) {
       String id = String.valueOf(resource);
       List<Thread> requests = new ArrayList<>();
@@ -190,19 +194,15 @@ class GetResourceServiceTest {
   }
 
   @Test
-  @DisplayName("AC-1.7 there is no version of what is known not to exist, or for a known caller")
+  @DisplayName("AC-1.7 there is no version of what is known not to exist")
   void knowsNoVersionOfNothing() {
     GetResourceService service =
-        new GetResourceService(repository(Optional::empty), cache, endpoint -> version);
+        new GetResourceService(repository(Optional::empty), cache, endpoint -> version, LEVELS);
 
     assertThatThrownBy(() -> describe(service, UserContext.ANONYMOUS, "1"))
         .isInstanceOf(ResourceNotFoundException.class);
 
     assertThat(known(service)).isEmpty();
-    assertThat(
-            service.findKnownDescription(
-                UserContext.of("jan", Set.of()), resource("other"), PROFILE))
-        .isEmpty();
   }
 
   @Test
@@ -254,7 +254,8 @@ class GetResourceServiceTest {
         new GetResourceService(
             repository(() -> Optional.of(new Description(description().graph(), true, continued))),
             new MapCache(),
-            endpoint -> version);
+            endpoint -> version,
+            LEVELS);
     return describe(service, UserContext.ANONYMOUS, "1").description().graph();
   }
 
@@ -264,7 +265,8 @@ class GetResourceServiceTest {
     return new GetResourceService(
             repository(() -> Optional.of(new Description(graph, true, continued))),
             cache,
-            endpoint -> version)
+            endpoint -> version,
+            LEVELS)
         .getPage(UserContext.ANONYMOUS, resource("1"), new ListPage(LIST, number))
         .description();
   }
@@ -306,7 +308,8 @@ class GetResourceServiceTest {
               return Optional.of(description());
             }),
         cache,
-        endpoint -> version);
+        endpoint -> version,
+        LEVELS);
   }
 
   /** Answers every request for a description or a page with the same. */
@@ -314,13 +317,12 @@ class GetResourceServiceTest {
     return new ResourceRepository() {
       @Override
       public Optional<Description> findByResource(
-          UserContext caller, SpResource resource, Profile profile) {
+          AccessLevel level, SpResource resource, Profile profile) {
         return answer.get();
       }
 
       @Override
-      public Optional<Description> findPage(
-          UserContext caller, SpResource resource, ListPage page) {
+      public Optional<Description> findPage(AccessLevel level, SpResource resource, ListPage page) {
         return answer.get();
       }
     };

@@ -1,6 +1,8 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SourceAccess;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
 import java.io.IOException;
@@ -15,6 +17,7 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -26,8 +29,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /**
- * Sends queries to one SPARQL endpoint, over the SPARQL 1.1 Protocol, and has each answer read
- * while it comes in.
+ * Sends queries to one SPARQL endpoint, at one access level, over the SPARQL 1.1 Protocol, and has
+ * each answer read while it comes in.
  *
  * <p>The messages of a data source and of Jena can hold anything, also the text of the query. They
  * never leave this class.
@@ -67,12 +70,25 @@ final class SparqlClient {
     }
   }
 
-  private final SparqlEndpointConfiguration configuration;
+  private final String dataSource;
+  private final SourceAccess access;
+  private final Duration timeout;
   private final HttpClient httpClient;
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-  SparqlClient(SparqlEndpointConfiguration configuration) {
-    this.configuration = configuration;
+  /**
+   * @param configuration the data source
+   * @param level a level that it has
+   */
+  SparqlClient(SparqlEndpointConfiguration configuration, AccessLevel level) {
+    // The public level is the usual one, and goes without saying
+    this.dataSource =
+        "'%s'%s"
+            .formatted(
+                configuration.name(),
+                level == AccessLevel.PUBLIC ? "" : " (level '" + level.id() + "')");
+    this.access = configuration.levels().get(level);
+    this.timeout = configuration.timeout();
     // Without redirects, so that SPieGeL only contacts the configured address (NFR-SEC-06)
     this.httpClient =
         HttpClient.newBuilder()
@@ -115,7 +131,7 @@ final class SparqlClient {
               return null;
             });
     try {
-      answer.get(configuration.timeout().toMillis(), TimeUnit.MILLISECONDS);
+      answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
     } catch (TimeoutException e) {
       throw tooLate(purpose);
     } catch (ExecutionException e) {
@@ -139,14 +155,14 @@ final class SparqlClient {
                         + URLEncoder.encode(parameter.getValue(), StandardCharsets.UTF_8))
             .collect(Collectors.joining("&"));
     HttpRequest.Builder request =
-        HttpRequest.newBuilder(configuration.url())
-            .timeout(configuration.timeout())
+        HttpRequest.newBuilder(access.url())
+            .timeout(timeout)
             .header("Accept", accept)
             .header("Content-Type", "application/x-www-form-urlencoded")
             .POST(BodyPublishers.ofString(form));
-    if (configuration.credentials() != null) {
+    if (access.credentials() != null) {
       // Without waiting for a 401: a store that also answers without an account never sends one.
-      request.header("Authorization", configuration.credentials().basicAuthorisation());
+      request.header("Authorization", access.credentials().basicAuthorisation());
     }
     return request.build();
   }
@@ -203,12 +219,12 @@ final class SparqlClient {
   }
 
   private String message(String purpose, String reason) {
-    return "Data source '%s' failed for %s: %s".formatted(configuration.name(), purpose, reason);
+    return "Data source %s failed for %s: %s".formatted(dataSource, purpose, reason);
   }
 
   private SourceTimeoutException tooLate(String purpose) {
     return new SourceTimeoutException(
-        "Data source '%s' did not answer within %d ms for %s"
-            .formatted(configuration.name(), configuration.timeout().toMillis(), purpose));
+        "Data source %s did not answer within %d ms for %s"
+            .formatted(dataSource, timeout.toMillis(), purpose));
   }
 }

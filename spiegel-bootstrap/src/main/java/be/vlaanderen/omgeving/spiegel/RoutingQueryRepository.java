@@ -1,9 +1,9 @@
 package be.vlaanderen.omgeving.spiegel;
 
 import be.vlaanderen.omgeving.spiegel.application.port.out.QueryRepository;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.PreparedQuery;
 import be.vlaanderen.omgeving.spiegel.model.SparqlQuery;
-import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.util.Map;
 
 /**
@@ -18,7 +18,7 @@ record RoutingQueryRepository(Map<String, QueryRepository> byEndpoint) implement
   }
 
   @Override
-  public PreparedQuery prepare(UserContext userContext, String endpoint, SparqlQuery query) {
-    return byEndpoint.get(endpoint).prepare(userContext, endpoint, query);
+  public PreparedQuery prepare(AccessLevel level, String endpoint, SparqlQuery query) {
+    return byEndpoint.get(endpoint).prepare(level, endpoint, query);
   }
 }

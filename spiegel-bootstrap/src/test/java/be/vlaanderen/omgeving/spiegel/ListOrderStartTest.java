@@ -52,6 +52,22 @@ class ListOrderStartTest {
   }
 
   @Test
+  @DisplayName("Feature 011: every address that a level has is checked, and each address once")
+  void checksAddressesOfLevels(CapturedOutput output) throws IOException {
+    String levels = "/sparql\", levels: { internal: { url: \"%s\" }, secret: { url: \"%s\" } } }#";
+    String same = store.base() + "/sparql?other";
+
+    try (var spiegel = start(levels.formatted(same, same.replace("other", "third")), LARGE)) {
+      assertThat(spiegel.isRunning()).isTrue();
+      assertThat(store.queries()).hasSize(12);
+    }
+    String unsorted = store.base() + "/unsorted";
+    assertThatThrownBy(() -> start(levels.formatted(same, unsorted), LARGE))
+        .isInstanceOf(Exception.class);
+    assertThat(output).contains("These data sources do not keep the order of lists");
+  }
+
+  @Test
   @DisplayName("Without large properties, the order does not matter and nothing is asked")
   void asksNothingWithoutLargeProperties() throws IOException {
     try (var spiegel = start("/unsorted", "[]")) {

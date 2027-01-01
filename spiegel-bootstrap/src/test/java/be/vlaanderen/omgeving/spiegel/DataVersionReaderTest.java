@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SourceAccess;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.DataVersionReader;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.net.URI;
 import java.time.Duration;
@@ -94,10 +96,11 @@ class DataVersionReaderTest {
     var dataSource =
         new SparqlEndpointConfiguration(
             "store",
-            URI.create(STORE.base() + "/versioned"),
+            Map.of(
+                AccessLevel.PUBLIC,
+                new SourceAccess(URI.create(STORE.base() + "/versioned"), null)),
             Duration.ofSeconds(5),
             new PoolConfiguration(1, 0, Duration.ofSeconds(1)),
-            null,
             Map.of(),
             new PoolConfiguration(1, 0, Duration.ofSeconds(1)),
             Map.of());

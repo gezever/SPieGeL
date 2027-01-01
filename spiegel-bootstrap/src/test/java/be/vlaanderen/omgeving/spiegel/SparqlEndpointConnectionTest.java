@@ -5,12 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SourceAccess;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
-import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
 import java.io.IOException;
@@ -93,10 +94,12 @@ class SparqlEndpointConnectionTest {
         new SparqlEndpointRepository(
             new SparqlEndpointConfiguration(
                 "store",
-                URI.create("http://localhost:" + server.getLocalPort() + "/sparql"),
+                Map.of(
+                    AccessLevel.PUBLIC,
+                    new SourceAccess(
+                        URI.create("http://localhost:" + server.getLocalPort() + "/sparql"), null)),
                 timeout,
                 new PoolConfiguration(1, 0, Duration.ofSeconds(1)),
-                null,
                 Map.of(
                     "example.description",
                     new DescriptionQueries(
@@ -116,6 +119,6 @@ class SparqlEndpointConnectionTest {
             Map.of(),
             "example.description",
             List.of());
-    return repository.findByResource(UserContext.ANONYMOUS, resource, new Profile("default"));
+    return repository.findByResource(AccessLevel.PUBLIC, resource, new Profile("default"));
   }
 }

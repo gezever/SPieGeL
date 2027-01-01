@@ -2,6 +2,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.util.HashSet;
 import java.util.List;
@@ -38,8 +39,12 @@ public class ListOrderCheck {
 
   private final SparqlClient client;
 
-  public ListOrderCheck(SparqlEndpointConfiguration dataSource) {
-    this.client = new SparqlClient(dataSource);
+  /**
+   * @param dataSource the data source
+   * @param level the level whose address and account are used
+   */
+  public ListOrderCheck(SparqlEndpointConfiguration dataSource, AccessLevel level) {
+    this.client = new SparqlClient(dataSource, level);
   }
 
   /**

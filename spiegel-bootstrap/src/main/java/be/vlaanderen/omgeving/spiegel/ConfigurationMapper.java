@@ -4,6 +4,7 @@ import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configur
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.SHIPPED;
 
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Account;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataSource;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Describes;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Endpoint;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.EndpointKind;
@@ -33,13 +34,17 @@ import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.D
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.Fragments;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SourceAccess;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.Hydra;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -147,10 +152,9 @@ final class ConfigurationMapper {
               dataSources.add(
                   new SparqlEndpointConfiguration(
                       name,
-                      source.url(),
+                      levels(name, source),
                       source.timeout(),
                       pool(source.pool()),
-                      credentials(name, source.credentialKey()),
                       queriesByDataSource.getOrDefault(name, Map.of()),
                       pool(source.queryPool()),
                       callersByDataSource.getOrDefault(name, Map.of())));
@@ -264,6 +268,70 @@ final class ConfigurationMapper {
 
   private static PoolConfiguration pool(SpiegelProperties.PoolSettings pool) {
     return new PoolConfiguration(pool.size(), pool.queue(), pool.maxWait());
+  }
+
+  /** The address and the account of each level. What a level does not set is as for the public. */
+  private Map<AccessLevel, SourceAccess> levels(String name, DataSource source) {
+    String where = "data source '" + name + "'";
+    Map<AccessLevel, SourceAccess> levels = new EnumMap<>(AccessLevel.class);
+    levels.put(
+        AccessLevel.PUBLIC,
+        new SourceAccess(source.url(), credentials(name, source.credentialKey())));
+    source
+        .levels()
+        .forEach(
+            (id, own) -> {
+              if (own.url() != null && !isHttp(own.url())) {
+                violations.add(
+                    "%s: '%s' of level '%s' is not an http(s) URL".formatted(where, own.url(), id));
+              }
+              Credentials credentials =
+                  own.credentialKey() == null
+                      ? levels.get(AccessLevel.PUBLIC).credentials()
+                      : credentials(name, own.credentialKey());
+              AccessLevel level = levelAbovePublic(where + ": the levels", id);
+              // An account that does not exist is named already, and says nothing about the others
+              if (level != null && (own.credentialKey() == null || credentials != null)) {
+                levels.put(
+                    level,
+                    new SourceAccess(own.url() == null ? source.url() : own.url(), credentials));
+              }
+            });
+    checkLevelsDiffer(where, levels);
+    return levels;
+  }
+
+  /** Two levels that read the same would mean that one of them shows too much or too little. */
+  private void checkLevelsDiffer(String where, Map<AccessLevel, SourceAccess> levels) {
+    Map<List<Object>, AccessLevel> seen = new HashMap<>();
+    levels.forEach(
+        (level, access) -> {
+          String account = access.credentials() == null ? "" : access.credentials().username();
+          AccessLevel other = seen.putIfAbsent(Arrays.asList(access.url(), account), level);
+          if (other != null) {
+            violations.add(
+                "%s: the levels '%s' and '%s' have the same address and account"
+                    .formatted(where, other.id(), level.id()));
+          }
+        });
+  }
+
+  /** The level with a name, or {@code null} if there is none above public with that name. */
+  private AccessLevel levelAbovePublic(String where, String id) {
+    AccessLevel level = AccessLevel.find(id).orElse(null);
+    if (level == null || level == AccessLevel.PUBLIC) {
+      violations.add(
+          "%s: '%s' is not one of %s"
+              .formatted(
+                  where,
+                  id,
+                  Arrays.stream(AccessLevel.values())
+                      .skip(1)
+                      .map(AccessLevel::id)
+                      .collect(Collectors.joining(", "))));
+      return null;
+    }
+    return level;
   }
 
   private Credentials credentials(String dataSource, String key) {

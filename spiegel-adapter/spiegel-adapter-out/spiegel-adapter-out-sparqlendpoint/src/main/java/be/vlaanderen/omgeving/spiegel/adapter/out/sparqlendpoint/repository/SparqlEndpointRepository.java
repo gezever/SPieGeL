@@ -6,11 +6,11 @@ import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.L
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.application.port.out.LabelRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
-import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -77,18 +77,19 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
   static final Set<Lang> LANGUAGES = Set.of(Lang.NTRIPLES, Lang.TURTLE, Lang.RDFXML);
 
   private final SparqlEndpointConfiguration configuration;
-  private final SparqlClient client;
+  private final SparqlClients clients;
   private final QueryPool pool;
 
   public SparqlEndpointRepository(SparqlEndpointConfiguration configuration) {
     this.configuration = configuration;
-    this.client = new SparqlClient(configuration);
+    this.clients = new SparqlClients(configuration);
     this.pool = new QueryPool(configuration.name(), configuration.pool());
   }
 
   @Override
   public Optional<Description> findByResource(
-      UserContext userContext, SpResource resource, Profile profile) {
+      AccessLevel level, SpResource resource, Profile profile) {
+    SparqlClient client = clients.at(level);
     DescriptionQueries configured = configuration.queries().get(resource.endpoint());
     List<LargeProperty> large = configured.largeProperties();
     boolean leavesOutMembers = configured.shipped() && !large.isEmpty();
@@ -97,29 +98,29 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     List<String> documentQueries = documentQueries(resource, profile);
     BoundedGraph graph = new BoundedGraph(configured.maxTriples());
     List<Runnable> tasks = new ArrayList<>();
-    queries.forEach(query -> tasks.add(() -> read(query, resource, graph)));
+    queries.forEach(query -> tasks.add(() -> read(client, query, resource, graph)));
     // Apart from the rest, to take out the members too many
     BoundedGraph first = new BoundedGraph(2 * configured.maxTriples());
     if (leavesOutMembers) {
       String query = fillIn(ListQueries.firstMembers(large), resource.uri());
-      tasks.add(() -> read(query, resource, first));
+      tasks.add(() -> read(client, query, resource, first));
     }
     // The document and the terms are apart too. The resource comes first when there is no room for
     // everything
     BoundedGraph document = new BoundedGraph(configured.maxTriples());
-    documentQueries.forEach(query -> tasks.add(() -> read(query, resource, document)));
+    documentQueries.forEach(query -> tasks.add(() -> read(client, query, resource, document)));
     BoundedGraph terms = new BoundedGraph(configured.maxTriples());
     if (configured.fragments() == Fragments.DEFAULT_QUERY) {
       String query =
           fillIn(DescriptionQueries.SHIPPED_FOR_TERMS, resource.uri(), resource.documentUri());
-      tasks.add(() -> read(query, resource, terms));
+      tasks.add(() -> read(client, query, resource, terms));
     }
     pool.run(tasks, graph::isOverflown);
     Set<String> continued = Set.of();
     // If the graph has overflown, the other queries have been stopped, and can still be writing
     if (!graph.isOverflown()) {
       if (leavesOutMembers) {
-        continued = addFirstMembers(graph, first, resource, large);
+        continued = addFirstMembers(client, graph, first, resource, large);
       }
       graph.addAll(document);
       graph.addAll(terms);
@@ -141,6 +142,7 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
    * @return the IRIs of the properties that have more members
    */
   private Set<String> addFirstMembers(
+      SparqlClient client,
       BoundedGraph description,
       BoundedGraph answer,
       SpResource resource,
@@ -150,7 +152,7 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     Set<String> continued = new HashSet<>();
     List<MemberSelection> selections = new ArrayList<>();
     for (LargeProperty property : properties) {
-      MemberSelection selection = select(found, resource, property, 1);
+      MemberSelection selection = select(client, found, resource, property, 1);
       selections.add(selection);
       if (selection.hasMore()) {
         continued.add(property.iri());
@@ -184,8 +186,8 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
   }
 
   @Override
-  public Optional<Description> findPage(
-      UserContext userContext, SpResource resource, ListPage page) {
+  public Optional<Description> findPage(AccessLevel level, SpResource resource, ListPage page) {
+    SparqlClient client = clients.at(level);
     DescriptionQueries queries = configuration.queries().get(resource.endpoint());
     LargeProperty property =
         queries.largeProperties().stream()
@@ -194,13 +196,13 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
             .orElseThrow();
     // Room for the member too many as well. What the page holds in the end is bounded below.
     BoundedGraph answer = new BoundedGraph(2 * queries.maxTriples());
-    run(ListQueries.page(property, page.number()), resource, answer);
+    run(client, ListQueries.page(property, page.number()), resource, answer);
     // It is not defined what is missing above the ceiling, but a page has to hold the right members
     Graph members =
         answer.isOverflown()
-            ? members(property, page.number(), property.pageSize() + 1, resource)
+            ? members(client, property, page.number(), property.pageSize() + 1, resource)
             : answer.graph();
-    MemberSelection selection = select(members, resource, property, page.number());
+    MemberSelection selection = select(client, members, resource, property, page.number());
     if (selection.links().isEmpty()) {
       return Optional.empty();
     }
@@ -218,7 +220,8 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
   }
 
   @Override
-  public Graph findLabels(UserContext userContext, String endpoint, Collection<String> terms) {
+  public Graph findLabels(AccessLevel level, String endpoint, Collection<String> terms) {
+    SparqlClient client = clients.at(level);
     List<String> usable = terms.stream().filter(LabelQuery::isUsable).toList();
     int ceiling = Math.max(MIN_LABELS, LABELS_PER_TERM * usable.size());
     BoundedGraph answer = new BoundedGraph(ceiling);
@@ -239,23 +242,24 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
   }
 
   private MemberSelection select(
-      Graph answer, SpResource resource, LargeProperty property, int page) {
+      SparqlClient client, Graph answer, SpResource resource, LargeProperty property, int page) {
     return MemberSelection.of(
         answer,
         resource.uri(),
         property,
-        () -> members(property, page, property.pageSize(), resource));
+        () -> members(client, property, page, property.pageSize(), resource));
   }
 
-  private Graph members(LargeProperty property, int page, int limit, SpResource resource) {
+  private Graph members(
+      SparqlClient client, LargeProperty property, int page, int limit, SpResource resource) {
     BoundedGraph members = new BoundedGraph(limit);
-    run(ListQueries.members(property, page, limit), resource, members);
+    run(client, ListQueries.members(property, page, limit), resource, members);
     return members.graph();
   }
 
-  private void run(String template, SpResource resource, BoundedGraph answer) {
+  private void run(SparqlClient client, String template, SpResource resource, BoundedGraph answer) {
     String query = fillIn(template, resource.uri());
-    pool.run(List.of(() -> read(query, resource, answer)), answer::isOverflown);
+    pool.run(List.of(() -> read(client, query, resource, answer)), answer::isOverflown);
   }
 
   /** The queries of the configuration, filled in. */
@@ -356,7 +360,8 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     return iri.toString();
   }
 
-  private void read(String query, SpResource resource, BoundedGraph description) {
+  private void read(
+      SparqlClient client, String query, SpResource resource, BoundedGraph description) {
     read(client, "endpoint '" + resource.endpoint() + "'", query, resource.uri(), description);
   }
 

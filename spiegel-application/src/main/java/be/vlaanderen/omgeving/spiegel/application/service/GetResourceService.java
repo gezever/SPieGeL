@@ -1,6 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.application.service;
 
 import be.vlaanderen.omgeving.spiegel.application.port.in.DescribedResource;
+import be.vlaanderen.omgeving.spiegel.application.port.in.GetAccessLevelUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.KnownDescription;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheEntry;
@@ -42,9 +43,9 @@ import org.apache.jena.graph.Triple;
  * links to its lists (ADR 0015), and the mark of an incomplete description (ADR 0033). A page of a
  * list is fetched and stored in the same way.
  *
- * <p>It fetches a description once per version (ADR 0020), also when several requests need it at
- * the same time. That there is nothing about a resource is stored as well; a failure never is. The
- * cache is an aid: when it fails, the description is fetched.
+ * <p>It fetches a description once per version and level (ADR 0020), also when several requests
+ * need it at the same time. That there is nothing about a resource is stored as well; a failure
+ * never is. The cache is an aid: when it fails, the description is fetched.
  */
 public class GetResourceService implements GetResourceUseCase {
 
@@ -59,16 +60,21 @@ public class GetResourceService implements GetResourceUseCase {
   private final ResourceRepository resourceRepository;
   private final CachePort cache;
   private final VersionPort versions;
+  private final GetAccessLevelUseCase levels;
 
   /** What is being fetched now, for the other requests that need it. */
   private final ConcurrentMap<CacheKey, CompletableFuture<Outcome>> inProgress =
       new ConcurrentHashMap<>();
 
   public GetResourceService(
-      ResourceRepository resourceRepository, CachePort cache, VersionPort versions) {
+      ResourceRepository resourceRepository,
+      CachePort cache,
+      VersionPort versions,
+      GetAccessLevelUseCase levels) {
     this.resourceRepository = Objects.requireNonNull(resourceRepository, "resourceRepository");
     this.cache = new ForgivingCache(cache);
     this.versions = Objects.requireNonNull(versions, "versions");
+    this.levels = Objects.requireNonNull(levels, "levels");
   }
 
   private record Outcome(CacheEntry entry, boolean fromCache) {}
@@ -76,20 +82,19 @@ public class GetResourceService implements GetResourceUseCase {
   @Override
   public Optional<KnownDescription> findKnownDescription(
       UserContext userContext, SpResource resource, Profile profile) {
-    return findKnown(userContext, resource, version -> key(resource, profile, version));
+    AccessLevel level = level(userContext, resource);
+    return findKnown(resource, version -> key(resource, profile, level, version));
   }
 
   @Override
   public Optional<KnownDescription> findKnownPage(
       UserContext userContext, SpResource resource, ListPage page) {
-    return findKnown(userContext, resource, version -> key(resource, page, version));
+    AccessLevel level = level(userContext, resource);
+    return findKnown(resource, version -> key(resource, page, level, version));
   }
 
   private Optional<KnownDescription> findKnown(
-      UserContext userContext, SpResource resource, Function<Version, CacheKey> key) {
-    if (!UserContext.ANONYMOUS.equals(userContext)) {
-      return Optional.empty();
-    }
+      SpResource resource, Function<Version, CacheKey> key) {
     Version version = versions.current(resource.endpoint());
     Optional<Outcome> stored = find(key.apply(version));
     if (stored.isPresent()) {
@@ -106,35 +111,38 @@ public class GetResourceService implements GetResourceUseCase {
   @Override
   public DescribedResource getResourceDescription(
       UserContext userContext, SpResource resource, Profile profile) {
+    AccessLevel level = level(userContext, resource);
     return get(
-        userContext,
         resource,
-        version -> key(resource, profile, version),
+        version -> key(resource, profile, level, version),
         () ->
             resourceRepository
-                .findByResource(userContext, resource, profile)
+                .findByResource(level, resource, profile)
                 .filter(found -> !found.graph().isEmpty())
                 .map(found -> complete(found, resource)));
   }
 
   @Override
   public DescribedResource getPage(UserContext userContext, SpResource resource, ListPage page) {
+    AccessLevel level = level(userContext, resource);
     return get(
-        userContext,
         resource,
-        version -> key(resource, page, version),
+        version -> key(resource, page, level, version),
         () ->
             resourceRepository
-                .findPage(userContext, resource, page)
+                .findPage(level, resource, page)
                 .map(found -> completePage(found, resource, page)));
   }
 
+  private AccessLevel level(UserContext userContext, SpResource resource) {
+    return levels.getAccessLevel(userContext, resource.endpoint());
+  }
+
   private DescribedResource get(
-      UserContext userContext,
       SpResource resource,
       Function<Version, CacheKey> key,
       Supplier<Optional<Description>> source) {
-    Outcome outcome = outcome(userContext, resource, key, source);
+    Outcome outcome = outcome(resource, key, source);
     return outcome
         .entry()
         .description()
@@ -145,38 +153,35 @@ public class GetResourceService implements GetResourceUseCase {
   }
 
   private Outcome outcome(
-      UserContext userContext,
       SpResource resource,
       Function<Version, CacheKey> keyOf,
       Supplier<Optional<Description>> source) {
     Version version = versions.current(resource.endpoint());
     Supplier<CacheEntry> entry = () -> fetch(source, version);
-    if (!UserContext.ANONYMOUS.equals(userContext)) {
-      // What this caller may see is not known here (open question 44), so it is not shared.
-      return new Outcome(entry.get(), false);
-    }
     CacheKey key = keyOf.apply(version);
     return find(key)
         .orElseGet(() -> fetchOnce(key, version.lifetime().orElse(ForgivingCache.NO_END), entry));
   }
 
-  private static CacheKey key(SpResource resource, Profile profile, Version version) {
-    return key(resource, profile.name(), null, version);
-  }
-
-  private static CacheKey key(SpResource resource, ListPage page, Version version) {
-    return key(resource, null, page.uri(), version);
+  private static CacheKey key(
+      SpResource resource, Profile profile, AccessLevel level, Version version) {
+    return key(resource, profile.name(), null, level, version);
   }
 
   private static CacheKey key(
-      SpResource resource, String profile, String pageUri, Version version) {
+      SpResource resource, ListPage page, AccessLevel level, Version version) {
+    return key(resource, null, page.uri(), level, version);
+  }
+
+  private static CacheKey key(
+      SpResource resource, String profile, String pageUri, AccessLevel level, Version version) {
     return new CacheKey(
         resource.endpoint(),
         resource.uri(),
         resource.documentUri(),
         profile,
         pageUri,
-        AccessLevel.PUBLIC,
+        level,
         version.value());
   }
 

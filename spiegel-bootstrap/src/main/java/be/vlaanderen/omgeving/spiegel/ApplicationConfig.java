@@ -4,6 +4,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterC
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlQueryRepository;
+import be.vlaanderen.omgeving.spiegel.application.port.in.GetAccessLevelUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetLabelsUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.RunSparqlQueryUseCase;
@@ -13,6 +14,7 @@ import be.vlaanderen.omgeving.spiegel.application.port.out.QueryRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort;
+import be.vlaanderen.omgeving.spiegel.application.service.GetAccessLevelService;
 import be.vlaanderen.omgeving.spiegel.application.service.GetLabelsService;
 import be.vlaanderen.omgeving.spiegel.application.service.GetResourceService;
 import be.vlaanderen.omgeving.spiegel.application.service.RunSparqlQueryService;
@@ -63,19 +65,29 @@ public class ApplicationConfig {
   }
 
   @Bean
+  GetAccessLevelUseCase getAccessLevelUseCase(ConfigurationMapper.Result configuration) {
+    return new GetAccessLevelService(ConfiguredAccess.of(configuration));
+  }
+
+  @Bean
   GetResourceUseCase getResourceUseCase(
-      ResourceRepository resourceRepository, CachePort cache, VersionPort versions) {
-    return new GetResourceService(resourceRepository, cache, versions);
+      ResourceRepository resourceRepository,
+      CachePort cache,
+      VersionPort versions,
+      GetAccessLevelUseCase levels) {
+    return new GetResourceService(resourceRepository, cache, versions, levels);
   }
 
   @Bean
-  GetLabelsUseCase getLabelsUseCase(LabelRepository labels, CachePort cache, VersionPort versions) {
-    return new GetLabelsService(labels, cache, versions);
+  GetLabelsUseCase getLabelsUseCase(
+      LabelRepository labels, CachePort cache, VersionPort versions, GetAccessLevelUseCase levels) {
+    return new GetLabelsService(labels, cache, versions, levels);
   }
 
   @Bean
-  RunSparqlQueryUseCase runSparqlQueryUseCase(QueryRepository queries) {
-    return new RunSparqlQueryService(queries);
+  RunSparqlQueryUseCase runSparqlQueryUseCase(
+      QueryRepository queries, GetAccessLevelUseCase levels) {
+    return new RunSparqlQueryService(queries, levels);
   }
 
   @Bean
