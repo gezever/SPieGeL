@@ -168,3 +168,5 @@ nav:
           - Specification: specs/010-vocabularies/spec.md
           - Plan: specs/010-vocabularies/plan.md
           - API contract: specs/010-vocabularies/contracts/api.md
+      - 011 Authentication and access levels:
+          - Specification: specs/011-access-levels/spec.md

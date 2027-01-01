@@ -113,7 +113,7 @@ Everything SPieGeL serves for a domain is an endpoint of a configured kind. See 
 
 | ID | Requirement | Priority | Phase | Source |
 |---|---|---|---|---|
-| FR-DS-01 | One or more SPARQL endpoints can be configured as named data sources. Each declares whether it enforces graph permissions per access level; one that does not may serve only one access level ([ADR 0011](../../adr/0011-query-policy.md)). | M | 1 | P, C |
+| FR-DS-01 | One or more SPARQL endpoints can be configured as named data sources. One that serves several access levels at the same address has to enforce graph permissions per account, which is checked at start-up ([ADR 0011](../../adr/0011-query-policy.md)). | M | 1 | P, C |
 | FR-DS-02 | Non-RDF sources can be published through declarative mappings: relational databases (for example PostgreSQL and Trino), and files or Web APIs in CSV, JSON or XML. A relational source that must be current is translated per request with [R2RML](https://www.w3.org/TR/r2rml/) mappings by Ontop, which SPieGeL reads as a SPARQL data source. Other sources are materialised into a store in the loading chain with [RML](https://rml.io/) mappings, which generalise R2RML. See [ADR 0009](../../adr/0009-ontop-for-relational-sources.md). | C | later | C |
 | FR-DS-03 | Elasticsearch as a data source. | W | — | C |
 

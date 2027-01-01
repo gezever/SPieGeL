@@ -96,3 +96,8 @@ The implementation includes tests with these queries and configurations. Each te
 - **The check looks for the token `SERVICE` in the parsed query** (decision 3). A trial showed that walking the algebra misses it in `ORDER BY` and inside an aggregate. The tokens come from the parser's own tokenizer, so that a comment, a text or a name does not count.
 - **Declarations of prefixes may be added to a query** (decision 8), for the configured prefixes that it uses and does not declare. Some stores refuse the query otherwise. Nothing else in a query changes.
 - **The result limit has a mark** (decision 9). Above it, the caller gets the first results, and the response says that it is incomplete.
+
+*Amended on 2027-01-01*, with [feature 011](../specs/011-access-levels/spec.md#questions-and-answers):
+
+- **A data source does not declare that it enforces graph permissions** (decisions 6 and 7). SPieGeL tries it when it starts: a data source that answers an account that does not exist, and would have to tell several levels apart by their account, stops it from starting. A declaration can be wrong, and then nobody notices.
+- **The levels are in the data source,** each with its own account, its own address, or both. A store without graph permissions thus has an address per level.

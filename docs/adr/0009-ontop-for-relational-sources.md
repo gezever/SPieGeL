@@ -41,3 +41,5 @@ Other forces:
 - Existing R2RML mappings can be used by Ontop as they are. Moving a source from translation to materialisation needs an RML processor that reads R2RML, which RMLMapper and Morph-KGC do.
 
 *Amended on 2026-12-17:* a tenant can have several SPARQL endpoints, each on a data source of its own ([ADR 0031](0031-configure-endpoints-by-kind.md)). Decision 5 therefore holds per SPARQL endpoint: each names one data source, and SPieGeL does not federate a query over several.
+
+*Amended on 2027-01-01*, with [feature 011](../specs/011-access-levels/spec.md#questions-and-answers): the access levels of an Ontop source are `levels` within one named data source, each with its own address, and not a data source per level (decision 4). Each level still has its own database account.
