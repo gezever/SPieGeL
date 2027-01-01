@@ -1,6 +1,6 @@
 # Feature 011: Authentication and access levels
 
-**Status:** Approved on 2027-01-01, with the proposed answers to the eight [questions](#questions-and-answers).
+**Status:** Approved on 2027-01-01, with the proposed answers to the eight [questions](#questions-and-answers). See the [plan](plan.md)
 **Created:** 2027-01-01
 **Branch:** `011-access-levels`
 
@@ -286,6 +286,7 @@ Recorded there on 2027-01-01. What is built follows in the requirements when the
 
 - Login, logout and changing organisation on the pages, with the header of Flux (FR-AC-01 for people in a browser). That header runs a script from another organisation, which can read the page. [Feature 006](../006-house-style/spec.md) accepts that for public data. For pages above the public level, it has to be decided again.
 - Tokens that only the identity provider can read.
+- Other ways to authenticate than a signed token, such as API keys or client certificates. The [plan](plan.md#who-the-caller-is) keeps a place for them.
 - Several identity providers for one domain.
 - A lowest level for an endpoint, such as a SPARQL endpoint for staff only.
 - HTTP Digest for a data source. Virtuoso can be set to HTTP Basic, over an encrypted connection.
