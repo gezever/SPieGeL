@@ -1,2 +1,3 @@
 org.springframework.boot.diagnostics.FailureAnalyzer=\
+be.vlaanderen.omgeving.spiegel.IgnoredAccountsFailureAnalyzer,\
 be.vlaanderen.omgeving.spiegel.UnorderedListsFailureAnalyzer

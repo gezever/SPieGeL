@@ -121,6 +121,12 @@ public class ApplicationConfig {
 
   /** Like the first reading of the data versions, it comes before the first request. */
   @Bean(initMethod = "verify")
+  AccountVerifier accountVerifier(ConfigurationMapper.Result configuration) {
+    return new AccountVerifier(configuration.dataSources());
+  }
+
+  /** So does this. */
+  @Bean(initMethod = "verify")
   ListOrderVerifier listOrderVerifier(ConfigurationMapper.Result configuration) {
     return new ListOrderVerifier(configuration.dataSources());
   }

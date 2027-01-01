@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -82,13 +83,24 @@ final class SparqlClient {
    */
   SparqlClient(SparqlEndpointConfiguration configuration, AccessLevel level) {
     // The public level is the usual one, and goes without saying
-    this.dataSource =
+    this(
         "'%s'%s"
             .formatted(
                 configuration.name(),
-                level == AccessLevel.PUBLIC ? "" : " (level '" + level.id() + "')");
-    this.access = configuration.levels().get(level);
-    this.timeout = configuration.timeout();
+                level == AccessLevel.PUBLIC ? "" : " (level '" + level.id() + "')"),
+        configuration.levels().get(level),
+        configuration.timeout());
+  }
+
+  /**
+   * @param dataSource what the data source is called in messages
+   * @param access its address, and the account to send
+   * @param timeout how long to wait for the answer to one query
+   */
+  SparqlClient(String dataSource, SourceAccess access, Duration timeout) {
+    this.dataSource = dataSource;
+    this.access = access;
+    this.timeout = timeout;
     // Without redirects, so that SPieGeL only contacts the configured address (NFR-SEC-06)
     this.httpClient =
         HttpClient.newBuilder()
@@ -124,14 +136,35 @@ final class SparqlClient {
       List<Map.Entry<String, String>> parameters,
       String accept,
       AnswerReader reader) {
-    Future<?> answer =
-        executor.submit(
-            () -> {
-              send(purpose, request(parameters, accept), reader);
-              return null;
-            });
+    inTime(
+        purpose,
+        () -> {
+          send(purpose, request(parameters, accept), reader);
+          return null;
+        });
+  }
+
+  /**
+   * Runs a query only to see whether the data source answers it.
+   *
+   * @return the HTTP status, whatever it is
+   * @throws SourceFailedException if there is no answer
+   */
+  int status(String purpose, String query, String accept) {
+    return inTime(
+        purpose,
+        () -> {
+          HttpResponse<InputStream> response =
+              exchange(request(List.of(Map.entry("query", query)), accept));
+          response.body().close();
+          return response.statusCode();
+        });
+  }
+
+  private <T> T inTime(String purpose, Callable<T> question) {
+    Future<T> answer = executor.submit(question);
     try {
-      answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+      return answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
     } catch (TimeoutException e) {
       throw tooLate(purpose);
     } catch (ExecutionException e) {
