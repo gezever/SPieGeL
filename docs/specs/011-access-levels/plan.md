@@ -142,6 +142,27 @@ One check takes 0.03 ms, once the keys are there.
 - **With the chosen domain and application,** in a test environment. What is learned there about the real tokens can still change the configuration.
 - Criteria: AC-4.2.
 
+**Tried on 2027-01-02,** with tokens from Keycloak 26.4, and the same data and accounts in both stores:
+
+| What | What it showed |
+|---|---|
+| Fuseki 6.2 and Virtuoso 7.2, with an account per level | each level got its own data, in descriptions, pages and query results. With `/sparql` of Virtuoso, which ignores accounts, SPieGeL did not start, and said why |
+| A container without root, with a read-only file system, 512 MB of memory and a file per secret | SPieGeL started in 1.3 seconds, and each level had its account |
+| The keys at another address than the issuer | read there, and the issuer in the token was still required |
+| Keycloak stopped | anonymous callers noticed nothing |
+| Chromium and Firefox | a script of another site could send a token. Who logged in or out at a gateway saw the page of their new level |
+
+**The speed,** with the executable jar and Virtuoso on one laptop, four clients at the same time and 2,000 invented resources. NFR-PERF-01 asks for a p95 of 50 ms from the cache, and of 500 ms without it:
+
+| | Without a token | With a token |
+|---|---|---|
+| Turtle, from the cache | median 0.2 to 0.3 ms, p95 0.5 ms | median 0.3 ms, p95 0.5 ms |
+| Turtle, not in the cache | median 4.0 ms, p95 5.3 ms | median 4.7 ms, p95 6.4 ms |
+| HTML, from the cache | median 0.4 to 0.5 ms, p95 1.0 ms | median 0.5 to 0.6 ms, p95 1.0 ms |
+| HTML, not in the cache | median 4.5 ms, p95 6.0 ms | median 5.5 ms, p95 10.5 ms |
+
+**Still to do:** the reviews, and the trial with the chosen domain and application.
+
 ## Which test proves what
 
 | Criteria | Test |
@@ -152,6 +173,7 @@ One check takes 0.03 ms, once the keys are there.
 | AC-4.1, AC-5.5 | a comparison with what was there before, and all present tests unchanged |
 | AC-4.3, AC-4.4, AC-4.6 | the tests of the configuration, and over HTTP |
 | AC-5.1 to 5.4 | the tests of the token check, and over HTTP |
+| AC-1.9 and AC-2.3, once more | a test in real browsers |
 | AC-4.2, AC-4.5, AC-4.7 | by hand, with containers |
 
 ## Risks

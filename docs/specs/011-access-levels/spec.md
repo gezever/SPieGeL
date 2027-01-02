@@ -1,6 +1,6 @@
 # Feature 011: Authentication and access levels
 
-**Status:** Approved on 2027-01-01, with the proposed answers to the eight [questions](#questions-and-answers). See the [plan](plan.md)
+**Status:** Approved on 2027-01-01, with the proposed answers to the eight [questions](#questions-and-answers). See the [plan](plan.md). Built on 2027-01-02. The trial with the chosen domain is [still to come](plan.md#6-try-it-for-real-and-close)
 **Created:** 2027-01-01
 **Branch:** `011-access-levels`
 
@@ -126,15 +126,15 @@ SPieGeL, as it is today, ran in a container with the restrictions that are usual
 
 **Acceptance Criteria:**
 
-- [ ] **AC-1.1** Given a resource with public and internal triples When a caller with a role for `internal` asks for it Then the description has both, in every format
-- [ ] **AC-1.2** Given the same resource When a caller without a token asks for it Then the description has the public triples only
-- [ ] **AC-1.3** Given a caller whose roles give several levels When they ask for a resource Then the highest applies
-- [ ] **AC-1.4** Given a valid token, for the right audience, but without a role that the domain knows When the caller asks for a resource Then they get what the public gets
-- [ ] **AC-1.5** Given a data source without settings for the level of a caller When that caller asks for a resource Then the nearest lower level of that data source applies, and never a higher one
-- [ ] **AC-1.6** Given a [list in pages](../004-paged-lists/spec.md) or a [vocabulary](../010-vocabularies/spec.md) When callers of different levels ask for it Then each gets the members, labels and terms of their level, and links to the pages that they have
-- [ ] **AC-1.7** Given a [SPARQL endpoint](../008-sparql-endpoint/spec.md) When callers of different levels send the same query Then it runs with the account of each one's level
-- [ ] **AC-1.8** Given the roles of one domain When a caller with such a role uses another domain of the same SPieGeL Then only the roles of that other domain count there
-- [ ] **AC-1.9** Given a person who logs in or out at a gateway that adds the token When they open a page in HTML that they saw just before Then they see it at their new level, and not the page that the browser had kept
+- [x] **AC-1.1** Given a resource with public and internal triples When a caller with a role for `internal` asks for it Then the description has both, in every format
+- [x] **AC-1.2** Given the same resource When a caller without a token asks for it Then the description has the public triples only
+- [x] **AC-1.3** Given a caller whose roles give several levels When they ask for a resource Then the highest applies
+- [x] **AC-1.4** Given a valid token, for the right audience, but without a role that the domain knows When the caller asks for a resource Then they get what the public gets
+- [x] **AC-1.5** Given a data source without settings for the level of a caller When that caller asks for a resource Then the nearest lower level of that data source applies, and never a higher one
+- [x] **AC-1.6** Given a [list in pages](../004-paged-lists/spec.md) or a [vocabulary](../010-vocabularies/spec.md) When callers of different levels ask for it Then each gets the members, labels and terms of their level, and links to the pages that they have
+- [x] **AC-1.7** Given a [SPARQL endpoint](../008-sparql-endpoint/spec.md) When callers of different levels send the same query Then it runs with the account of each one's level
+- [x] **AC-1.8** Given the roles of one domain When a caller with such a role uses another domain of the same SPieGeL Then only the roles of that other domain count there
+- [x] **AC-1.9** Given a person who logs in or out at a gateway that adds the token When they open a page in HTML that they saw just before Then they see it at their new level, and not the page that the browser had kept
 
 ### Story 2: Read data from an application
 
@@ -142,11 +142,11 @@ SPieGeL, as it is today, ran in a container with the restrictions that are usual
 
 **Acceptance Criteria:**
 
-- [ ] **AC-2.1** Given a token that the identity provider gave to a system instead of a person When the application sends it Then it works in the same way
-- [ ] **AC-2.2** Given a token that has expired, is damaged, has a wrong signature, or comes from another issuer or for another audience When a client sends it Then the answer is `401` as `application/problem+json`, with `WWW-Authenticate: Bearer error="invalid_token"`, **also for data that is public**
-- [ ] **AC-2.3** Given a script on another site When it sends a token Then the browser allows the request, and the script can read the answer
-- [ ] **AC-2.4** Given a token in the query string or in a form When a client sends it Then it is not used, and the caller is anonymous
-- [ ] **AC-2.5** Given two clients behind the same address with their own token When one reaches its limit Then the other does not
+- [x] **AC-2.1** Given a token that the identity provider gave to a system instead of a person When the application sends it Then it works in the same way
+- [x] **AC-2.2** Given a token that has expired, is damaged, has a wrong signature, or comes from another issuer or for another audience When a client sends it Then the answer is `401` as `application/problem+json`, with `WWW-Authenticate: Bearer error="invalid_token"`, **also for data that is public**
+- [x] **AC-2.3** Given a script on another site When it sends a token Then the browser allows the request, and the script can read the answer
+- [x] **AC-2.4** Given a token in the query string or in a form When a client sends it Then it is not used, and the caller is anonymous
+- [x] **AC-2.5** Given two clients behind the same address with their own token When one reaches its limit Then the other does not
 
 ### Story 3: Trust that data does not leak
 
@@ -154,14 +154,14 @@ SPieGeL, as it is today, ran in a container with the restrictions that are usual
 
 **Acceptance Criteria:**
 
-- [ ] **AC-3.1** Given a description that is stored for one level When a caller of another level asks for the same URL Then they never get the stored one, whichever of the two comes first, and also when both ask at the same time
-- [ ] **AC-3.2** Given an entity tag from one level When a client sends it with a request of another level Then the answer is not `304`
-- [ ] **AC-3.3** Given an answer above the public level, also a `404` or an error When it is sent Then it has `Cache-Control: private` or stricter
-- [ ] **AC-3.4** Given any answer of a domain with `access` When it is sent Then `Vary` names `Authorization`
-- [ ] **AC-3.5** Given a resource of which a caller may see nothing When they ask for it Then the answer is the same `404` as for one that does not exist, in its headers too. There is no `403`, and no hint that a token would help
-- [ ] **AC-3.6** Given a store that answers with an account that does not exist When SPieGeL starts with that store for more than one level Then it does not start, and says that the store ignores accounts
-- [ ] **AC-3.7** Given the log and the metrics When callers with a token use SPieGeL Then these hold no token, name or other identifier of a caller. The log has the level, and a keyed hash of who it was (NFR-PRIV-02)
-- [ ] **AC-3.8** Given a page in HTML When a caller above the public level asks for it Then it shows what the description of their level holds. Every answer above the public level asks search engines to leave it out (FR-HTML-16)
+- [x] **AC-3.1** Given a description that is stored for one level When a caller of another level asks for the same URL Then they never get the stored one, whichever of the two comes first, and also when both ask at the same time
+- [x] **AC-3.2** Given an entity tag from one level When a client sends it with a request of another level Then the answer is not `304`
+- [x] **AC-3.3** Given an answer above the public level, also a `404` or an error When it is sent Then it has `Cache-Control: private` or stricter
+- [x] **AC-3.4** Given any answer of a domain with `access` When it is sent Then `Vary` names `Authorization`
+- [x] **AC-3.5** Given a resource of which a caller may see nothing When they ask for it Then the answer is the same `404` as for one that does not exist, in its headers too. There is no `403`, and no hint that a token would help
+- [x] **AC-3.6** Given a store that answers with an account that does not exist When SPieGeL starts with that store for more than one level Then it does not start, and says that the store ignores accounts
+- [x] **AC-3.7** Given the log and the metrics When callers with a token use SPieGeL Then these hold no token, name or other identifier of a caller. The log has the level, and a keyed hash of who it was (NFR-PRIV-02)
+- [x] **AC-3.8** Given a page in HTML When a caller above the public level asks for it Then it shows what the description of their level holds. Every answer above the public level asks search engines to leave it out (FR-HTML-16)
 
 ### Story 4: Configure it per domain
 
@@ -169,13 +169,13 @@ SPieGeL, as it is today, ran in a container with the restrictions that are usual
 
 **Acceptance Criteria:**
 
-- [ ] **AC-4.1** Given a domain without `access` When a client sends any `Authorization` header, valid or not Then the answer is the same as today, in its headers too
-- [ ] **AC-4.2** Given a data source on Virtuoso or Fuseki, with an account per level and HTTP Basic When SPieGeL reads from it Then each level gets its own data
-- [ ] **AC-4.3** Given a level without permissions of its own in the store, but with a store of its own When it has another `url` Then SPieGeL reads that level from there
-- [ ] **AC-4.4** Given a wrong configuration, such as an unknown level or identity provider, no audience, two levels with the same address and account, or a key without an account When SPieGeL starts Then it does not start, and names every mistake
-- [ ] **AC-4.5** Given SPieGeL in a container without root, with a read-only file system and with a file per secret When it starts Then each level has its account, and the configuration itself holds no secret
-- [ ] **AC-4.6** Given an identity provider whose keys have another address inside the network than its issuer When `keys` is set Then SPieGeL reads them there, and still requires the issuer in the token
-- [ ] **AC-4.7** Given somebody who starts SPieGeL for local development When they follow the README Then they can get a token and see a resource at two levels
+- [x] **AC-4.1** Given a domain without `access` When a client sends any `Authorization` header, valid or not Then the answer is the same as today, in its headers too
+- [x] **AC-4.2** Given a data source on Virtuoso or Fuseki, with an account per level and HTTP Basic When SPieGeL reads from it Then each level gets its own data
+- [x] **AC-4.3** Given a level without permissions of its own in the store, but with a store of its own When it has another `url` Then SPieGeL reads that level from there
+- [x] **AC-4.4** Given a wrong configuration, such as an unknown level or identity provider, no audience, two levels with the same address and account, or a key without an account When SPieGeL starts Then it does not start, and names every mistake
+- [x] **AC-4.5** Given SPieGeL in a container without root, with a read-only file system and with a file per secret When it starts Then each level has its account, and the configuration itself holds no secret
+- [x] **AC-4.6** Given an identity provider whose keys have another address inside the network than its issuer When `keys` is set Then SPieGeL reads them there, and still requires the issuer in the token
+- [x] **AC-4.7** Given somebody who starts SPieGeL for local development When they follow the README Then they can get a token and see a resource at two levels
 
 ### Story 5: Keep the service up
 
@@ -183,11 +183,11 @@ SPieGeL, as it is today, ran in a container with the restrictions that are usual
 
 **Acceptance Criteria:**
 
-- [ ] **AC-5.1** Given an identity provider that does not answer When SPieGeL starts Then it starts with a warning, and anonymous callers notice nothing
-- [ ] **AC-5.2** Given the same, and keys that SPieGeL has not read yet When a caller sends a token Then the answer is `503` with `Retry-After`, and not the public data
-- [ ] **AC-5.3** Given keys that SPieGeL has read When the identity provider stops answering Then tokens signed with those keys go on working
-- [ ] **AC-5.4** Given an identity provider that signs with a new key When a caller sends a token with it Then it works without a restart. Tokens with made-up keys do not make SPieGeL ask for the keys each time
-- [ ] **AC-5.5** Given URLs that work today, such as those with `%2F` or `%25`, and queries with `POST` When this feature is there Then they give the same answer as before, without a cookie
+- [x] **AC-5.1** Given an identity provider that does not answer When SPieGeL starts Then it starts with a warning, and anonymous callers notice nothing
+- [x] **AC-5.2** Given the same, and keys that SPieGeL has not read yet When a caller sends a token Then the answer is `503` with `Retry-After`, and not the public data
+- [x] **AC-5.3** Given keys that SPieGeL has read When the identity provider stops answering Then tokens signed with those keys go on working
+- [x] **AC-5.4** Given an identity provider that signs with a new key When a caller sends a token with it Then it works without a restart. Tokens with made-up keys do not make SPieGeL ask for the keys each time
+- [x] **AC-5.5** Given URLs that work today, such as those with `%2F` or `%25`, and queries with `POST` When this feature is there Then they give the same answer as before, without a cookie
 
 ## Functional Requirements
 
