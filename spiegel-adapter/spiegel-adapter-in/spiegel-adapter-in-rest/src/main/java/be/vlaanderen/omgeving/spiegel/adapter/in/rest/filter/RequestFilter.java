@@ -1,5 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper.TenantFinder;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.RequestDispatcher;
@@ -38,12 +40,8 @@ public class RequestFilter extends OncePerRequestFilter {
   private static final String FAILURE = RequestFilter.class.getName() + ".failure";
   private static final String FIELDS = RequestFilter.class.getName() + ".fields";
 
-  /** The headers that let scripts of other sites read a response. */
-  public static final Map<String, String> CORS =
-      Map.of(
-          HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*",
-          HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
-              "Link, Location, Content-Location, ETag, Retry-After");
+  /** The headers that scripts of other sites can read, next to those that they always can. */
+  private static final String EXPOSED = "Link, Location, Content-Location, ETag, Retry-After";
 
   /** Stands in the log for the name of a parameter that SPieGeL does not know. */
   private static final String UNKNOWN = "*";
@@ -58,6 +56,29 @@ public class RequestFilter extends OncePerRequestFilter {
   /** The query parameters whose value may be logged (ADR 0018). */
   private static final Set<String> LOGGED_VALUES =
       Set.of("_format", "_profile", "_page", "_property", "_inverse");
+
+  private final TenantFinder tenants;
+
+  RequestFilter(TenantFinder tenants) {
+    this.tenants = tenants;
+  }
+
+  /**
+   * Sets what every response has, whatever comes of it: the headers that let scripts of other sites
+   * read it, and that it depends on who the caller is, if that can be so.
+   *
+   * @param tenant the tenant of the request, or {@code null} if there is none
+   */
+  public static void setHeaders(HttpServletResponse response, TenantConfiguration tenant) {
+    boolean hasAccess = tenant != null && tenant.hasAccess();
+    response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+    response.setHeader(
+        HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+        hasAccess ? EXPOSED + ", " + HttpHeaders.WWW_AUTHENTICATE : EXPOSED);
+    if (hasAccess && !response.getHeaders(HttpHeaders.VARY).contains(HttpHeaders.AUTHORIZATION)) {
+      response.addHeader(HttpHeaders.VARY, HttpHeaders.AUTHORIZATION);
+    }
+  }
 
   /** The identifier of a request, as a {@code urn:uuid:} URI. It is also in the log. */
   public static String identifier(HttpServletRequest request) {
@@ -115,12 +136,16 @@ public class RequestFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     long start = System.nanoTime();
-    CORS.forEach(response::setHeader);
+    TenantConfiguration tenant = tenants.find(request).orElse(null);
+    setHeaders(response, tenant);
     boolean answered = false;
     try {
       if (CorsUtils.isPreFlightRequest(request)) {
         response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, POST");
-        response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "*");
+        // Browsers do not count this one under "*"
+        response.setHeader(
+            HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+            tenant != null && tenant.hasAccess() ? "*, " + HttpHeaders.AUTHORIZATION : "*");
         response.setStatus(HttpServletResponse.SC_NO_CONTENT);
       } else {
         chain.doFilter(request, response);

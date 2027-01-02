@@ -1,5 +1,6 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.authentication.Caller;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
@@ -25,13 +26,14 @@ final class Redirects {
    *     send
    * @throws ProblemException if the location is too long
    */
-  static ResponseEntity.HeadersBuilder<?> to(String location, TenantConfiguration tenant) {
+  static ResponseEntity.HeadersBuilder<?> to(
+      String location, TenantConfiguration tenant, Caller caller) {
     if (location.length() > MAX_LENGTH) {
       throw new ProblemException(
           ProblemType.INVALID_REQUEST, "The URL to redirect to would be too long.");
     }
     return ResponseEntity.status(HttpStatus.SEE_OTHER)
-        .cacheControl(CacheControl.maxAge(tenant.maxAge()).cachePublic())
+        .cacheControl(caller.shared(CacheControl.maxAge(tenant.maxAge())))
         .header(HttpHeaders.LOCATION, location);
   }
 }

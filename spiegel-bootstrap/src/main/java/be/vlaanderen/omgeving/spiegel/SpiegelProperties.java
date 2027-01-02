@@ -275,6 +275,7 @@ public record SpiegelProperties(
    * @param profiles the profile {@code default}, to replace the queries that SPieGeL ships
    * @param endpoints the endpoints by name; without any, the tenant gets the default endpoints
    * @param jsonLd the contexts for JSON-LD; optional
+   * @param access who sees more than what is public; without it, nobody does
    */
   public record Tenant(
       TextPerLanguage name,
@@ -284,6 +285,7 @@ public record SpiegelProperties(
       Map<String, @Valid Profile> profiles,
       Map<String, @Valid Endpoint> endpoints,
       @Valid JsonLd jsonLd,
+      @Valid Access access,
       @Positive(message = POSITIVE) Integer maxTriples,
       @Positive(message = POSITIVE) Integer maxResults,
       Duration maxAge,
@@ -300,6 +302,18 @@ public record SpiegelProperties(
     public Tenant {
       profiles = copy(profiles);
       endpoints = copy(endpoints);
+    }
+  }
+
+  /**
+   * @param identityProvider the name of what issues the tokens of its callers
+   * @param roles the access level that each role gives, by the name of the role
+   */
+  public record Access(
+      @NotBlank(message = REQUIRED) String identityProvider, Map<String, String> roles) {
+
+    public Access {
+      roles = copy(roles);
     }
   }
 

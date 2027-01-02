@@ -32,6 +32,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Role;
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -48,8 +49,8 @@ public class ApplicationConfig {
   /** Spring Boot finds this validator by the name of the bean. */
   @Bean(EnableConfigurationProperties.VALIDATOR_BEAN_NAME)
   @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-  static ConfigurationValidator configurationValidator() {
-    return new ConfigurationValidator();
+  static ConfigurationValidator configurationValidator(ConfigurableEnvironment environment) {
+    return new ConfigurationValidator(environment);
   }
 
   @Bean
@@ -117,6 +118,13 @@ public class ApplicationConfig {
             .findFirst()
             .orElse("development");
     return new TenantVersions(configuration, spiegelVersion, scheduler);
+  }
+
+  /** The keys are read before the first request too. */
+  @Bean(initMethod = "start")
+  ConfiguredAuthenticators authenticators(
+      ConfigurationMapper.Result configuration, TaskScheduler scheduler) {
+    return new ConfiguredAuthenticators(configuration, scheduler);
   }
 
   /** Like the first reading of the data versions, it comes before the first request. */

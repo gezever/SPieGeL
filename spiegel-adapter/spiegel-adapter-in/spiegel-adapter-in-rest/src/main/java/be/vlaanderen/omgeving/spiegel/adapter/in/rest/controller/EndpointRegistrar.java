@@ -92,11 +92,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
     switch (endpoint) {
       case Redirect redirect -> {
         for (EndpointRoute route : routes(tenant, redirect)) {
-          register(
-              tenant,
-              route.pattern(),
-              new RedirectController(route, redirect.location()),
-              REDIRECT);
+          register(tenant, route.pattern(), new RedirectController(route, redirect), REDIRECT);
         }
       }
       case Document document -> {
@@ -115,13 +111,7 @@ class EndpointRegistrar implements SmartInitializingSingleton {
             tenant,
             route.pattern(),
             new SparqlController(
-                route,
-                sparql,
-                runQuery,
-                graphs,
-                running,
-                configuration.queryHash(),
-                largeResponses),
+                route, sparql, runQuery, graphs, running, configuration.hashes(), largeResponses),
             QUERY);
       }
     }

@@ -13,8 +13,11 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -27,6 +30,7 @@ import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.query.QueryParseException;
 import org.apache.jena.query.ResultSetFormatter;
 import org.apache.jena.rdf.model.Model;
+import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RDFLanguages;
 import org.springframework.http.MediaType;
@@ -44,6 +48,7 @@ final class StubSparqlEndpoint {
   private static final String AUTHORISATION = "Basic cmVhZGVyOnMzY3JldA==";
 
   private final Model data = RDFDataMgr.loadModel("data.ttl");
+  private final Map<String, Model> byAccount = new ConcurrentHashMap<>();
   private final List<String> queries = new CopyOnWriteArrayList<>();
   private final List<String> forms = new CopyOnWriteArrayList<>();
   private final AtomicInteger cutOff = new AtomicInteger();
@@ -108,6 +113,16 @@ final class StubSparqlEndpoint {
             answer(exchange, 200, "text/turtle", new byte[0]);
           }
         });
+    handle(
+        "/levels",
+        exchange -> {
+          Model own = byAccount.get(account(exchange));
+          if (own == null) {
+            answer(exchange, 401, "text/plain", SECRET.getBytes());
+          } else {
+            runQuery(exchange, UnaryOperator.identity(), own);
+          }
+        });
     handle("/numbers/nt", exchange -> sendNumbers(exchange, "application/n-triples"));
     handle("/numbers/ttl", exchange -> sendNumbers(exchange, "text/turtle"));
     handle("/numbers/rdf", exchange -> sendNumbers(exchange, "application/rdf+xml"));
@@ -149,6 +164,22 @@ final class StubSparqlEndpoint {
   /** The data of {@code /sparql}, to add to before the first query. */
   Model data() {
     return data;
+  }
+
+  /** What an account sees at {@code /levels}, where any other account gets {@code 401}. */
+  Model data(String account) {
+    return byAccount.computeIfAbsent(account, any -> ModelFactory.createDefaultModel());
+  }
+
+  /** The name of the account of a request, or an empty text. */
+  static String account(HttpExchange exchange) {
+    String header = exchange.getRequestHeaders().getFirst("Authorization");
+    return header == null
+        ? ""
+        : new String(
+                Base64.getDecoder().decode(header.substring("Basic ".length())),
+                StandardCharsets.UTF_8)
+            .split(":")[0];
   }
 
   /** Makes {@code /scripted} answer with this. */
@@ -356,6 +387,11 @@ final class StubSparqlEndpoint {
 
   /** Runs a query on the data, after a change. What makes the change can also wait. */
   void runQuery(HttpExchange exchange, UnaryOperator<String> change) throws IOException {
+    runQuery(exchange, change, data);
+  }
+
+  private void runQuery(HttpExchange exchange, UnaryOperator<String> change, Model data)
+      throws IOException {
     String query = change.apply(query(exchange));
     queries.add(query);
     MediaType type = preferred(exchange);

@@ -1,5 +1,6 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,16 +21,25 @@ final class EntityTag {
    * Returns a weak tag, because two nodes can write the same graph in another order. It is a hash,
    * so that it does not show the version.
    *
+   * @param level the access level of the description, which is not the same at every level
    * @param part what of the resource it is: the name of a profile, or the URI of a page
    * @param pageVersion the version of what only HTML shows, such as labels from files
    */
   static ETag of(
-      String version, SpResource resource, String part, Format format, String pageVersion) {
+      String version,
+      AccessLevel level,
+      SpResource resource,
+      String part,
+      Format format,
+      String pageVersion) {
     // The version is the only part that can hold a line break, so it comes last.
     String parts =
         String.join(
             "\n",
-            format.mediaType() + (format == Format.HTML ? " " + pageVersion : ""),
+            // Nothing for the public level, so that its tags stay as they were
+            (level == AccessLevel.PUBLIC ? "" : level.id() + "\n")
+                + format.mediaType()
+                + (format == Format.HTML ? " " + pageVersion : ""),
             part,
             resource.uri(),
             resource.documentUri(),

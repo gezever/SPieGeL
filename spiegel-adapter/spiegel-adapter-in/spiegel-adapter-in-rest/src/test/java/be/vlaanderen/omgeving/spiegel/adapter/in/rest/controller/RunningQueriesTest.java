@@ -3,7 +3,7 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.QueryHash;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.KeyedHash;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.RetryLaterException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -79,12 +79,12 @@ class RunningQueriesTest {
   @Test
   @DisplayName("AC-5.10 hashes can be compared with the same secret only")
   void hashesQueries() {
-    QueryHash hash = QueryHash.of("secret");
+    KeyedHash hash = KeyedHash.of("secret");
     assertThat(hash.hash("ASK {}")).matches("[0-9a-f]{64}").isEqualTo(hash.hash("ASK {}"));
-    assertThat(QueryHash.of("secret").hash("ASK {}")).isEqualTo(hash.hash("ASK {}"));
+    assertThat(KeyedHash.of("secret").hash("ASK {}")).isEqualTo(hash.hash("ASK {}"));
     assertThat(hash.hash("ASK { }")).isNotEqualTo(hash.hash("ASK {}"));
     for (String none : new String[] {null, "", " "}) {
-      assertThat(QueryHash.of(none).hash("ASK {}")).isNotEqualTo(QueryHash.of(none).hash("ASK {}"));
+      assertThat(KeyedHash.of(none).hash("ASK {}")).isNotEqualTo(KeyedHash.of(none).hash("ASK {}"));
     }
   }
 }

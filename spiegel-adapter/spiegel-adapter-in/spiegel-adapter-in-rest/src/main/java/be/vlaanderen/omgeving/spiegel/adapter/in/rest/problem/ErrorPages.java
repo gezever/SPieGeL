@@ -35,12 +35,8 @@ class ErrorPages {
     this.pages = pages;
   }
 
-  /** The tenant of a request, also if Tomcat could not read all of it. */
   Optional<TenantConfiguration> tenant(HttpServletRequest request) {
-    String path = RequestFilter.path(request);
-    return request.getServerName() == null || path == null
-        ? Optional.empty()
-        : tenants.find(request.getServerName(), path);
+    return tenants.find(request);
   }
 
   /**

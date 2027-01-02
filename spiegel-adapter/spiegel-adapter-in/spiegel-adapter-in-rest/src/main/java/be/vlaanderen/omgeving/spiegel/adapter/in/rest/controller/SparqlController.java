@@ -1,7 +1,8 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.authentication.Caller;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Sparql;
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.QueryHash;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.KeyedHash;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
@@ -11,7 +12,6 @@ import be.vlaanderen.omgeving.spiegel.model.PreparedQuery;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult.Triples;
 import be.vlaanderen.omgeving.spiegel.model.SparqlQuery;
-import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
@@ -42,7 +42,7 @@ final class SparqlController implements EndpointController {
   private final RunSparqlQueryUseCase runQuery;
   private final GraphWriter graphs;
   private final RunningQueries running;
-  private final QueryHash queryHash;
+  private final KeyedHash hashes;
   private final LargeResponses largeResponses;
   private final List<Format> graphFormats;
   private final QueryResult description;
@@ -53,14 +53,14 @@ final class SparqlController implements EndpointController {
       RunSparqlQueryUseCase runQuery,
       GraphWriter graphs,
       RunningQueries running,
-      QueryHash queryHash,
+      KeyedHash hashes,
       LargeResponses largeResponses) {
     this.route = route;
     this.endpoint = endpoint;
     this.runQuery = runQuery;
     this.graphs = graphs;
     this.running = running;
-    this.queryHash = queryHash;
+    this.hashes = hashes;
     this.largeResponses = largeResponses;
     this.graphFormats =
         Format.of(route.tenant()).stream().filter(format -> format != Format.HTML).toList();
@@ -74,6 +74,11 @@ final class SparqlController implements EndpointController {
   @Override
   public EndpointRoute route() {
     return route;
+  }
+
+  @Override
+  public String key() {
+    return endpoint.key();
   }
 
   @Override
@@ -100,9 +105,9 @@ final class SparqlController implements EndpointController {
   }
 
   private PreparedQuery prepare(ServletWebRequest request, SparqlQuery query) {
-    RequestFilter.addToLog(
-        request.getRequest(), "spiegel.query_hash", queryHash.hash(query.text()));
-    PreparedQuery prepared = runQuery.prepare(UserContext.ANONYMOUS, endpoint.key(), query);
+    RequestFilter.addToLog(request.getRequest(), "spiegel.query_hash", hashes.hash(query.text()));
+    PreparedQuery prepared =
+        runQuery.prepare(Caller.of(request.getRequest()).user(), endpoint.key(), query);
     RequestFilter.addToLog(
         request.getRequest(),
         "spiegel.query_form",
@@ -113,7 +118,7 @@ final class SparqlController implements EndpointController {
   private QueryResult run(ServletWebRequest request, PreparedQuery query) {
     QueryResult result =
         running.run(
-            ClientAddress.of(request.getRequest().getRemoteAddr()),
+            Caller.of(request.getRequest()).client(),
             route.tenant().name(),
             endpoint.maxConcurrent(),
             query::run);
@@ -133,7 +138,7 @@ final class SparqlController implements EndpointController {
       byte[] body = write(result, format);
       if (body != null) {
         largeResponses.hold(request.getRequest(), body);
-        return response(result, negotiated, format).body(body);
+        return response(Caller.of(request.getRequest()), result, negotiated, format).body(body);
       }
     }
     ProblemException problem =
@@ -169,13 +174,13 @@ final class SparqlController implements EndpointController {
   }
 
   private ResponseEntity.BodyBuilder response(
-      QueryResult result, boolean negotiated, NegotiableFormat format) {
+      Caller caller, QueryResult result, boolean negotiated, NegotiableFormat format) {
     String path = endpoint.path().toString();
     String fileName = path.substring(path.lastIndexOf('/') + 1) + "." + format.extension();
     ResponseEntity.BodyBuilder response =
         ResponseEntity.ok()
             .contentType(format.contentType())
-            .cacheControl(CacheControl.noCache())
+            .cacheControl(caller.own(CacheControl.noCache()))
             .header(
                 HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.inline().filename(fileName).build().toString());

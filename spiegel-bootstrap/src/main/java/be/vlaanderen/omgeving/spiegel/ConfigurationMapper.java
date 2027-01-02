@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel;
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.DEFAULT_PROFILE;
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.SHIPPED;
 
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Access;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Account;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataSource;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Describes;
@@ -15,11 +16,11 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.authentication.token.IdentityProvider;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.KeyedHash;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.LocationTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PageConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PagedProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.QueryHash;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
@@ -46,6 +47,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,6 +56,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -112,6 +115,7 @@ final class ConfigurationMapper {
    * The configuration of the adapters.
    *
    * @param identityProviders the identity providers by their name
+   * @param levelsByRole the level that each role gives, by the name of the tenant
    * @param settings the settings of each tenant for the cache and the limits, by its name
    * @param nodes the number of nodes that share the limits per client
    * @param cacheSize the number of triples that the cache may hold, per node
@@ -123,6 +127,7 @@ final class ConfigurationMapper {
       RestAdapterConfiguration rest,
       List<SparqlEndpointConfiguration> dataSources,
       Map<String, IdentityProvider> identityProviders,
+      Map<String, Map<String, AccessLevel>> levelsByRole,
       Map<String, TenantSettings> settings,
       int nodes,
       long cacheSize,
@@ -175,14 +180,79 @@ final class ConfigurationMapper {
                     settings.resolve(tenant, dataSourcesByName.get(tenant.defaultDataSource()))));
     return new Result(
         new RestAdapterConfiguration(
-            tenants, settings.sharedMaxAge(), QueryHash.of(properties.queryLogSecret())),
+            tenants, settings.sharedMaxAge(), KeyedHash.of(properties.queryLogSecret())),
         List.copyOf(dataSources),
         identityProviders(),
+        levelsByRole(tenants, dataSources),
         Map.copyOf(tenantSettings),
         properties.nodes(),
         properties.cacheSize(),
         List.copyOf(violations),
         List.copyOf(warnings));
+  }
+
+  private Map<String, Map<String, AccessLevel>> levelsByRole(
+      List<TenantConfiguration> tenants, List<SparqlEndpointConfiguration> dataSources) {
+    Map<String, Map<String, AccessLevel>> byTenant = new HashMap<>();
+    for (TenantConfiguration tenant : tenants) {
+      Access access = properties.tenants().get(tenant.name()).access();
+      if (access == null) {
+        continue;
+      }
+      String where = "tenant '" + tenant.name() + "'";
+      if (access.identityProvider() != null
+          && !properties.identityProviders().containsKey(access.identityProvider())) {
+        violations.add(
+            "%s: the identity provider '%s' is not configured"
+                .formatted(where, access.identityProvider()));
+      }
+      Map<String, AccessLevel> roles = new HashMap<>();
+      access
+          .roles()
+          .forEach(
+              (role, id) -> {
+                AccessLevel level =
+                    levelAbovePublic("%s: the level of role '%s'".formatted(where, role), id);
+                if (level != null) {
+                  roles.put(role, level);
+                }
+              });
+      warnAboutRoles(where, roles, levels(tenant, dataSources));
+      byTenant.put(tenant.name(), Map.copyOf(roles));
+    }
+    return Map.copyOf(byTenant);
+  }
+
+  /** The levels of all data sources that the endpoints of a tenant read from. */
+  private static Set<AccessLevel> levels(
+      TenantConfiguration tenant, List<SparqlEndpointConfiguration> dataSources) {
+    Set<String> endpoints =
+        tenant.endpoints().stream().map(EndpointConfiguration::key).collect(Collectors.toSet());
+    return dataSources.stream()
+        .filter(
+            source ->
+                !Collections.disjoint(source.queries().keySet(), endpoints)
+                    || !Collections.disjoint(source.callerQueries().keySet(), endpoints))
+        .flatMap(source -> source.levels().keySet().stream())
+        .collect(Collectors.toSet());
+  }
+
+  private void warnAboutRoles(
+      String where, Map<String, AccessLevel> roles, Set<AccessLevel> available) {
+    if (roles.isEmpty()) {
+      warnings.add(
+          "No role gives access in %s, so a token shows no more than what is public"
+              .formatted(where));
+    }
+    new TreeMap<>(roles)
+        .forEach(
+            (role, level) -> {
+              if (!available.contains(level)) {
+                warnings.add(
+                    "In %s, role '%s' gives level '%s', which none of its data sources has. Who has this role gets a lower level"
+                        .formatted(where, role, level.id()));
+              }
+            });
   }
 
   private Map<String, IdentityProvider> identityProviders() {
@@ -425,6 +495,7 @@ final class ConfigurationMapper {
         settings.maxAge(tenant),
         settings.maxTriples(tenant),
         contexts,
+        tenant.access() == null ? null : tenant.access().identityProvider(),
         pages(where, tenant, base, contexts),
         List.copyOf(endpoints.values()));
   }

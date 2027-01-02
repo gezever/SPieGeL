@@ -1,5 +1,6 @@
 package be.vlaanderen.omgeving.spiegel;
 
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
@@ -9,6 +10,15 @@ import org.springframework.validation.Validator;
  */
 final class ConfigurationValidator implements Validator {
 
+  private final ConfigurableEnvironment environment;
+
+  /**
+   * @param environment the configuration as it was written
+   */
+  ConfigurationValidator(ConfigurableEnvironment environment) {
+    this.environment = environment;
+  }
+
   @Override
   public boolean supports(Class<?> type) {
     return SpiegelProperties.class.equals(type);
@@ -16,6 +26,9 @@ final class ConfigurationValidator implements Validator {
 
   @Override
   public void validate(Object target, Errors errors) {
+    for (String violation : RoleNames.violations(environment)) {
+      errors.reject("configuration", violation);
+    }
     for (String violation : ConfigurationMapper.map((SpiegelProperties) target).violations()) {
       errors.reject("configuration", violation);
     }
