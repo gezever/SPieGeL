@@ -176,3 +176,6 @@ nav:
       - 013 Links that stay in the environment:
           - Specification: specs/013-links-in-the-environment/spec.md
           - Plan: specs/013-links-in-the-environment/plan.md
+      - 014 Go straight to a term:
+          - Specification: specs/014-anchors-for-terms/spec.md
+          - Plan: specs/014-anchors-for-terms/plan.md
