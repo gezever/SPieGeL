@@ -32,7 +32,7 @@ This matrix links every function of the predecessor, and every requirement of th
 | Several domains in one deployment | yes (runtime-generated routes) | extended (C) | FR-MT-01, FR-MT-02 | M | 2 | `spiegel-application`, `spiegel-bootstrap` |
 | Profile-dependent queries | intended, **not in effect** | extended (C) | FR-RA-03, FR-CN-03 | M | 2 | `spiegel-application` |
 | Context-specific HTML | partly, per domain | extended (C) | FR-HTML-03 | S | 2 | `spiegel-adapter-in-rest` |
-| Authentication and access levels | yes, five levels | extended (C) | FR-AC-01 to 03, NFR-SEC-02 | M | 2 | `spiegel-adapter-in-rest`, `spiegel-application` |
+| Authentication and access levels | yes, five levels | extended (C) | FR-AC-01 to 03, NFR-SEC-02 | M | 2 | `spiegel-adapter-in-rest` (tokens), `spiegel-application` (the level), `spiegel-adapter-out-sparqlendpoint` (the account). Logging in on the pages comes later |
 | Public `/sparql` | yes | — | FR-SPARQL-01 to 04 | M | 1 (01, 02), 2 | `spiegel-adapter-in-rest`, `spiegel-adapter-out-sparqlendpoint` |
 | Properties, values and types as links to their IRIs | yes (XSLT `set-label`, `set-content`) | — | FR-HTML-10 | M | 1 | `spiegel-adapter-in-rest` |
 | Labels for terms of external vocabularies | only if the vocabulary is in the domain's store | — | FR-HTML-11 | S | 1 | `spiegel-adapter-in-rest`, `spiegel-bootstrap` (extracts in the configuration, [ADR 0021](../../adr/0021-labels-of-external-vocabularies.md)) |

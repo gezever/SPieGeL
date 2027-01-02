@@ -1,0 +1,27 @@
+# Adds two access levels to application-dev.yml, with the services of compose-access.yaml. Start with
+# the profiles dev and access (docs/access-levels.md). It is not part of the executable jar.
+spiegel:
+  credentials: # made up, and only for local use: real ones never go into a file like this
+    example-public: { username: example-public, password: local-public }
+    example-internal: { username: example-internal, password: local-internal }
+  identity-providers:
+    login:
+      issuer: http://localhost:8180/realms/example
+      audience: example
+      role-claims: [resource_access.example.roles] # where Keycloak puts the roles of an application
+  data-sources:
+    fuseki:
+      url: http://localhost:3031/example/sparql
+      credential-key: example-public
+      levels:
+        internal: { credential-key: example-internal }
+  tenants:
+    example:
+      access:
+        identity-provider: login
+        roles: { example-reader: internal }
+
+spring:
+  docker:
+    compose:
+      file: compose-access.yaml

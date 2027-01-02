@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 public enum ProblemType {
   INVALID_REQUEST(HttpStatus.BAD_REQUEST, "invalid-request", "The request is not valid"),
   INVALID_QUERY(HttpStatus.BAD_REQUEST, "invalid-query", "The query is not valid"),
+  INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "invalid-token", "The token is not valid"),
   NOT_FOUND(HttpStatus.NOT_FOUND, "not-found", "Not found"),
   METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method-not-allowed", "Method not allowed"),
   NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "not-acceptable", "Not acceptable"),
@@ -15,6 +16,10 @@ public enum ProblemType {
   RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "rate-limited", "Too many requests"),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal-error", "Internal error"),
   OVERLOADED(HttpStatus.SERVICE_UNAVAILABLE, "overloaded", "Too busy, try again later"),
+  IDENTITY_PROVIDER_UNAVAILABLE(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      "identity-provider-unavailable",
+      "The token cannot be checked now, try again later"),
   SOURCE_ERROR(HttpStatus.BAD_GATEWAY, "source-error", "A data source failed"),
   SOURCE_TIMEOUT(
       HttpStatus.GATEWAY_TIMEOUT, "source-timeout", "A data source did not answer in time");

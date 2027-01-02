@@ -12,7 +12,7 @@ import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
  * @param profile the name of the profile, or {@code null} for a page, which is the same in each
  * @param pageUri the URI of the page, which holds its list and its number, or {@code null} for the
  *     description itself
- * @param accessLevel the level for which the description was made
+ * @param accessLevel the level at which the description was read
  * @param version the version under which it is valid, as {@link VersionPort} gives it
  */
 public record CacheKey(
@@ -25,7 +25,8 @@ public record CacheKey(
     String version) {
 
   /** The key for the labels of a term, such as a property. No description has the same one. */
-  public static CacheKey ofLabels(String endpoint, String term, String version) {
-    return new CacheKey(endpoint, term, "", null, null, AccessLevel.PUBLIC, version);
+  public static CacheKey ofLabels(
+      String endpoint, String term, AccessLevel accessLevel, String version) {
+    return new CacheKey(endpoint, term, "", null, null, accessLevel, version);
   }
 }

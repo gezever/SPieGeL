@@ -2,9 +2,15 @@ package be.vlaanderen.omgeving.spiegel;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.ListOrderCheck;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
+import java.net.URI;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,31 +36,42 @@ final class ListOrderVerifier {
   }
 
   /**
-   * Checks all data sources at the same time. One that cannot be checked gives a warning only: as
-   * for the data version (ADR 0033), a store that is down does not stop SPieGeL from starting.
+   * Checks all data sources at the same time, at each address that they have. One that cannot be
+   * checked gives a warning only: as for the data version (ADR 0033), a store that is down does not
+   * stop SPieGeL from starting.
    *
    * @throws UnorderedListsException if any data source divides a list wrongly
    */
   void verify() {
     Set<String> unordered = new ConcurrentSkipListSet<>();
     try (ExecutorService checks = Executors.newVirtualThreadPerTaskExecutor()) {
-      dataSources.forEach(
-          dataSource ->
-              checks.execute(
-                  () -> {
-                    if (!dividesInOrder(dataSource)) {
-                      unordered.add(dataSource.name());
-                    }
-                  }));
+      for (SparqlEndpointConfiguration dataSource : dataSources) {
+        for (AccessLevel level : levelsToCheck(dataSource)) {
+          checks.execute(
+              () -> {
+                if (!dividesInOrder(dataSource, level)) {
+                  unordered.add(dataSource.name());
+                }
+              });
+        }
+      }
     }
     if (!unordered.isEmpty()) {
       throw new UnorderedListsException(unordered);
     }
   }
 
-  private static boolean dividesInOrder(SparqlEndpointConfiguration dataSource) {
+  /** The lowest level of each address. An account does not change how a store orders. */
+  private static Collection<AccessLevel> levelsToCheck(SparqlEndpointConfiguration dataSource) {
+    Map<URI, AccessLevel> byAddress = new HashMap<>();
+    new TreeMap<>(dataSource.levels())
+        .forEach((level, access) -> byAddress.putIfAbsent(access.url(), level));
+    return byAddress.values();
+  }
+
+  private static boolean dividesInOrder(SparqlEndpointConfiguration dataSource, AccessLevel level) {
     try {
-      return new ListOrderCheck(dataSource).dividesInOrder();
+      return new ListOrderCheck(dataSource, level).dividesInOrder();
     } catch (SourceFailedException e) {
       log.atWarn()
           .addKeyValue("spiegel.data_source", dataSource.name())

@@ -46,3 +46,8 @@ Responses with personal data reach callers at higher access levels. SPieGeL cach
 - The secret for the hashes is one more secret to manage, from the platform's secret store, like the store credentials.
 
 *Amended on 2026-12-31*, after the code review of [feature 008](../specs/008-sparql-endpoint/plan.md#8-after-the-code-review): the log has the names of the query parameters that SPieGeL knows, and `*` for every other one (decision 2). An unknown name can be a part of a value: the rest of a query in which an `&` is not encoded, for example.
+
+*Amended on 2027-01-02*, with [feature 011](../specs/011-access-levels/spec.md):
+
+- **A caller is logged as a keyed hash of the issuer and the subject of the token together** (decision 2), because two issuers can give out the same subject. The key is that of the hashes of queries.
+- **The access level is logged too,** and why a token was refused, without anything from the token.

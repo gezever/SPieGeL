@@ -4,16 +4,11 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Represents the identity and authorization context of the user performing a request.
+ * Who performs a request, and the {@linkplain #roles() roles} that they have. The core derives
+ * their {@link AccessLevel} from these.
  *
- * <p>A {@code UserContext} carries the {@linkplain #username() username} and the {@linkplain
- * #roles() roles} assigned to that user. Outbound port adapters (e.g. repositories querying a
- * SPARQL endpoint or Virtuoso) use this information to determine and enforce the appropriate access
- * rights when resolving or filtering a {@link SpResource}.
- *
- * @param username the identifier of the authenticated user, or empty; never {@code null}
- * @param roles the set of roles granted to the user, used to determine access rights; never {@code
- *     null}, but may be empty
+ * @param username tells callers apart, or is empty for one who is not known; never {@code null}
+ * @param roles the roles of the caller; never {@code null}, but may be empty
  */
 public record UserContext(String username, Set<String> roles) {
 
@@ -48,5 +43,11 @@ public record UserContext(String username, Set<String> roles) {
   @Override
   public int hashCode() {
     return Objects.hash(username, roles);
+  }
+
+  /** Leaves the name out, so that it never ends up in a log (NFR-PRIV-02). */
+  @Override
+  public String toString() {
+    return "UserContext[roles=" + roles + "]";
   }
 }

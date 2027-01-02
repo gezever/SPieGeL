@@ -4,11 +4,11 @@ import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.C
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.QueryCheck.CheckedQuery;
 import be.vlaanderen.omgeving.spiegel.application.port.out.QueryRepository;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.PreparedQuery;
 import be.vlaanderen.omgeving.spiegel.model.QueryForm;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult;
 import be.vlaanderen.omgeving.spiegel.model.SparqlQuery;
-import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.InvalidQueryException;
 import be.vlaanderen.omgeving.spiegel.model.exception.InvalidQueryException.Reason;
 import java.util.ArrayList;
@@ -22,20 +22,21 @@ import java.util.Map;
  */
 public class SparqlQueryRepository implements QueryRepository {
 
-  private final SparqlClient client;
+  private final SparqlClients clients;
   private final QueryPool pool;
   private final Map<String, CallerQueries> settings;
   private final Map<String, QueryCheck> checks = new HashMap<>();
 
   public SparqlQueryRepository(SparqlEndpointConfiguration configuration) {
-    client = new SparqlClient(configuration);
+    clients = new SparqlClients(configuration);
     pool = new QueryPool(configuration.name(), configuration.callerPool());
     settings = configuration.callerQueries();
     settings.forEach((endpoint, own) -> checks.put(endpoint, new QueryCheck(own.prefixes())));
   }
 
   @Override
-  public PreparedQuery prepare(UserContext userContext, String endpoint, SparqlQuery query) {
+  public PreparedQuery prepare(AccessLevel level, String endpoint, SparqlQuery query) {
+    SparqlClient client = clients.at(level);
     CheckedQuery checked = checks.get(endpoint).check(query.text());
     List<Map.Entry<String, String>> parameters = new ArrayList<>();
     parameters.add(Map.entry("query", checked.text()));
@@ -52,13 +53,16 @@ public class SparqlQueryRepository implements QueryRepository {
 
       @Override
       public QueryResult run() {
-        return SparqlQueryRepository.this.run(endpoint, parameters, reader);
+        return SparqlQueryRepository.this.run(client, endpoint, parameters, reader);
       }
     };
   }
 
   private QueryResult run(
-      String endpoint, List<Map.Entry<String, String>> parameters, ResultReader reader) {
+      SparqlClient client,
+      String endpoint,
+      List<Map.Entry<String, String>> parameters,
+      ResultReader reader) {
     String purpose = "a query of endpoint '" + endpoint + "'";
     QueryResult[] result = new QueryResult[1];
     Runnable query =

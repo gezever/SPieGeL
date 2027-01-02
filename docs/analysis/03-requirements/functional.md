@@ -113,7 +113,7 @@ Everything SPieGeL serves for a domain is an endpoint of a configured kind. See 
 
 | ID | Requirement | Priority | Phase | Source |
 |---|---|---|---|---|
-| FR-DS-01 | One or more SPARQL endpoints can be configured as named data sources. Each declares whether it enforces graph permissions per access level; one that does not may serve only one access level ([ADR 0011](../../adr/0011-query-policy.md)). | M | 1 | P, C |
+| FR-DS-01 | One or more SPARQL endpoints can be configured as named data sources. One that serves several access levels at the same address has to enforce graph permissions per account, which is checked at start-up ([ADR 0011](../../adr/0011-query-policy.md)). | M | 1 | P, C |
 | FR-DS-02 | Non-RDF sources can be published through declarative mappings: relational databases (for example PostgreSQL and Trino), and files or Web APIs in CSV, JSON or XML. A relational source that must be current is translated per request with [R2RML](https://www.w3.org/TR/r2rml/) mappings by Ontop, which SPieGeL reads as a SPARQL data source. Other sources are materialised into a store in the loading chain with [RML](https://rml.io/) mappings, which generalise R2RML. See [ADR 0009](../../adr/0009-ontop-for-relational-sources.md). | C | later | C |
 | FR-DS-03 | Elasticsearch as a data source. | W | — | C |
 
@@ -139,9 +139,9 @@ Event streams ([LDES](https://semiceu.github.io/LinkedDataEventStreams/)) publis
 
 | ID | Requirement | Priority | Phase | Source |
 |---|---|---|---|---|
-| FR-AC-01 | Callers authenticate with OpenID Connect (people) or client credentials (systems). An unauthenticated client has the *public* level, the lowest. | M | 2 | P, C |
-| FR-AC-02 | Access levels form an explicit, ordered type. A caller's level is the highest level granted by their roles. | M | 2 | P |
-| FR-AC-03 | Each access level can map to separate, read-only credentials per data source. | M | 2 | P |
+| FR-AC-01 | Callers authenticate with OpenID Connect (people) or client credentials (systems). An unauthenticated client has the *public* level, the lowest. Both send a signed token with each request, which SPieGeL checks without asking the identity provider ([feature 011](../../specs/011-access-levels/spec.md)). Logging in on the pages is a later feature. | M | 2 | P, C |
+| FR-AC-02 | Access levels form an explicit, ordered type. A caller's level is the highest level granted by their roles. Each tenant configures which role gives which level. | M | 2 | P |
+| FR-AC-03 | Each access level can map to separate, read-only credentials per data source, to an address of its own, or to both. A level that a data source does not have reads as the nearest lower one. | M | 2 | P |
 
 ## Possibly retired
 

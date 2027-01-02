@@ -4,6 +4,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterC
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlQueryRepository;
+import be.vlaanderen.omgeving.spiegel.application.port.in.GetAccessLevelUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetLabelsUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetResourceUseCase;
 import be.vlaanderen.omgeving.spiegel.application.port.in.RunSparqlQueryUseCase;
@@ -13,6 +14,7 @@ import be.vlaanderen.omgeving.spiegel.application.port.out.QueryRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.ResourceRepository;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort;
+import be.vlaanderen.omgeving.spiegel.application.service.GetAccessLevelService;
 import be.vlaanderen.omgeving.spiegel.application.service.GetLabelsService;
 import be.vlaanderen.omgeving.spiegel.application.service.GetResourceService;
 import be.vlaanderen.omgeving.spiegel.application.service.RunSparqlQueryService;
@@ -30,6 +32,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Role;
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -46,8 +49,8 @@ public class ApplicationConfig {
   /** Spring Boot finds this validator by the name of the bean. */
   @Bean(EnableConfigurationProperties.VALIDATOR_BEAN_NAME)
   @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-  static ConfigurationValidator configurationValidator() {
-    return new ConfigurationValidator();
+  static ConfigurationValidator configurationValidator(ConfigurableEnvironment environment) {
+    return new ConfigurationValidator(environment);
   }
 
   @Bean
@@ -63,19 +66,29 @@ public class ApplicationConfig {
   }
 
   @Bean
+  GetAccessLevelUseCase getAccessLevelUseCase(ConfigurationMapper.Result configuration) {
+    return new GetAccessLevelService(ConfiguredAccess.of(configuration));
+  }
+
+  @Bean
   GetResourceUseCase getResourceUseCase(
-      ResourceRepository resourceRepository, CachePort cache, VersionPort versions) {
-    return new GetResourceService(resourceRepository, cache, versions);
+      ResourceRepository resourceRepository,
+      CachePort cache,
+      VersionPort versions,
+      GetAccessLevelUseCase levels) {
+    return new GetResourceService(resourceRepository, cache, versions, levels);
   }
 
   @Bean
-  GetLabelsUseCase getLabelsUseCase(LabelRepository labels, CachePort cache, VersionPort versions) {
-    return new GetLabelsService(labels, cache, versions);
+  GetLabelsUseCase getLabelsUseCase(
+      LabelRepository labels, CachePort cache, VersionPort versions, GetAccessLevelUseCase levels) {
+    return new GetLabelsService(labels, cache, versions, levels);
   }
 
   @Bean
-  RunSparqlQueryUseCase runSparqlQueryUseCase(QueryRepository queries) {
-    return new RunSparqlQueryService(queries);
+  RunSparqlQueryUseCase runSparqlQueryUseCase(
+      QueryRepository queries, GetAccessLevelUseCase levels) {
+    return new RunSparqlQueryService(queries, levels);
   }
 
   @Bean
@@ -107,7 +120,20 @@ public class ApplicationConfig {
     return new TenantVersions(configuration, spiegelVersion, scheduler);
   }
 
+  /** The keys are read before the first request too. */
+  @Bean(initMethod = "start")
+  ConfiguredAuthenticators authenticators(
+      ConfigurationMapper.Result configuration, TaskScheduler scheduler) {
+    return new ConfiguredAuthenticators(configuration, scheduler);
+  }
+
   /** Like the first reading of the data versions, it comes before the first request. */
+  @Bean(initMethod = "verify")
+  AccountVerifier accountVerifier(ConfigurationMapper.Result configuration) {
+    return new AccountVerifier(configuration.dataSources());
+  }
+
+  /** So does this. */
   @Bean(initMethod = "verify")
   ListOrderVerifier listOrderVerifier(ConfigurationMapper.Result configuration) {
     return new ListOrderVerifier(configuration.dataSources());

@@ -51,9 +51,17 @@ public class Pages {
     return headers;
   }
 
-  /** Makes the page of a description. */
+  /**
+   * Makes the page of a description.
+   *
+   * @param user the caller, who only gets the labels that they may see
+   */
   public RenderedPage describe(
-      TenantConfiguration tenant, SpResource resource, Description description, Links links) {
+      UserContext user,
+      TenantConfiguration tenant,
+      SpResource resource,
+      Description description,
+      Links links) {
     Graph graph = description.graph();
     OwnStatements own = new OwnStatements(graph, resource);
     Node thing = NodeFactory.createURI(resource.uri());
@@ -62,7 +70,7 @@ public class Pages {
       // Its name can be among what was left out
       terms.addFirst(resource.uri());
     }
-    FoundLabels labels = find(resource, terms);
+    FoundLabels labels = find(user, resource, terms);
     Names names = new Names(graph, labels.labels(), tenant.pages());
     DescriptionLayout layout =
         new DescriptionLayout(
@@ -80,10 +88,12 @@ public class Pages {
   /**
    * Makes a page of a list.
    *
+   * @param user the caller, who only gets the labels that they may see
    * @param description the description of that page
    * @param resourceUrl the URL of SPieGeL's page of the resource
    */
   public RenderedPage list(
+      UserContext user,
       TenantConfiguration tenant,
       SpResource resource,
       ListPage page,
@@ -91,7 +101,7 @@ public class Pages {
       String resourceUrl,
       Links links) {
     ListLayout layout = new ListLayout(description.graph(), resource, page);
-    FoundLabels labels = find(resource, layout.unnamedTerms());
+    FoundLabels labels = find(user, resource, layout.unnamedTerms());
     Names names = new Names(description.graph(), labels.labels(), tenant.pages());
     ValueOrder order = new ValueOrder(tenant.pages().languages());
     return render(
@@ -110,8 +120,8 @@ public class Pages {
     return renderer.render("error", Frame.of(tenant), page);
   }
 
-  private FoundLabels find(SpResource resource, SequencedSet<String> terms) {
-    return getLabels.getLabels(UserContext.ANONYMOUS, resource.endpoint(), terms);
+  private FoundLabels find(UserContext user, SpResource resource, SequencedSet<String> terms) {
+    return getLabels.getLabels(user, resource.endpoint(), terms);
   }
 
   private RenderedPage render(

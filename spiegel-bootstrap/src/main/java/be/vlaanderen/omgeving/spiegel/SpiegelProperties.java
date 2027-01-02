@@ -27,6 +27,7 @@ import org.springframework.validation.annotation.Validated;
  *     one
  * @param defaults the settings that hold for every tenant that does not set them itself
  * @param dataSources the data sources by name, shared by all tenants
+ * @param identityProviders what issues the tokens of callers, by name, shared by all tenants
  * @param credentials the accounts for the data sources, by the key that a data source names. They
  *     come from the platform's secret store, never from the file with the tenants
  * @param tenants the tenants by name
@@ -39,6 +40,7 @@ public record SpiegelProperties(
     String queryLogSecret,
     @DefaultValue @Valid Defaults defaults,
     Map<String, @Valid DataSource> dataSources,
+    Map<String, @Valid IdentityProvider> identityProviders,
     Map<String, @Valid Account> credentials,
     @NotEmpty(message = "no tenant is configured") Map<String, @Valid Tenant> tenants) {
 
@@ -49,6 +51,7 @@ public record SpiegelProperties(
 
   public SpiegelProperties {
     dataSources = copy(dataSources);
+    identityProviders = copy(identityProviders);
     credentials = copy(credentials);
     tenants = copy(tenants);
   }
@@ -171,6 +174,8 @@ public record SpiegelProperties(
    * @param url the address for SPARQL 1.1 Protocol queries
    * @param timeout how long to wait for the answer to one query
    * @param credentialKey the key of the account, if the data source asks for one
+   * @param levels what differs for the access levels above public, by their name. The address and
+   *     the account outside it are those of the public level
    * @param pool the bounds on its use for descriptions
    * @param queryPool the bounds on its use for the queries of callers, next to {@code pool}
    */
@@ -179,8 +184,22 @@ public record SpiegelProperties(
       @NotNull(message = REQUIRED) URI url,
       @DefaultValue("10s") Duration timeout,
       String credentialKey,
+      Map<String, Level> levels,
       @DefaultValue @Valid Pool pool,
-      @DefaultValue @Valid QueryPool queryPool) {}
+      @DefaultValue @Valid QueryPool queryPool) {
+
+    public DataSource {
+      levels = copy(levels);
+    }
+  }
+
+  /**
+   * How one access level of a data source is read. What is not set is that of the public level.
+   *
+   * @param url another address
+   * @param credentialKey the key of another account
+   */
+  public record Level(URI url, String credentialKey) {}
 
   /**
    * The bounds on the use of a data source, per node.
@@ -218,6 +237,18 @@ public record SpiegelProperties(
     Duration maxWait();
   }
 
+  /**
+   * @param issuer what tokens have as their issuer
+   * @param audience what tokens have as their audience, if they are meant for SPieGeL
+   * @param keys the address of the public keys; that of the metadata of the issuer if there is none
+   * @param roleClaims the claims with the roles. A dot leads to a claim within a claim
+   */
+  public record IdentityProvider(
+      @NotBlank(message = REQUIRED) String issuer,
+      @NotBlank(message = REQUIRED) String audience,
+      URI keys,
+      @DefaultValue("roles") List<String> roleClaims) {}
+
   /** The name and password of an account, which may only read (NFR-SEC-01). */
   public record Account(
       @NotBlank(message = REQUIRED) String username,
@@ -244,6 +275,7 @@ public record SpiegelProperties(
    * @param profiles the profile {@code default}, to replace the queries that SPieGeL ships
    * @param endpoints the endpoints by name; without any, the tenant gets the default endpoints
    * @param jsonLd the contexts for JSON-LD; optional
+   * @param access who sees more than what is public; without it, nobody does
    */
   public record Tenant(
       TextPerLanguage name,
@@ -253,6 +285,7 @@ public record SpiegelProperties(
       Map<String, @Valid Profile> profiles,
       Map<String, @Valid Endpoint> endpoints,
       @Valid JsonLd jsonLd,
+      @Valid Access access,
       @Positive(message = POSITIVE) Integer maxTriples,
       @Positive(message = POSITIVE) Integer maxResults,
       Duration maxAge,
@@ -269,6 +302,18 @@ public record SpiegelProperties(
     public Tenant {
       profiles = copy(profiles);
       endpoints = copy(endpoints);
+    }
+  }
+
+  /**
+   * @param identityProvider the name of what issues the tokens of its callers
+   * @param roles the access level that each role gives, by the name of the role
+   */
+  public record Access(
+      @NotBlank(message = REQUIRED) String identityProvider, Map<String, String> roles) {
+
+    public Access {
+      roles = copy(roles);
     }
   }
 

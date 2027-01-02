@@ -50,3 +50,10 @@ On `/sparql`, a `400` is most useful when it says where the query went wrong, or
 - The error texts for machines are English only. HTML error pages follow the visitor's language (FR-HTML-12).
 
 *Amended on 2026-12-29:* a SPARQL endpoint has no HTML, so its errors are always `application/problem+json`, also for a browser ([feature 008](../specs/008-sparql-endpoint/spec.md)). `invalid-query` is also the answer when the data source refuses a query that is valid SPARQL.
+
+*Amended on 2027-01-01*, with [feature 011](../specs/011-access-levels/spec.md#questions-and-answers), there are two more problem types:
+
+| Status | `type` | When |
+|---|---|---|
+| `401` | `…/problem/invalid-token` | a token that is not valid, also for data that is public, with `WWW-Authenticate` |
+| `503` | `…/problem/identity-provider-unavailable` | a token that cannot be checked, because the keys of the identity provider cannot be read, with `Retry-After` |

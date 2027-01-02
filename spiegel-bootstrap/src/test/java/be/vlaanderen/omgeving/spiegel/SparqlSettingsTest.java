@@ -142,7 +142,8 @@ class SparqlSettingsTest {
   @Test
   @DisplayName("ADR 0018 the secret of the log is in no text about the configuration")
   void hidesSecret() throws IOException {
-    SpiegelProperties properties = new SpiegelProperties(1, 1, "hush", null, null, null, null);
+    SpiegelProperties properties =
+        new SpiegelProperties(1, 1, "hush", null, null, null, null, null);
 
     assertThat(properties.toString()).doesNotContain("hush");
     assertThat(ConfigurationMapperTest.map(START + "  query-log-secret: hush\n").toString())

@@ -3,7 +3,9 @@ package be.vlaanderen.omgeving.spiegel;
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.DEFAULT_PROFILE;
 import static be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.SHIPPED;
 
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Access;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Account;
+import be.vlaanderen.omgeving.spiegel.SpiegelProperties.DataSource;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Describes;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Endpoint;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.EndpointKind;
@@ -12,12 +14,13 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Match;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Profile;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.authentication.token.IdentityProvider;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.KeyedHash;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.LocationTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PageConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PagedProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PathTemplate;
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.QueryHash;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
@@ -33,13 +36,19 @@ import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.D
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.Fragments;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SourceAccess;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.Hydra;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -47,6 +56,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -104,6 +114,8 @@ final class ConfigurationMapper {
   /**
    * The configuration of the adapters.
    *
+   * @param identityProviders the identity providers by their name
+   * @param levelsByRole the level that each role gives, by the name of the tenant
    * @param settings the settings of each tenant for the cache and the limits, by its name
    * @param nodes the number of nodes that share the limits per client
    * @param cacheSize the number of triples that the cache may hold, per node
@@ -114,6 +126,8 @@ final class ConfigurationMapper {
   record Result(
       RestAdapterConfiguration rest,
       List<SparqlEndpointConfiguration> dataSources,
+      Map<String, IdentityProvider> identityProviders,
+      Map<String, Map<String, AccessLevel>> levelsByRole,
       Map<String, TenantSettings> settings,
       int nodes,
       long cacheSize,
@@ -147,10 +161,9 @@ final class ConfigurationMapper {
               dataSources.add(
                   new SparqlEndpointConfiguration(
                       name,
-                      source.url(),
+                      levels(name, source),
                       source.timeout(),
                       pool(source.pool()),
-                      credentials(name, source.credentialKey()),
                       queriesByDataSource.getOrDefault(name, Map.of()),
                       pool(source.queryPool()),
                       callersByDataSource.getOrDefault(name, Map.of())));
@@ -167,13 +180,114 @@ final class ConfigurationMapper {
                     settings.resolve(tenant, dataSourcesByName.get(tenant.defaultDataSource()))));
     return new Result(
         new RestAdapterConfiguration(
-            tenants, settings.sharedMaxAge(), QueryHash.of(properties.queryLogSecret())),
+            tenants, settings.sharedMaxAge(), KeyedHash.of(properties.queryLogSecret())),
         List.copyOf(dataSources),
+        identityProviders(),
+        levelsByRole(tenants, dataSources),
         Map.copyOf(tenantSettings),
         properties.nodes(),
         properties.cacheSize(),
         List.copyOf(violations),
         List.copyOf(warnings));
+  }
+
+  private Map<String, Map<String, AccessLevel>> levelsByRole(
+      List<TenantConfiguration> tenants, List<SparqlEndpointConfiguration> dataSources) {
+    Map<String, Map<String, AccessLevel>> byTenant = new HashMap<>();
+    for (TenantConfiguration tenant : tenants) {
+      Access access = properties.tenants().get(tenant.name()).access();
+      if (access == null) {
+        continue;
+      }
+      String where = "tenant '" + tenant.name() + "'";
+      if (access.identityProvider() != null
+          && !properties.identityProviders().containsKey(access.identityProvider())) {
+        violations.add(
+            "%s: the identity provider '%s' is not configured"
+                .formatted(where, access.identityProvider()));
+      }
+      Map<String, AccessLevel> roles = new HashMap<>();
+      access
+          .roles()
+          .forEach(
+              (role, id) -> {
+                AccessLevel level =
+                    levelAbovePublic("%s: the level of role '%s'".formatted(where, role), id);
+                if (level != null) {
+                  roles.put(role, level);
+                }
+              });
+      warnAboutRoles(where, roles, levels(tenant, dataSources));
+      byTenant.put(tenant.name(), Map.copyOf(roles));
+    }
+    return Map.copyOf(byTenant);
+  }
+
+  /** The levels of all data sources that the endpoints of a tenant read from. */
+  private static Set<AccessLevel> levels(
+      TenantConfiguration tenant, List<SparqlEndpointConfiguration> dataSources) {
+    Set<String> endpoints =
+        tenant.endpoints().stream().map(EndpointConfiguration::key).collect(Collectors.toSet());
+    return dataSources.stream()
+        .filter(
+            source ->
+                !Collections.disjoint(source.queries().keySet(), endpoints)
+                    || !Collections.disjoint(source.callerQueries().keySet(), endpoints))
+        .flatMap(source -> source.levels().keySet().stream())
+        .collect(Collectors.toSet());
+  }
+
+  private void warnAboutRoles(
+      String where, Map<String, AccessLevel> roles, Set<AccessLevel> available) {
+    if (roles.isEmpty()) {
+      warnings.add(
+          "No role gives access in %s, so a token shows no more than what is public"
+              .formatted(where));
+    }
+    new TreeMap<>(roles)
+        .forEach(
+            (role, level) -> {
+              if (!available.contains(level)) {
+                warnings.add(
+                    "In %s, role '%s' gives level '%s', which none of its data sources has. Who has this role gets a lower level"
+                        .formatted(where, role, level.id()));
+              }
+            });
+  }
+
+  private Map<String, IdentityProvider> identityProviders() {
+    Map<String, IdentityProvider> providers = new HashMap<>();
+    properties
+        .identityProviders()
+        .forEach(
+            (name, provider) -> {
+              String where = "identity provider '" + name + "': ";
+              if (provider.keys() != null && !isHttp(provider.keys())) {
+                violations.add(where + "'" + provider.keys() + "' is not an http(s) URL");
+              }
+              if (provider.issuer() == null || provider.audience() == null) {
+                return;
+              }
+              if (provider.keys() == null && !isHttpUrl(provider.issuer())) {
+                violations.add(
+                    "%sthe issuer '%s' is not an http(s) URL, so the address of its keys is needed"
+                        .formatted(where, provider.issuer()));
+              }
+              if (provider.roleClaims().isEmpty()
+                  || provider.roleClaims().stream().anyMatch(String::isBlank)) {
+                violations.add(
+                    where + "the role-claims must name at least one claim, and no blank");
+              }
+              providers.put(
+                  name,
+                  new IdentityProvider(
+                      name,
+                      provider.issuer(),
+                      provider.audience(),
+                      provider.keys(),
+                      provider.roleClaims()));
+            });
+    return Map.copyOf(providers);
   }
 
   private void checkSettings(String where, Settings own) {
@@ -266,6 +380,75 @@ final class ConfigurationMapper {
     return new PoolConfiguration(pool.size(), pool.queue(), pool.maxWait());
   }
 
+  /**
+   * The address and the account of each level. What a level does not set is as for the public. Only
+   * the public account never goes to another address, because that can be another store.
+   */
+  private Map<AccessLevel, SourceAccess> levels(String name, DataSource source) {
+    String where = "data source '" + name + "'";
+    Map<AccessLevel, SourceAccess> levels = new EnumMap<>(AccessLevel.class);
+    levels.put(
+        AccessLevel.PUBLIC,
+        new SourceAccess(source.url(), credentials(name, source.credentialKey())));
+    source
+        .levels()
+        .forEach(
+            (id, own) -> {
+              if (own.url() != null && !isHttp(own.url())) {
+                violations.add(
+                    "%s: '%s' of level '%s' is not an http(s) URL".formatted(where, own.url(), id));
+              }
+              Credentials credentials =
+                  own.credentialKey() != null
+                      ? credentials(name, own.credentialKey())
+                      : own.url() == null || own.url().equals(source.url())
+                          ? levels.get(AccessLevel.PUBLIC).credentials()
+                          : null;
+              AccessLevel level = levelAbovePublic(where + ": the levels", id);
+              // An account that does not exist is named already, and says nothing about the others
+              if (level != null && (own.credentialKey() == null || credentials != null)) {
+                levels.put(
+                    level,
+                    new SourceAccess(own.url() == null ? source.url() : own.url(), credentials));
+              }
+            });
+    checkLevelsDiffer(where, levels);
+    return levels;
+  }
+
+  /** Two levels that read the same would mean that one of them shows too much or too little. */
+  private void checkLevelsDiffer(String where, Map<AccessLevel, SourceAccess> levels) {
+    Map<List<Object>, AccessLevel> seen = new HashMap<>();
+    levels.forEach(
+        (level, access) -> {
+          String account = access.credentials() == null ? "" : access.credentials().username();
+          AccessLevel other = seen.putIfAbsent(Arrays.asList(access.url(), account), level);
+          if (other != null) {
+            violations.add(
+                "%s: the levels '%s' and '%s' have the same address and account"
+                    .formatted(where, other.id(), level.id()));
+          }
+        });
+  }
+
+  /** The level with a name, or {@code null} if there is none above public with that name. */
+  private AccessLevel levelAbovePublic(String where, String id) {
+    AccessLevel level = AccessLevel.find(id).orElse(null);
+    if (level == null || level == AccessLevel.PUBLIC) {
+      violations.add(
+          "%s: '%s' is not one of %s"
+              .formatted(
+                  where,
+                  id,
+                  Arrays.stream(AccessLevel.values())
+                      .skip(1)
+                      .map(AccessLevel::id)
+                      .collect(Collectors.joining(", "))));
+      return null;
+    }
+    return level;
+  }
+
   private Credentials credentials(String dataSource, String key) {
     if (key == null) {
       return null;
@@ -317,6 +500,7 @@ final class ConfigurationMapper {
         settings.maxAge(tenant),
         settings.maxTriples(tenant),
         contexts,
+        tenant.access() == null ? null : tenant.access().identityProvider(),
         pages(where, tenant, base, contexts),
         List.copyOf(endpoints.values()));
   }
@@ -851,6 +1035,14 @@ final class ConfigurationMapper {
     } catch (IllegalArgumentException e) {
       violations.add(where + ": " + e.getMessage());
       return null;
+    }
+  }
+
+  private static boolean isHttpUrl(String text) {
+    try {
+      return isHttp(new URI(text));
+    } catch (URISyntaxException e) {
+      return false;
     }
   }
 

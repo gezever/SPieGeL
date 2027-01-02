@@ -8,6 +8,9 @@ sealed interface EndpointController
 
   EndpointRoute route();
 
+  /** The key of the endpoint, by which the core knows it. */
+  String key();
+
   /** The limit under which its requests count. */
   RateLimitPort.Kind kind();
 }

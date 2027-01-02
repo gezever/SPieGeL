@@ -47,7 +47,8 @@ class ProblemErrorReportValve extends ErrorReportValve {
       if (answer != null) {
         answer.headers().forEach((name, values) -> response.setHeader(name, values.getFirst()));
       }
-      RequestFilter.CORS.forEach(response::setHeader);
+      RequestFilter.setHeaders(
+          response, answer == null ? null : pages.getObject().tenant(request).orElse(null));
       if (type.status().is5xxServerError()) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
       }

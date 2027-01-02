@@ -7,12 +7,13 @@ import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.D
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries.Fragments;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.LargeProperty;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SourceAccess;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlEndpointRepository;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
-import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.net.URI;
 import java.time.Duration;
@@ -289,16 +290,17 @@ class VocabularyRepositoryTest {
         new SparqlEndpointRepository(
             new SparqlEndpointConfiguration(
                 "store",
-                URI.create(STORE.base() + "/scripted"),
+                Map.of(
+                    AccessLevel.PUBLIC,
+                    new SourceAccess(URI.create(STORE.base() + "/scripted"), null)),
                 Duration.ofSeconds(5),
                 pool,
-                null,
                 Map.of("example.vocabulary", queries),
                 pool,
                 Map.of()));
     int lastSlash = resource.lastIndexOf('/');
     return repository.findByResource(
-        UserContext.ANONYMOUS,
+        AccessLevel.PUBLIC,
         new SpResource(
             BASE,
             resource.substring(BASE.length(), lastSlash),

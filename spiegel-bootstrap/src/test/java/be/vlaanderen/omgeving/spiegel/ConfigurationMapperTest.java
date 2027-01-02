@@ -62,7 +62,7 @@ class ConfigurationMapperTest {
 
     assertThat(result.violations()).isEmpty();
     assertThat(result.dataSources())
-        .extracting("credentials")
+        .extracting(source -> source.publicAccess().credentials())
         .containsExactlyInAnyOrder(null, new Credentials("reader", "s3cret"));
     assertThat(result.toString()).contains("reader").doesNotContain("s3cret");
   }

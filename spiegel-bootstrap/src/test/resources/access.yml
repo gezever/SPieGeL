@@ -1,0 +1,88 @@
+# Domains whose data is not all public. The path prefix stands for the domain in a request.
+spiegel:
+  credentials:
+    public: { username: public, password: pw-public }
+    internal: { username: internal, password: pw-internal }
+    secret: { username: secret, password: pw-secret }
+    gone: { username: gone, password: pw-gone }
+  identity-providers:
+    login:
+      issuer: "${idp.issuer}"
+      keys: "${idp.keys}"
+      audience: example
+  data-sources:
+    store:
+      kind: sparql
+      url: "${stub.base}/levels"
+      credential-key: public
+      levels:
+        internal: { credential-key: internal }
+        secret: { credential-key: secret }
+    refusing: # the account of a level does not exist (any more)
+      kind: sparql
+      url: "${stub.base}/levels"
+      credential-key: public
+      levels: { internal: { credential-key: gone } }
+    elsewhere: # a level with a store of its own
+      kind: sparql
+      url: "${stub.base}/sparql"
+      levels: { internal: { url: "${stub.base}/levels", credential-key: internal } }
+    failing:
+      kind: sparql
+      url: "${stub.base}/failing"
+      credential-key: public
+      levels: { internal: { credential-key: internal }, secret: { credential-key: secret } }
+    silent:
+      kind: sparql
+      url: "${stub.base}/silent"
+      timeout: 200ms
+      credential-key: public
+      levels: { internal: { credential-key: internal }, secret: { credential-key: secret } }
+  defaults:
+    rate-limits: { document: { burst: 10000 }, redirect: { burst: 10000 }, sparql: { burst: 10000 } }
+    prefixes: { ex: "https://example.org/ns/" }
+    large-properties: [{ property: "ex:deel", page-size: 2 }]
+  tenants:
+    example:
+      base: https://data.example.org
+      match: { host: data.example.org }
+      default-data-source: store
+      json-ld: { contexts: "classpath:contexts/pages/" }
+      access:
+        identity-provider: login
+        roles: { reader: internal, officer: confidential, inspector: secret }
+      endpoints: &endpoints
+        thing: { kind: redirect, path: "/id/{concept}/{id}", location: "/doc/{concept}/{id}" }
+        description: { kind: document, path: "/doc/{concept}/{id}", resource: "https://data.example.org/id/{concept}/{id}" }
+        vocabulary: { kind: document, path: "/ns/{id}", resource: "https://data.example.org/ns/{id}", describes: document-and-fragments }
+        elsewhere: { kind: document, path: "/app/{id}", resource: "https://data.example.org/id/installatie/{id}", html: "https://app.example.org/{id}" }
+        failing: { kind: document, path: "/failing/{id}", resource: "https://data.example.org/id/installatie/{id}", data-source: failing }
+        silent: { kind: document, path: "/silent/{id}", resource: "https://data.example.org/id/installatie/{id}", data-source: silent }
+        refusing: { kind: document, path: "/refusing/{id}", resource: "https://data.example.org/id/installatie/{id}", data-source: refusing }
+        other-store: { kind: document, path: "/other-store/{id}", resource: "https://data.example.org/id/installatie/{id}", data-source: elsewhere }
+        sparql: { kind: sparql, path: /sparql }
+    other:
+      base: https://data.example.org/other
+      match: { path-prefix: /other }
+      default-data-source: store
+      access: { identity-provider: login, roles: { clerk: internal } }
+      endpoints: *endpoints
+    open: # without access
+      base: https://data.example.org/open
+      match: { path-prefix: /open }
+      default-data-source: store
+      endpoints: *endpoints
+    versioned:
+      base: https://data.example.org/versioned
+      match: { path-prefix: /versioned }
+      default-data-source: store
+      data-version: { interval: 1h, query: "SELECT ?v { <urn:release> <http://www.w3.org/2000/01/rdf-schema#comment> ?v }" }
+      access: { identity-provider: login, roles: { reader: internal, inspector: secret } }
+      endpoints: *endpoints
+    limited:
+      base: https://data.example.org/limited
+      match: { path-prefix: /limited }
+      default-data-source: store
+      rate-limits: { document: { per-minute: 1, burst: 3 } }
+      access: { identity-provider: login, roles: { reader: internal } }
+      endpoints: *endpoints

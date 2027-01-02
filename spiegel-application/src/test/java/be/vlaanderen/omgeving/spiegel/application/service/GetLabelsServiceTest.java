@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import be.vlaanderen.omgeving.spiegel.application.port.in.FoundLabels;
 import be.vlaanderen.omgeving.spiegel.application.port.in.GetLabelsUseCase;
+import be.vlaanderen.omgeving.spiegel.application.port.out.AccessPort.AccessRules;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheEntry;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CacheKey;
 import be.vlaanderen.omgeving.spiegel.application.port.out.CachePort;
 import be.vlaanderen.omgeving.spiegel.application.port.out.VersionPort.Version;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceTimeoutException;
 import java.time.Duration;
@@ -83,14 +85,13 @@ class GetLabelsServiceTest {
   }
 
   @Test
-  @DisplayName("NFR-SEC-03 a caller who is known neither fills nor uses the cache")
-  void keepsKnownCallersOutOfCache() {
-    get(UserContext.of("jan", Set.of()), "a");
-    assertThat(stored).isEmpty();
+  @DisplayName("NFR-SEC-03 callers of one level share what is stored, whoever they are")
+  void sharesWithinLevel() {
+    get(UserContext.of("one", Set.of()), "a");
     labels("a");
-    get(UserContext.of("jan", Set.of()), "a");
+    get(UserContext.of("two", Set.of("reader")), "a");
 
-    assertThat(questions).hasSize(3);
+    assertThat(questions).hasSize(1);
   }
 
   @Test
@@ -111,11 +112,15 @@ class GetLabelsServiceTest {
   }
 
   private FoundLabels get(UserContext caller, String... terms) {
-    return new GetLabelsService(this::answer, cache, endpoint -> version)
+    return new GetLabelsService(
+            this::answer,
+            cache,
+            endpoint -> version,
+            new GetAccessLevelService(endpoint -> AccessRules.PUBLIC_ONLY))
         .getLabels(caller, "endpoint", new LinkedHashSet<>(List.of(terms)));
   }
 
-  private Graph answer(UserContext caller, String endpoint, Collection<String> terms) {
+  private Graph answer(AccessLevel level, String endpoint, Collection<String> terms) {
     if (failing) {
       throw new SourceTimeoutException("too late");
     }

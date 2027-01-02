@@ -57,7 +57,7 @@ final class ConfigurationVersion {
     ConfigurationVersion version = new ConfigurationVersion();
     version.add(tenant.base());
     version.add(dataVersion == null ? "" : dataVersion.query());
-    version.add(dataVersion == null ? "" : dataVersion.dataSource().url());
+    version.add(dataVersion == null ? "" : dataVersion.dataSource().publicAccess().url());
     tenant.endpoints().stream()
         // It determines no description
         .filter(endpoint -> !(endpoint instanceof EndpointConfiguration.Sparql))
@@ -110,11 +110,29 @@ final class ConfigurationVersion {
         for (SparqlEndpointConfiguration dataSource : dataSources) {
           DescriptionQueries queries = dataSource.queries().get(endpoint.key());
           if (queries != null) {
-            add(dataSource.url());
+            add(dataSource);
             add(queries);
           }
         }
       }
+    }
+  }
+
+  /**
+   * With the names of the accounts, and without their passwords: another account can read other
+   * data. Nothing of this for a data source that only has a public level, so that its version stays
+   * as it was.
+   */
+  private void add(SparqlEndpointConfiguration dataSource) {
+    add(dataSource.publicAccess().url());
+    if (dataSource.levels().size() > 1) {
+      new TreeMap<>(dataSource.levels())
+          .forEach(
+              (level, access) -> {
+                add(level.id());
+                add(access.url());
+                add(access.credentials() == null ? "" : access.credentials().username());
+              });
     }
   }
 

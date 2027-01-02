@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,6 +20,8 @@ record Http(int port) {
 
   /** The host name of the domain {@code example} in the test configurations. */
   static final String HOST = "data.example.org";
+
+  private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
   private static final HttpClient CLIENT = HttpClient.newHttpClient();
 
@@ -58,8 +61,11 @@ record Http(int port) {
   }
 
   private static HttpResponse<String> send(HttpRequest request) {
+    // Another program can have the same port on IPv4 only, and never answer
+    HttpRequest limited =
+        HttpRequest.newBuilder(request, (name, value) -> true).timeout(TIMEOUT).build();
     try {
-      return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+      return CLIENT.send(limited, HttpResponse.BodyHandlers.ofString());
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (InterruptedException e) {

@@ -3,6 +3,8 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.mapper;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantMatch;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +24,14 @@ public final class TenantFinder {
 
   TenantFinder(RestAdapterConfiguration configuration) {
     tenants = configuration.tenants().stream().sorted(MOST_SPECIFIC_FIRST).toList();
+  }
+
+  /** The tenant of a request, also if Tomcat could not read all of it. */
+  public Optional<TenantConfiguration> find(HttpServletRequest request) {
+    String path = RequestFilter.path(request);
+    return request.getServerName() == null || path == null
+        ? Optional.empty()
+        : find(request.getServerName(), path);
   }
 
   /**

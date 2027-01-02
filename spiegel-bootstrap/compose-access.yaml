@@ -1,0 +1,42 @@
+# The example with two access levels: a triple store with an account per level, and Keycloak as
+# identity provider (docs/access-levels.md). Everything in it is made up, and is only for local use.
+# It has a name and ports of its own, so that it can run next to compose.yaml.
+name: spiegel-access
+services:
+  fuseki:
+    build:
+      context: ./local
+      dockerfile_inline: |
+        FROM secoresearch/fuseki:6.2.0
+        COPY dataset.ttl access/internal.ttl access/fuseki.ttl access/passwd /data/
+        # Each file becomes a graph, because the store gives an account access per graph
+        RUN for graph in dataset internal; do \
+            java -cp /jena-fuseki/fuseki-server.jar tdb2.tdbloader \
+              --loc=/tmp/tdb --graph=http://localhost:8080/graph/$$graph /data/$$graph.ttl || exit 1; \
+          done
+    entrypoint:
+      - java
+      - -cp
+      - /jena-fuseki/fuseki-server.jar
+      - org.apache.jena.fuseki.main.cmds.FusekiServerCmd
+      - --config=/data/fuseki.ttl
+    ports:
+      - "127.0.0.1:3031:3030"
+  keycloak:
+    build:
+      context: ./local
+      dockerfile_inline: |
+        FROM quay.io/keycloak/keycloak:26.4
+        COPY access/realm.json /opt/keycloak/data/import/
+    command:
+      - start-dev
+      - --import-realm
+      - --http-port=8180
+      - --hostname=http://localhost:8180 # fixed, because it is the issuer in every token
+    healthcheck: # the image has no curl
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8180"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+    ports:
+      - "127.0.0.1:8180:8180"

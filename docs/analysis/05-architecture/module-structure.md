@@ -10,8 +10,8 @@ spiegel/                                       (parent POM, packaging pom)
 │   ├── spiegel-adapter-in                     (packaging pom) adapters that drive the application
 │   │   └── spiegel-adapter-in-rest            web adapter, Spring MVC: endpoints by kind, content negotiation,
 │   │                                          rendering (Jena RIOT for RDF formats; template engine, Flux and
-│   │                                          front-end build for HTML), authentication (Spring Security, OIDC,
-│   │                                          roles → AccessLevel; phase 2)
+│   │                                          front-end build for HTML), authentication (the JWT library of
+│   │                                          Spring Security: token → UserContext)
 │   └── spiegel-adapter-out                    (packaging pom) adapters behind the outbound ports
 │       ├── spiegel-adapter-out-sparqlendpoint ResourceRepository over SPARQL 1.1 using Apache Jena;
 │       │                                      knows the queries per endpoint and profile
@@ -115,7 +115,7 @@ The modules are a direct consequence of the [hexagonal design](hexagonal-design.
 3. **Adapters can be replaced.** A second store type is a second implementation of the same outbound port, without any change to the model or application modules. A relational source needs not even that: Ontop offers a SPARQL endpoint, so the SPARQL adapter reads it ([ADR 0009](../../adr/0009-ontop-for-relational-sources.md)). The template engine, Thymeleaf, is used only inside `spiegel-adapter-in-rest`, so replacing it changes no other module.
 4. **The model and use cases can be tested without infrastructure.** The use cases and the domain model (`Resource`, `UserContext`, `Profile`, the checks on a description) are tested without a server, a store or a browser (NFR-Q-01, NFR-Q-02). Endpoints and their URI templates are tested with the web adapter, and the choice of queries with the SPARQL adapter.
 5. **Each technology stays in its own module.** Rendering and authentication are part of the web adapter, not adapters of their own, so their technology stays in `spiegel-adapter-in-rest`. This matters especially for the front-end build (Node.js, pnpm, Flux; see [Design system: Flux](../03-requirements/design-system.md#consequences-for-the-design)), which runs in that module and must not leak into the rest of the build.
-6. **Modules and dependencies arrive by phase.** Modules are added when they are needed ([ADR 0004](../../adr/0004-technology-baseline.md)), and so are dependencies within a module: phase 1 needs no authentication, so Spring Security is added to `spiegel-adapter-in-rest` in phase 2.
+6. **Modules and dependencies arrive by phase.** Modules are added when they are needed ([ADR 0004](../../adr/0004-technology-baseline.md)), and so are dependencies within a module: Spring Security came to `spiegel-adapter-in-rest` with [feature 011](../../specs/011-access-levels/plan.md), and only its library for signed tokens.
 7. **It prevents what the predecessor shows.** There, caching, security and domain logic are mixed in scripts, and the query catalogue lives outside any type system or test (see [Mapping from the predecessor](hexagonal-design.md#mapping-from-the-predecessor)). Module boundaries keep these concerns apart.
 
 The split has costs:

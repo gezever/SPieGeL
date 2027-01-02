@@ -1,5 +1,6 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.authentication.Caller;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Document;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Links;
@@ -17,9 +18,9 @@ import be.vlaanderen.omgeving.spiegel.model.Description;
 import be.vlaanderen.omgeving.spiegel.model.ListPage;
 import be.vlaanderen.omgeving.spiegel.model.Profile;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
-import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -78,6 +79,11 @@ final class DocumentController implements EndpointController {
   }
 
   @Override
+  public String key() {
+    return endpoint.key();
+  }
+
+  @Override
   public RateLimitPort.Kind kind() {
     return RateLimitPort.Kind.DOCUMENT;
   }
@@ -102,6 +108,7 @@ final class DocumentController implements EndpointController {
         suffix != null ? List.of(suffix.mediaType()) : negotiation.resolveMediaTypes(request);
     boolean negotiated = suffix == null && parameter == null;
 
+    Caller caller = Caller.of(request.getRequest());
     URI base = route.tenant().base();
     SpResource resource =
         ResourceMapper.toResource(
@@ -115,9 +122,9 @@ final class DocumentController implements EndpointController {
     // Another application does not know the pages of lists, nor the URLs with a format
     boolean htmlIsElsewhere = endpoint.html() != null && negotiated && page == null;
     if (htmlIsElsewhere && Format.of(acceptable.getFirst()) == Format.HTML) {
-      return redirect(requested, resource);
+      return redirect(requested, resource, caller);
     }
-    Answer answer = new Answer(request, resource, profile, page, suffix, parameter);
+    Answer answer = new Answer(request, caller, resource, profile, page, suffix, parameter);
     IfNoneMatch known = IfNoneMatch.of(request);
     ResponseEntity<byte[]> notModified =
         notModified(answer, known, Format.of(acceptable.getFirst()));
@@ -126,8 +133,8 @@ final class DocumentController implements EndpointController {
     }
     DescribedResource described =
         page == null
-            ? getResource.getResourceDescription(UserContext.ANONYMOUS, resource, profile)
-            : getResource.getPage(UserContext.ANONYMOUS, resource, page);
+            ? getResource.getResourceDescription(caller.user(), resource, profile)
+            : getResource.getPage(caller.user(), resource, page);
 
     Description description = described.description();
     RequestFilter.logCache(request.getRequest(), described.fromCache());
@@ -136,7 +143,7 @@ final class DocumentController implements EndpointController {
     for (MediaType mediaType : acceptable) {
       Format format = Format.of(mediaType);
       if (htmlIsElsewhere && format == Format.HTML) {
-        return redirect(requested, resource);
+        return redirect(requested, resource, caller);
       }
       RenderedPage html = format == Format.HTML ? writePage(description, answer) : null;
       byte[] body = html != null ? html.body() : write(description, answer, format);
@@ -170,14 +177,15 @@ final class DocumentController implements EndpointController {
   }
 
   /** Sends a client on to the page in another application, without looking whether it exists. */
-  private ResponseEntity<byte[]> redirect(EndpointRoute.Requested requested, SpResource resource) {
+  private ResponseEntity<byte[]> redirect(
+      EndpointRoute.Requested requested, SpResource resource, Caller caller) {
     try {
       String location =
           endpoint
               .html()
               .expand(route.tenant().base(), requested.variables(), resource.uri())
               .orElseThrow(() -> new ProblemException(ProblemType.NOT_FOUND));
-      return Redirects.to(location, route.tenant()).varyBy(HttpHeaders.ACCEPT).build();
+      return Redirects.to(location, route.tenant(), caller).varyBy(HttpHeaders.ACCEPT).build();
     } catch (ProblemException problem) {
       throw problem.varyingOnAccept();
     }
@@ -197,9 +205,9 @@ final class DocumentController implements EndpointController {
     KnownDescription current =
         (answer.page() == null
                 ? getResource.findKnownDescription(
-                    UserContext.ANONYMOUS, answer.resource(), answer.profile())
+                    answer.caller().user(), answer.resource(), answer.profile())
                 : getResource.findKnownPage(
-                    UserContext.ANONYMOUS, answer.resource(), answer.page()))
+                    answer.caller().user(), answer.resource(), answer.page()))
             .orElse(null);
     if (current == null) {
       return null;
@@ -227,7 +235,8 @@ final class DocumentController implements EndpointController {
     // The page of a list has a link that depends on where the page of the resource is
     boolean linksToOwnPage = answer.page() != null && endpoint.html() != null;
     String pageVersion = route.tenant().pages().version() + (linksToOwnPage ? " own" : "");
-    return EntityTag.of(version, answer.resource(), part, format, pageVersion);
+    return EntityTag.of(
+        version, answer.caller().level(), answer.resource(), part, format, pageVersion);
   }
 
   private void logIncomplete(ServletWebRequest request, Description description) {
@@ -259,8 +268,10 @@ final class DocumentController implements EndpointController {
             others,
             jsonLd == null ? null : new String(jsonLd, StandardCharsets.UTF_8));
     return answer.page() == null
-        ? pages.describe(route.tenant(), answer.resource(), description, links)
+        ? pages.describe(
+            answer.caller().user(), route.tenant(), answer.resource(), description, links)
         : pages.list(
+            answer.caller().user(),
             route.tenant(),
             answer.resource(),
             answer.page(),
@@ -279,13 +290,15 @@ final class DocumentController implements EndpointController {
       HttpStatus status, Answer answer, Format format, ETag tag) {
     String documentUri = answer.resource().documentUri();
     String fileName = documentUri.substring(documentUri.lastIndexOf('/') + 1) + format.suffix();
+    Duration maxAge =
+        format == Format.HTML ? route.tenant().maxAgeOfPages() : route.tenant().maxAge();
     ResponseEntity.BodyBuilder response =
         ResponseEntity.status(status)
             .contentType(format.contentType())
             .cacheControl(
                 tag == null
-                    ? CacheControl.noCache()
-                    : CacheControl.maxAge(route.tenant().maxAge()).cachePublic().mustRevalidate())
+                    ? answer.caller().own(CacheControl.noCache())
+                    : answer.caller().shared(CacheControl.maxAge(maxAge)).mustRevalidate())
             // Without it, Spring adds one with the name f.txt to a URL that ends in .nt or .5
             .header(
                 HttpHeaders.CONTENT_DISPOSITION,
@@ -347,6 +360,7 @@ final class DocumentController implements EndpointController {
    */
   private record Answer(
       ServletWebRequest request,
+      Caller caller,
       SpResource resource,
       Profile profile,
       ListPage page,

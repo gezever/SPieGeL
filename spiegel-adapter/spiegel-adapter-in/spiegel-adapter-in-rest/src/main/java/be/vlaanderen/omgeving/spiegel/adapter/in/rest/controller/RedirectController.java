@@ -1,6 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.controller;
 
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.LocationTemplate;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.authentication.Caller;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration.Redirect;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemException;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem.ProblemType;
 import be.vlaanderen.omgeving.spiegel.application.port.out.RateLimitPort;
@@ -15,16 +16,21 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 final class RedirectController implements EndpointController {
 
   private final EndpointRoute route;
-  private final LocationTemplate location;
+  private final Redirect endpoint;
 
-  RedirectController(EndpointRoute route, LocationTemplate location) {
+  RedirectController(EndpointRoute route, Redirect endpoint) {
     this.route = route;
-    this.location = location;
+    this.endpoint = endpoint;
   }
 
   @Override
   public EndpointRoute route() {
     return route;
+  }
+
+  @Override
+  public String key() {
+    return endpoint.key();
   }
 
   @Override
@@ -37,11 +43,14 @@ final class RedirectController implements EndpointController {
     EndpointRoute.checkMethod(request);
     EndpointRoute.Requested requested = route.read(request);
     String target =
-        location
+        endpoint
+            .location()
             .expand(route.tenant().base(), requested.variables())
             .orElseThrow(() -> new ProblemException(ProblemType.NOT_FOUND));
     String suffix = requested.format() == null ? "" : requested.format().suffix();
-    return Redirects.to(extend(target, suffix, request.getQueryString()), route.tenant()).build();
+    return Redirects.to(
+            extend(target, suffix, request.getQueryString()), route.tenant(), Caller.of(request))
+        .build();
   }
 
   /** Adds a suffix to the path of a URL, and a query string to its query. */

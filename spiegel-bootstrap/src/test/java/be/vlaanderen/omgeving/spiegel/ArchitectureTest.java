@@ -56,6 +56,28 @@ class ArchitectureTest {
               "org.apache.jena.rdflink..")
           .because("the core uses Jena's graphs only, and no SPARQL or RDF formats (ADR 0010)");
 
+  @ArchTest
+  static final ArchRule onlyTheCheckOfTokensKnowsTokens =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..rest.authentication.token..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("org.springframework.security..", "com.nimbusds..")
+          .because("there must be room for another way to authenticate (feature 011)");
+
+  @ArchTest
+  static final ArchRule webAdapterDoesNotKnowHowCallersAuthenticate =
+      noClasses()
+          .that()
+          .resideInAPackage("..spiegel.adapter.in..")
+          .and()
+          .resideOutsideOfPackage("..rest.authentication.token..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..rest.authentication.token..")
+          .because("only the configuration chooses a way to authenticate (feature 011)");
+
   // vervangen met inboundAndOutboundadaptersAreIndependent
   //    @ArchTest
   //    static final ArchRule adaptersAreIndependent = slices()

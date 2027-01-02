@@ -47,3 +47,8 @@ Serialising per response has a cost, largest for framed JSON-LD and HTML. The pr
 - **The `ETag` also covers the resource and its document.** The versions and the variant alone give every resource of a tenant the same tag. A tag that a client sends for the wrong URL would then give `304` for a description that it never had. The tag can still be computed without a query.
 - **Without a data version, the moment at which the description was fetched takes its place** in the tag. A `304` then needs the stored description.
 - **The SPieGeL version includes the time of the build**, so that two builds of the same snapshot differ.
+
+*Amended on 2027-01-01*, with [feature 011](../specs/011-access-levels/spec.md#questions-and-answers):
+
+- **The `ETag` also covers the access level,** if that is above public (decision 4). A client that gets another level would otherwise be told `304`, and keep a description that is not meant for it. The tags of public descriptions do not change.
+- **The level in the key is that of the data source** which answers: the highest that it has, up to that of the caller. Who gets public data because there is no other shares what is stored for the public.

@@ -6,6 +6,7 @@ public final class ProblemException extends RuntimeException {
   private final ProblemType type;
   private boolean variesOnAccept;
   private boolean cacheable = true;
+  private String challenge;
 
   public ProblemException(ProblemType type) {
     this(type, null);
@@ -33,12 +34,23 @@ public final class ProblemException extends RuntimeException {
     return this;
   }
 
+  /** Says how a client can prove who it is, in the {@code WWW-Authenticate} header. */
+  public ProblemException challenging(String challenge) {
+    this.challenge = challenge;
+    return this;
+  }
+
   public ProblemType type() {
     return type;
   }
 
   boolean variesOnAccept() {
     return variesOnAccept;
+  }
+
+  /** What {@link #challenging} set, or {@code null}. */
+  String challenge() {
+    return challenge;
   }
 
   boolean isCacheable() {

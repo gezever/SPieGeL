@@ -1,7 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.problem;
 
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.authentication.Caller;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.RestAdapterConfiguration;
-import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.filter.RequestFilter;
 import be.vlaanderen.omgeving.spiegel.model.exception.InvalidQueryException;
 import be.vlaanderen.omgeving.spiegel.model.exception.ResourceNotFoundException;
@@ -53,6 +53,9 @@ class ProblemHandler {
     if (!exception.isCacheable()) {
       headers.setCacheControl(CacheControl.noStore());
     }
+    if (exception.challenge() != null) {
+      headers.set(HttpHeaders.WWW_AUTHENTICATE, exception.challenge());
+    }
     if (exception.variesOnAccept()) {
       headers.set(HttpHeaders.VARY, HttpHeaders.ACCEPT);
     }
@@ -90,6 +93,7 @@ class ProblemHandler {
     exception.line().ifPresent(line -> problem.setProperty("line", line));
     exception.column().ifPresent(column -> problem.setProperty("column", column));
     return ResponseEntity.badRequest()
+        .cacheControl(Caller.of(request).own(CacheControl.empty()))
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem);
   }
@@ -146,7 +150,7 @@ class ProblemHandler {
       HttpServletRequest request) {
     ErrorPages.Answer answer = pages.answer(type, seconds, request);
     HttpHeaders all = new HttpHeaders();
-    all.setCacheControl(cacheControl(type, request));
+    all.setCacheControl(cacheControl(type, answer.page() != null, request));
     // One by one, so that a header such as Vary is not there twice
     answer.headers().forEach(all::put);
     headers.forEach(all::put);
@@ -155,17 +159,22 @@ class ProblemHandler {
         .body(answer.page() != null ? answer.page() : body(type, detail, request));
   }
 
-  private CacheControl cacheControl(ProblemType type, HttpServletRequest request) {
-    if (type.status().is5xxServerError() || type == ProblemType.RATE_LIMITED) {
+  private CacheControl cacheControl(ProblemType type, boolean isPage, HttpServletRequest request) {
+    if (type.status().is5xxServerError()
+        || type == ProblemType.RATE_LIMITED
+        || type == ProblemType.INVALID_TOKEN) {
       return CacheControl.noStore();
     }
     if (type == ProblemType.NOT_FOUND) {
       // The same for every cause, so that it does not show why nothing was found (NFR-SEC-07)
       Duration maxAge =
-          pages.tenant(request).map(TenantConfiguration::maxAge).orElse(configuration.maxAge());
-      return CacheControl.maxAge(maxAge).cachePublic();
+          pages
+              .tenant(request)
+              .map(tenant -> isPage ? tenant.maxAgeOfPages() : tenant.maxAge())
+              .orElse(configuration.maxAge());
+      return Caller.of(request).shared(CacheControl.maxAge(maxAge));
     }
-    return CacheControl.empty();
+    return Caller.of(request).own(CacheControl.empty());
   }
 
   private static ProblemDetail body(ProblemType type, String detail, HttpServletRequest request) {

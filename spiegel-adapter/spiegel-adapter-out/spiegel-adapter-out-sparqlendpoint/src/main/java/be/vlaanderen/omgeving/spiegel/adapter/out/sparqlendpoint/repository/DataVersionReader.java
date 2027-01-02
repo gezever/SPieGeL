@@ -1,6 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -19,7 +20,8 @@ import org.apache.jena.sparql.engine.binding.Binding;
  * Reads the version of a tenant's data from a SPARQL endpoint (ADR 0033).
  *
  * <p>It does not take a place in the pool of the data source, so that descriptions which wait there
- * do not hold it up.
+ * do not hold it up. It asks with the account of the public level, because the version is the same
+ * for every level.
  */
 public class DataVersionReader {
 
@@ -43,7 +45,7 @@ public class DataVersionReader {
    * @param query the {@code SELECT} query, which is sent as it is
    */
   public DataVersionReader(SparqlEndpointConfiguration dataSource, String tenant, String query) {
-    this.client = new SparqlClient(dataSource);
+    this.client = new SparqlClient(dataSource, AccessLevel.PUBLIC);
     this.purpose = "the data version of tenant '" + tenant + "'";
     this.query = query;
   }

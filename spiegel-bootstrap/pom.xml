@@ -14,6 +14,9 @@
 
   <properties>
     <spring-boot.run.skip>false</spring-boot.run.skip>
+    <!-- For spring-boot:run: config/application-dev.yml, and then the personal settings of
+         config/application-local.yml, if that exists -->
+    <spring-boot.run.profiles>dev,local</spring-boot.run.profiles>
   </properties>
 
   <dependencies>
@@ -98,14 +101,6 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
-        <configuration>
-          <!-- For spring-boot:run: config/application-dev.yml, and then the personal settings of
-               config/application-local.yml, if that exists -->
-          <profiles>
-            <profile>dev</profile>
-            <profile>local</profile>
-          </profiles>
-        </configuration>
         <executions>
           <execution>
             <!-- The version and time of the build, which are part of every entity tag (ADR 0020) -->

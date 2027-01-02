@@ -6,15 +6,16 @@ import static org.awaitility.Awaitility.await;
 
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.CallerQueries;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.PoolConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SourceAccess;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.SparqlEndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.repository.SparqlQueryRepository;
+import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.PreparedQuery;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult.Rows;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult.Triples;
 import be.vlaanderen.omgeving.spiegel.model.QueryResult.Truth;
 import be.vlaanderen.omgeving.spiegel.model.SparqlQuery;
-import be.vlaanderen.omgeving.spiegel.model.UserContext;
 import be.vlaanderen.omgeving.spiegel.model.exception.InvalidQueryException;
 import be.vlaanderen.omgeving.spiegel.model.exception.InvalidQueryException.Reason;
 import be.vlaanderen.omgeving.spiegel.model.exception.SourceFailedException;
@@ -101,7 +102,7 @@ class CallerQueryTest {
   void passesGraphsOn() {
     repository("/sparql")
         .prepare(
-            UserContext.ANONYMOUS,
+            AccessLevel.PUBLIC,
             "x.sparql",
             new SparqlQuery(
                 "ASK { }", List.of("urn:a&query=x", "urn:b"), List.of("https://example.org/é")))
@@ -329,7 +330,7 @@ class CallerQueryTest {
 
   private static PreparedQuery prepare(SparqlQueryRepository repository, String query) {
     return repository.prepare(
-        UserContext.ANONYMOUS, "x.sparql", new SparqlQuery(query, List.of(), List.of()));
+        AccessLevel.PUBLIC, "x.sparql", new SparqlQuery(query, List.of(), List.of()));
   }
 
   private static SparqlQueryRepository repository(String path) {
@@ -337,10 +338,9 @@ class CallerQueryTest {
     return new SparqlQueryRepository(
         new SparqlEndpointConfiguration(
             "store",
-            URI.create(STORE.base() + path),
+            Map.of(AccessLevel.PUBLIC, new SourceAccess(URI.create(STORE.base() + path), null)),
             Duration.ofSeconds(1),
             pool,
-            null,
             Map.of(),
             pool,
             Map.of(

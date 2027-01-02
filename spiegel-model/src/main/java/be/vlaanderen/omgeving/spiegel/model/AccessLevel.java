@@ -1,22 +1,21 @@
 package be.vlaanderen.omgeving.spiegel.model;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Locale;
+import java.util.Optional;
 
 /**
- * todo to decide this belongs to the core model or an adapter model The sensitivity level of data,
- * and the clearance of a caller.
+ * The sensitivity level of data, and the clearance of a caller.
  *
  * <p>Levels are ordered from least to most sensitive. A caller cleared for a level may also see
  * every lower level (requirement FR-AC-02).
  *
- * <p><b>Where this type lives in the hexagonal design:</b> the core only knows a caller's {@link
- * UserContext}, carrying a username and a set of roles; it has no notion of {@code AccessLevel}
- * itself. This type belongs to the outbound side: an outbound port adapter (for example a
- * repository querying a SPARQL endpoint or Virtuoso) maps the roles in a {@code UserContext} to an
- * {@code AccessLevel} of its own choosing, and uses that level to pick the right credentials or
- * graphs when resolving a {@link SpResource}. Two adapters may map the same roles differently, and
- * the core is unaware of that mapping.
+ * <p>The core derives the level of a caller from their roles, because the level is part of the key
+ * of everything that it stores. An outbound adapter only gets the level, and chooses the account or
+ * the address that belongs to it. What that account may read is for the data source to decide (ADR
+ * 0011).
  */
 public enum AccessLevel {
   PUBLIC,
@@ -24,6 +23,18 @@ public enum AccessLevel {
   CONFIDENTIAL,
   SECRET,
   TOP_SECRET;
+
+  private final String id = name().toLowerCase(Locale.ROOT).replace('_', '-');
+
+  /** The name of this level in the configuration and the log, such as {@code top-secret}. */
+  public String id() {
+    return id;
+  }
+
+  /** Finds a level by its {@link #id()}, which has to be written exactly like that. */
+  public static Optional<AccessLevel> find(String id) {
+    return Arrays.stream(values()).filter(level -> level.id.equals(id)).findFirst();
+  }
 
   /**
    * Returns the highest level among the given levels, or {@link #PUBLIC} when there are none.

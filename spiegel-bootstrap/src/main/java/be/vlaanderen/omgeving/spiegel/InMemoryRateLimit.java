@@ -22,7 +22,7 @@ final class InMemoryRateLimit implements RateLimitPort {
 
   private static final long MINUTE = Duration.ofMinutes(1).toNanos();
 
-  /** About 25 MB. Beyond it, the clients that are seen least are forgotten. */
+  /** About 30 MB. Beyond it, the clients that are seen least are forgotten. */
   private static final long MAX_CLIENTS = 100_000;
 
   /** An address may be kept for minutes only (ADR 0018), also if the bucket is not full then. */
