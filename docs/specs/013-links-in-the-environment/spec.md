@@ -60,6 +60,7 @@ spiegel:
 - [x] **AC-1.2** Given any link to a resource When it is a value, a property, a class, the heading of a section or a member of a list Then AC-1.1 applies to it
 - [x] **AC-1.3** Given a URI that only looks like it, with a longer host name, another port or another scheme When a page links to it Then the link is the URI itself
 - [x] **AC-1.4** Given no `data-base` When a page is made Then it is the same as before
+- [x] **AC-1.5** Given an endpoint that [describes a vocabulary](../010-vocabularies/spec.md) When a client asks for its document Then it has the same terms as in production, and `?document` in a query is the URL that the document has in the data
 
 ### Story 2: See the URI as it is
 
@@ -78,7 +79,9 @@ spiegel:
 
 - [x] **AC-3.1** Given a `data-base` that is not an `http` or `https` URL, or has a query or a fragment When SPieGeL starts Then it refuses the configuration, and says which tenant is wrong
 - [x] **AC-3.2** Given a `data-base` that ends in a slash When SPieGeL starts Then it works as without the slash, like `base`
-- [x] **AC-3.3** Given a page in a cache When `data-base` changes Then the page has another entity tag, and the RDF has the same one
+- [x] **AC-3.3** Given a page in a cache When `data-base` changes Then the page has another entity tag, and the RDF has the same one, except that of a vocabulary, whose terms depend on it
+
+- [x] **AC-3.4** Given a `data-base` with capitals in its scheme or host, or with the default port When SPieGeL starts Then it refuses the configuration, and says how to write it, because it is compared with the data letter by letter
 
 ## Questions and answers
 

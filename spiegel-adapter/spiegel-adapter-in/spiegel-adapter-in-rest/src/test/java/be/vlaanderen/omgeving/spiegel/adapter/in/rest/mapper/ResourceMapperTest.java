@@ -23,7 +23,8 @@ class ResourceMapperTest {
   @DisplayName("ADR 0031, decision 11: a URI is split so that its parts make up the same URI")
   void splitsUri(String uri, String namespace, String pad, String localid) {
     SpResource resource =
-        ResourceMapper.toResource(uri, "https://x/doc", Map.of(), "endpoint", List.of());
+        ResourceMapper.toResource(
+            uri, "https://x/doc", "https://x/doc", Map.of(), "endpoint", List.of());
 
     assertThat(resource)
         .extracting(SpResource::namespace, SpResource::pad, SpResource::localid, SpResource::uri)

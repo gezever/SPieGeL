@@ -42,7 +42,11 @@ final class EntityTag {
                 + (format == Format.HTML ? " " + pageVersion : ""),
             part,
             resource.uri(),
-            resource.documentUri(),
+            resource.documentUri()
+                // Nothing if it is the same, so that most tags do not depend on it
+                + (resource.documentInData().equals(resource.documentUri())
+                    ? ""
+                    : " " + resource.documentInData()),
             version);
     try {
       byte[] hash =

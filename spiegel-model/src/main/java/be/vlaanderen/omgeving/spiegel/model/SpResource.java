@@ -20,6 +20,8 @@ import java.util.Objects;
  * @param pad the path of the URI up to its last slash, such as {@code /id/emissie}; may be empty
  * @param localid what follows the last slash of the path, with the query and fragment if any
  * @param documentUri the URI of the document that describes the resource, without a format suffix
+ * @param documentInData the URI that this document has in the data, where it can be that of another
+ *     environment. The terms of a vocabulary begin with it. Mostly the same as {@code documentUri}
  * @param variables the values that the inbound adapter read from the request, by name and still
  *     percent-encoded; may be empty
  * @param endpoint the key of the endpoint that describes the resource. The core passes it on
@@ -32,6 +34,7 @@ public record SpResource(
     String pad,
     String localid,
     String documentUri,
+    String documentInData,
     Map<String, String> variables,
     String endpoint,
     List<ResourceList> lists) {
@@ -41,9 +44,22 @@ public record SpResource(
     Objects.requireNonNull(pad, "pad");
     Objects.requireNonNull(localid, "localid");
     Objects.requireNonNull(documentUri, "documentUri");
+    Objects.requireNonNull(documentInData, "documentInData");
     Objects.requireNonNull(endpoint, "endpoint");
     variables = Map.copyOf(variables);
     lists = List.copyOf(lists);
+  }
+
+  /** A resource whose document has the same URI in the data. */
+  public SpResource(
+      String namespace,
+      String pad,
+      String localid,
+      String documentUri,
+      Map<String, String> variables,
+      String endpoint,
+      List<ResourceList> lists) {
+    this(namespace, pad, localid, documentUri, documentUri, variables, endpoint, lists);
   }
 
   /** The URI of the resource. */

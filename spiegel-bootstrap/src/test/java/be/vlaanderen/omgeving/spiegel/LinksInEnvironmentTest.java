@@ -5,7 +5,14 @@ import static be.vlaanderen.omgeving.spiegel.Http.header;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
+import java.util.List;
+import org.apache.jena.rdf.model.Model;
+import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.Resource;
+import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
+import org.apache.jena.riot.RDFParser;
+import org.apache.jena.sparql.vocabulary.FOAF;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -19,6 +26,8 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Feature 013: links that stay in the environment. */
 @SpringBootTest(
@@ -35,6 +44,7 @@ class LinksInEnvironmentTest {
 
   static {
     RDFDataMgr.read(STORE.data(), "links.ttl");
+    RDFDataMgr.read(STORE.data(), "vocabulary.ttl");
   }
 
   @LocalServerPort private int port;
@@ -127,6 +137,63 @@ class LinksInEnvironmentTest {
 
     assertThat(with.statusCode()).as(with.body()).isEqualTo(200);
     assertThat(with.body()).isEqualTo(query("/without" + query).body()).contains(DATA);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/ns/model", "/ns/terms", "/self/one"})
+  @DisplayName("AC-1.5 the document of a vocabulary describes the same terms as in production")
+  void describesVocabulary(String path) {
+    Model production = withoutDocument(http.get("/production" + path));
+
+    Model found = withoutDocument(http.get("/with" + path));
+
+    assertThat(found.listSubjects().filterKeep(Resource::isURIResource).toList())
+        .extracting(Resource::getURI)
+        .anyMatch(uri -> uri.startsWith("https://data.example.org" + path + "#"));
+    assertThat(found.isIsomorphicWith(production)).isTrue();
+  }
+
+  /** What the data says, and not where SPieGeL publishes it. */
+  private static Model withoutDocument(HttpResponse<String> response) {
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    Model model = ModelFactory.createDefaultModel();
+    RDFParser.fromString(response.body(), Lang.TURTLE).parse(model);
+    return model.removeAll(null, FOAF.page, null).removeAll(null, FOAF.primaryTopic, null);
+  }
+
+  @Test
+  @DisplayName("AC-1.5 no term is hidden inside another in JSON-LD")
+  void keepsTermsApart() {
+    assertThat(identifiers("/with/ns/model.jsonld"))
+        .contains(DATA + "ns/model#Installation", DATA + "ns/model#Old")
+        .containsExactlyInAnyOrderElementsOf(identifiers("/production/ns/model.jsonld"));
+  }
+
+  /** The identifiers of the outermost resources, without those that only SPieGeL describes. */
+  private List<String> identifiers(String path) {
+    JsonNode document = JsonMapper.shared().readTree(http.get(path).body());
+    return document
+        .path("@graph")
+        .valueStream()
+        .map(node -> node.path("id").asString())
+        .filter(uri -> uri.startsWith(DATA) && uri.contains("#"))
+        .toList();
+  }
+
+  @Test
+  @DisplayName("AC-1.5 a query of the configuration gets the URL that the document has in the data")
+  void fillsInDocument() {
+    assertThat(http.get("/with/own/model.nt").body())
+        .contains("<https://example.org/ns/in> <" + DATA + "own/model>");
+  }
+
+  @Test
+  @DisplayName("AC-1.5, AC-1.1 a term on the page of a vocabulary links to this environment")
+  void linksToTerms() {
+    Document page = page("/with/ns/model");
+
+    assertThat(page.select("h2 a").eachAttr("href"))
+        .contains(HERE + "ns/model#Installation", HERE + "ns/model#emits");
   }
 
   private HttpResponse<String> query(String path) {

@@ -533,7 +533,7 @@ final class ConfigurationMapper {
     }
     prefixes.putAll(settings.prefixes(tenant));
     List<Graph> labels = List.of(labels(where, tenant), sharedLabels);
-    URI dataBase = address(where, "data-base", tenant.dataBase());
+    URI dataBase = dataBase(where, tenant.dataBase());
     LinkTarget links =
         dataBase == null || base == null
             ? LinkTarget.UNCHANGED
@@ -583,6 +583,37 @@ final class ConfigurationMapper {
     }
     String text = address.toString();
     return text.endsWith("/") ? URI.create(text.substring(0, text.length() - 1)) : address;
+  }
+
+  /**
+   * As for the base, but it has to be written as in the data. Another way to write the same address
+   * would match nothing there, and nobody would see why.
+   */
+  private URI dataBase(String where, URI configured) {
+    URI dataBase = address(where, "data-base", configured);
+    if (dataBase == null || !isHttp(dataBase)) {
+      return dataBase;
+    }
+    String scheme = dataBase.getScheme().toLowerCase(Locale.ROOT);
+    boolean usualPort = dataBase.getPort() == (scheme.equals("https") ? 443 : 80);
+    String usual =
+        scheme
+            + "://"
+            + dataBase.getHost().toLowerCase(Locale.ROOT)
+            + (dataBase.getPort() < 0 || usualPort ? "" : ":" + dataBase.getPort())
+            + dataBase.getRawPath();
+    if (dataBase.getRawQuery() == null
+        && dataBase.getRawFragment() == null
+        && !usual.equals(dataBase.toString())) {
+      violations.add(
+          where
+              + ": the data-base '"
+              + configured
+              + "' is compared with the data letter by letter: write '"
+              + usual
+              + "'");
+    }
+    return dataBase;
   }
 
   private TenantMatch match(String where, Match match) {

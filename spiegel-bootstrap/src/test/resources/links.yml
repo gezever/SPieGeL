@@ -25,6 +25,23 @@ spiegel:
             full:
               queries:
                 - "CONSTRUCT { ?resource ?p ?o . ?s ?p2 ?resource ; <http://www.w3.org/2000/01/rdf-schema#label> ?l } WHERE { { ?resource ?p ?o } UNION { ?s ?p2 ?resource ; <http://www.w3.org/2000/01/rdf-schema#label> ?l } }"
+        vocabulary:
+          kind: document
+          path: /ns/{model}
+          resource: "https://data.example.org/id/ontology/{model}"
+          describes: document-and-fragments
+        self: # the vocabulary has the URL of the document
+          kind: document
+          path: /self/{model}
+          resource: "https://data.example.org/self/{model}"
+          describes: document-and-fragments
+        own:
+          kind: document
+          path: /own/{model}
+          resource: "https://data.example.org/id/ontology/{model}"
+          describes: document-and-fragments
+          profiles:
+            full: { queries: [ "CONSTRUCT { ?resource <https://example.org/ns/in> ?document } WHERE { ?resource a ?class }" ] }
         sparql: { kind: sparql, path: /sparql }
     without: # the same, but for the setting
       base: https://test.example.org
@@ -47,3 +64,25 @@ spiegel:
               queries:
                 - "CONSTRUCT { ?resource ?p ?o . ?s ?p2 ?resource ; <http://www.w3.org/2000/01/rdf-schema#label> ?l } WHERE { { ?resource ?p ?o } UNION { ?s ?p2 ?resource ; <http://www.w3.org/2000/01/rdf-schema#label> ?l } }"
         sparql: { kind: sparql, path: /sparql }
+    production: # where the data comes from
+      base: https://data.example.org
+      match: { path-prefix: /production }
+      default-data-source: store
+      endpoints:
+        vocabulary:
+          kind: document
+          path: /ns/{model}
+          resource: "https://data.example.org/id/ontology/{model}"
+          describes: document-and-fragments
+        self: # the vocabulary has the URL of the document
+          kind: document
+          path: /self/{model}
+          resource: "https://data.example.org/self/{model}"
+          describes: document-and-fragments
+        own:
+          kind: document
+          path: /own/{model}
+          resource: "https://data.example.org/id/ontology/{model}"
+          describes: document-and-fragments
+          profiles:
+            full: { queries: [ "CONSTRUCT { ?resource <https://example.org/ns/in> ?document } WHERE { ?resource a ?class }" ] }

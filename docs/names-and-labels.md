@@ -91,7 +91,8 @@ spiegel:
 ```
 
 - A link to `https://data.example.org/id/product/5` then leads to `https://test.example.org/id/product/5`. The page still shows the URI of the data: at the top for the resource itself, and for a link when the pointer rests on it.
+- **Write `data-base` exactly as in the data**, in small letters and without the default port. SPieGeL refuses another way to write it.
 - **Only links on pages change.** Every format for data and the results of SPARQL queries have the URIs as they are.
 - Links to other hosts do not change, and neither do those to another port or scheme.
-- **A link stays in the environment even if nothing answers there**, and then gives `404`. For terms of a vocabulary, such as `https://data.example.org/ns/product#Product`, [configure an endpoint](https://github.com/milieuinfo/SPieGeL#vocabularies).
+- **A link stays in the environment even if nothing answers there**, and then gives `404`. For terms of a vocabulary, such as `https://data.example.org/ns/product#Product`, [configure an endpoint](https://github.com/milieuinfo/SPieGeL#vocabularies), with a `resource` that starts like the URIs in the data. SPieGeL then looks for the terms below `data-base`.
 - In production, leave `data-base` out.

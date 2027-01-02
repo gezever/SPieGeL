@@ -13,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** Story 8 of feature 005: configure the pages of a domain. */
@@ -104,6 +105,23 @@ class PageSettingsTest {
         .containsExactly(
             "tenant 'example': the data-base '%s' is not an http(s) URL without query and fragment"
                 .formatted(dataBase));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://Production.example.org, https://production.example.org",
+    "HTTPS://production.example.org/, https://production.example.org",
+    "https://production.example.org:443, https://production.example.org",
+    "http://production.example.org:80/A, http://production.example.org/A"
+  })
+  @DisplayName("013 AC-3.4 a start that no IRI in the data is likely to have is refused")
+  void refusesUnusualDataBase(String dataBase, String usual) throws IOException {
+    assertThat(map("", "data-base: '%s'".formatted(dataBase)).violations())
+        .containsExactly(
+            "tenant 'example': the data-base '%s' is compared with the data letter by letter: write '%s'"
+                .formatted(dataBase, usual));
+    assertThat(map("", "data-base: '%s'".formatted(usual)).violations()).isEmpty();
+    assertThat(map("", "data-base: 'https://production.example.org:8443'").violations()).isEmpty();
   }
 
   @Test

@@ -14,11 +14,23 @@ public record LinkTarget(String dataBase, String base) {
   public static final LinkTarget UNCHANGED = new LinkTarget(null, null);
 
   String of(String iri) {
-    // What is in this environment already stays as it is, also if its address starts the same
-    if (dataBase == null || !isBelow(dataBase, iri) || isBelow(base, iri)) {
+    if (dataBase == null || !isBelow(dataBase, iri)) {
+      return iri;
+    }
+    // If this environment is below the address of the other, what is in it stays as it is
+    if (isBelow(dataBase, base) && isBelow(base, iri)) {
       return iri;
     }
     return base + iri.substring(dataBase.length());
+  }
+
+  /**
+   * The other way round: the URI that something in this environment has in the data.
+   *
+   * @param url a public URL of the tenant
+   */
+  public String inData(String url) {
+    return dataBase == null ? url : dataBase + url.substring(base.length());
   }
 
   /** Not if only the text starts the same, as with a longer host name or another port. */

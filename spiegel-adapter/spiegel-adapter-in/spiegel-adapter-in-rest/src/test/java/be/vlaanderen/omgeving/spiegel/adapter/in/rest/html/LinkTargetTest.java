@@ -63,4 +63,14 @@ class LinkTargetTest {
     assertThat(below.of("https://example.org/test/doc/5"))
         .isEqualTo("https://example.org/test/doc/5");
   }
+
+  @Test
+  @DisplayName("AC-1.1 the IRIs in the data can also be below the base")
+  void changesIrisBelowBase() {
+    var above = new LinkTarget("https://example.org/production", "https://example.org");
+
+    assertThat(above.of("https://example.org/production/id/5"))
+        .isEqualTo("https://example.org/id/5");
+    assertThat(above.of("https://example.org/id/5")).isEqualTo("https://example.org/id/5");
+  }
 }

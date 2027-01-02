@@ -34,3 +34,11 @@
 - Steps 1 and 2 are one commit: a setting that does nothing yet cannot be tested well.
 - **A URI that starts with `base` already stays as it is.** This is for a `base` below `data-base`, such as `https://example.org/test`, where a path would otherwise get `/test` twice.
 - RDF/JSON and N-Triples give blank nodes another label in every answer, so the tests compare these formats for a resource without them.
+
+## Code review of 2027-01-02
+
+Three findings, each first shown with a failing test:
+
+1. **The document of a vocabulary had no terms** in an environment with data of another one: they were looked for below `base`, and are below `data-base`. `SpResource` now has the URI of the document in the data too (`documentInData`). Only endpoints for vocabularies use it, and only their entity tags depend on it. So choice 5, nothing in `spiegel-model`, no longer holds.
+2. **A `data-base` below `base` did nothing.** What is below `base` is now left as it is only if `base` is itself below `data-base`.
+3. **A `data-base` with capitals or the default port matched nothing**, without a warning. SPieGeL now refuses it, and says how to write it. It does not correct it by itself, because the data is found by this exact text.
