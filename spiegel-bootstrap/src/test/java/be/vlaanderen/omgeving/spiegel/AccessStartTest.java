@@ -57,7 +57,8 @@ class AccessStartTest {
       // Anybody can cause these, so they are no errors in the log. The warning above is there once
       assertThat(output.getAll().lines().filter(line -> line.contains(PATH + " 503 ")))
           .hasSize(1)
-          .allMatch(line -> line.contains(" INFO "));
+          // As text or as JSON: the first test in this process decides on the format for all
+          .allMatch(line -> line.matches(".*\\bINFO\\b.*"));
       assertThat(output).doesNotContain("RetryLaterException");
 
       provider.setDown(false);
