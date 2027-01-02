@@ -1,6 +1,6 @@
 # Feature 014: Go straight to a term of a vocabulary
 
-**Status:** Approved on 2027-01-02, with both proposed answers. See the [plan](plan.md)
+**Status:** Built. Approved on 2027-01-02, with both proposed answers. See the [plan](plan.md)
 **Created:** 2027-01-02
 **Branch:** `014-anchors-for-terms`
 
@@ -35,11 +35,11 @@ FR-URI-03 and [ADR 0031](../../adr/0031-configure-endpoints-by-kind.md) already 
 
 **Acceptance Criteria:**
 
-- [ ] **AC-1.1** Given an endpoint with `describes: document-and-fragments` When a browser opens the URI of a term in its document Then it shows the page at the heading of that term
-- [ ] **AC-1.2** Given a page that links to a term When a visitor follows the link Then AC-1.1 applies, also from another page, and with a [`data-base`](../013-links-in-the-environment/spec.md)
-- [ ] **AC-1.3** Given a term with letters outside ASCII, or with a percent-encoded character, in its fragment When a browser opens its URI Then it finds the term
-- [ ] **AC-1.4** Given a vocabulary whose own URI is a fragment, such as `/ns/model#ontology` When a browser opens it Then it shows the top of the page, which is about the vocabulary
-- [ ] **AC-1.5** Given a fragment that is no term of the document, or a term that was left out because of `max-triples` When a browser opens it Then it shows the top of the page, as now
+- [x] **AC-1.1** Given an endpoint with `describes: document-and-fragments` When a browser opens the URI of a term in its document Then it shows the page at the heading of that term
+- [x] **AC-1.2** Given a page that links to a term When a visitor follows the link Then AC-1.1 applies, also from another page, and with a [`data-base`](../013-links-in-the-environment/spec.md)
+- [x] **AC-1.3** Given a term with letters outside ASCII, or with a percent-encoded character, in its fragment When a browser opens its URI Then it finds the term
+- [x] **AC-1.4** Given a vocabulary whose own URI is a fragment, such as `/ns/model#ontology` When a browser opens it Then it shows the top of the page, which is about the vocabulary
+- [x] **AC-1.5** Given a fragment that is no term of the document, or a term that was left out because of `max-triples` When a browser opens it Then it shows the top of the page, as now
 
 ### Story 2: See which term it is
 
@@ -47,9 +47,9 @@ FR-URI-03 and [ADR 0031](../../adr/0031-configure-endpoints-by-kind.md) already 
 
 **Acceptance Criteria:**
 
-- [ ] **AC-2.1** Given a visitor who arrives at a term When the page shows it Then it is marked, in the same way as a blank node that a visitor arrives at
-- [ ] **AC-2.2** Given a term of which the data gives only a label and a class When another term refers to it Then it still has a place of its own on the page. Now it is left out there, because such a resource mostly belongs to others
-- [ ] **AC-2.3** Given these pages When an automated check for WCAG 2.1 A and AA reads them Then it finds nothing
+- [x] **AC-2.1** Given a visitor who arrives at a term When the page shows it Then it is marked, in the same way as a blank node that a visitor arrives at
+- [x] **AC-2.2** Given a term of which the data gives only a label and a class When another term refers to it Then it still has a place of its own on the page. Now it is left out there, because such a resource mostly belongs to others
+- [x] **AC-2.3** Given these pages When an automated check for WCAG 2.1 A and AA reads them Then it finds nothing
 
 ### Story 3: Anchors that do not clash
 
@@ -57,9 +57,9 @@ FR-URI-03 and [ADR 0031](../../adr/0031-configure-endpoints-by-kind.md) already 
 
 **Acceptance Criteria:**
 
-- [ ] **AC-3.1** Given a term that is called `content` or `b1`, as SPieGeL calls anchors of its own When a browser opens its URI Then it shows the term, and the other links on the page still work
-- [ ] **AC-3.2** Given any page When its anchors are counted Then each of them is there once
-- [ ] **AC-3.3** Given a page without terms of a vocabulary When it is made Then it is the same as before
+- [x] **AC-3.1** Given a term that is called `content` or `b1`, as SPieGeL calls anchors of its own When a browser opens its URI Then it shows the term, and the other links on the page still work
+- [x] **AC-3.2** Given any page When its anchors are counted Then each of them is there once
+- [x] **AC-3.3** Given a page without terms of a vocabulary When it is made Then it is the same as before
 
 ## Questions and answers
 

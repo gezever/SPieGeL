@@ -233,7 +233,7 @@ The classes and properties of a domain often have URIs such as `https://data.exa
 - **Definitions come along** to three levels of blank nodes, and lists to their end.
 - **`max-triples` holds for the whole document.** The default leaves room for some 1,700 terms with labels in two languages. Above it, the description of the vocabulary is kept and terms are missing, and the answer says that it is incomplete.
 - **An endpoint with queries of its own** gets nothing else, so these have to fetch the terms. In them, `?document` stands for the URL of the document, next to `?resource`; with `data-base`, for the URL that it has in the data. A default query of the tenant is used for the vocabulary itself, and SPieGeL still adds the terms.
-- The page in HTML shows all terms, but a link to one of them opens the top of the page.
+- **The page in HTML opens at the term** that a link leads to, and marks it. Each term has an anchor with the name that follows its `#`. A term whose URI does not start with the URL of the document has none.
 
 ### The cache and the limits
 
