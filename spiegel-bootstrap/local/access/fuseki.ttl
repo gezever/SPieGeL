@@ -1,0 +1,31 @@
+# A triple store that gives each account its own graphs. An account sees them as one.
+PREFIX access: <http://jena.apache.org/access#>
+PREFIX fuseki: <http://jena.apache.org/fuseki#>
+PREFIX graph: <http://localhost:8080/graph/>
+PREFIX ja: <http://jena.hpl.hp.com/2005/11/Assembler#>
+PREFIX tdb2: <http://jena.apache.org/2016/tdb#>
+
+[] a fuseki:Server ;
+  fuseki:passwd "/data/passwd" ;
+  fuseki:auth "basic" ;
+  # A little above that of SPieGeL, for queries that nobody waits for any more
+  ja:context [ ja:cxtName "arq:queryTimeout" ; ja:cxtValue "12000" ] ;
+  fuseki:services ( <#example> ) .
+
+<#example> a fuseki:Service ;
+  fuseki:name "example" ;
+  fuseki:allowedUsers "*" ; # everybody with an account
+  fuseki:endpoint [ fuseki:operation fuseki:query ; fuseki:name "sparql" ] ;
+  fuseki:dataset <#filtered> .
+
+<#filtered> a access:AccessControlledDataset ;
+  access:registry [
+    a access:SecurityRegistry ;
+    access:entry ( "example-public" graph:dataset ) ;
+    access:entry ( "example-internal" graph:dataset graph:internal )
+  ] ;
+  access:dataset <#stored> .
+
+<#stored> a tdb2:DatasetTDB2 ;
+  tdb2:location "/tmp/tdb" ;
+  tdb2:unionDefaultGraph true .

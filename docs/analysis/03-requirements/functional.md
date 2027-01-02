@@ -139,9 +139,9 @@ Event streams ([LDES](https://semiceu.github.io/LinkedDataEventStreams/)) publis
 
 | ID | Requirement | Priority | Phase | Source |
 |---|---|---|---|---|
-| FR-AC-01 | Callers authenticate with OpenID Connect (people) or client credentials (systems). An unauthenticated client has the *public* level, the lowest. | M | 2 | P, C |
-| FR-AC-02 | Access levels form an explicit, ordered type. A caller's level is the highest level granted by their roles. | M | 2 | P |
-| FR-AC-03 | Each access level can map to separate, read-only credentials per data source. | M | 2 | P |
+| FR-AC-01 | Callers authenticate with OpenID Connect (people) or client credentials (systems). An unauthenticated client has the *public* level, the lowest. Both send a signed token with each request, which SPieGeL checks without asking the identity provider ([feature 011](../../specs/011-access-levels/spec.md)). Logging in on the pages is a later feature. | M | 2 | P, C |
+| FR-AC-02 | Access levels form an explicit, ordered type. A caller's level is the highest level granted by their roles. Each tenant configures which role gives which level. | M | 2 | P |
+| FR-AC-03 | Each access level can map to separate, read-only credentials per data source, to an address of its own, or to both. A level that a data source does not have reads as the nearest lower one. | M | 2 | P |
 
 ## Possibly retired
 

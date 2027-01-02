@@ -43,3 +43,5 @@ In phase 1 every caller is anonymous, and the proxy is the first defence. SPieGe
 - During migration, the predecessor's proxy rules for the `303`, CORS and input filtering must be removed for hosts served by SPieGeL. Otherwise CORS headers appear twice.
 
 *Amended on 2026-12-17:* redirects are optional endpoints in the tenant configuration ([ADR 0031](0031-configure-endpoints-by-kind.md), decision 5). SPieGeL answering the `303` (decision 1) stays the default, but a deployment may leave it to its proxy, which then keeps its own copy of the URI templates. The proxy may also forward a tenant's requests to an internal path prefix (decision 6). The other decisions, on CORS among them, do not change.
+
+*Amended on 2027-01-02*, with [feature 011](../specs/011-access-levels/spec.md): a caller with a valid token is identified by the issuer and the subject of that token (decision 6). A request with a token that is refused counts for its address. Answers above the public level have `Access-Control-Allow-Origin: *` too, because a script can only get them with a token that it already has.

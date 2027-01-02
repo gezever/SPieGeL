@@ -35,7 +35,7 @@ This builds all modules and runs all tests. Everything that it downloads comes f
 | [IntelliJ](#setting-up-intellij-idea) | you develop or debug |
 | [The executable jar](#as-the-executable-jar) | you want to test what is deployed |
 
-SPieGeL uses port 8080, and the triple store port 3030.
+SPieGeL uses port 8080, and the triple store port 3030. The example with access levels uses ports 3031 and 8180 instead of 3030.
 
 ### With Maven
 
@@ -72,6 +72,7 @@ Stop the triple store with `docker compose -f spiegel-bootstrap/compose.yaml dow
 | `local/contexts/` | the [JSON-LD context](docs/json-ld-contexts.md); while developing you can change the last version, but your browser keeps the old one for a year unless you clear its cache |
 | `local/labels/` | the [names of properties and classes](docs/names-and-labels.md) on the pages in HTML |
 | `compose.yaml` | the triple store |
+| `config/application-access.yml`, `compose-access.yaml` and `local/access/` | the [example with access levels](docs/access-levels.md#try-it-on-your-own-machine), with a triple store and an identity provider of its own |
 
 Restart SPieGeL after a change. None of these files is part of the executable jar.
 
@@ -116,7 +117,7 @@ A configuration of the type *Spring Boot* works too, with `dev,local` as active 
 | `FormatNegotiation.resolveMediaTypes` | the choice of the format from `_format` or `Accept` |
 | `JsonLdWriter.write` | the JSON-LD and the JSON of a description |
 | `Pages.describe`, `list` and `error` | what a page in HTML holds; the templates are in `src/main/resources/templates` |
-| `RateLimitInterceptor.preHandle` | the limits per client, before the controller |
+| `CallerInterceptor.preHandle` | who the caller is, their access level, and the limits per client, before the controller |
 | `GetResourceService.getResourceDescription` and `getPage` | the cache, and fetching what it does not have |
 | `SparqlEndpointRepository.findPage` | the page of a list: the query, and taking out the member too many |
 | `SparqlClient.run` | the query to the triple store |
@@ -177,7 +178,7 @@ The name of a test starts with the acceptance criterion that it proves, such as 
 
 ### By hand
 
-Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md), [feature 002](docs/specs/002-cache-and-limits/contracts/api.md), [feature 003](docs/specs/003-json-ld-with-a-context/contracts/api.md), [feature 004](docs/specs/004-paged-lists/contracts/api.md), [feature 005](docs/specs/005-html-pages/contracts/api.md) and [feature 008](docs/specs/008-sparql-endpoint/contracts/api.md) say what to expect.
+Start SPieGeL and use the [examples in the README](README.md#running-spiegel-locally). `curl -i` also shows the status and the headers. The API contracts of [feature 001](docs/specs/001-dereference-resource-as-rdf/contracts/api.md), [feature 002](docs/specs/002-cache-and-limits/contracts/api.md), [feature 003](docs/specs/003-json-ld-with-a-context/contracts/api.md), [feature 004](docs/specs/004-paged-lists/contracts/api.md), [feature 005](docs/specs/005-html-pages/contracts/api.md), [feature 008](docs/specs/008-sparql-endpoint/contracts/api.md) and [feature 011](docs/specs/011-access-levels/contracts/api.md) say what to expect.
 
 To see what is in the triple store, ask it directly:
 

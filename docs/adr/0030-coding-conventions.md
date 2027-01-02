@@ -55,3 +55,5 @@ One earlier choice pulls the other way. The earlier plan of feature 001 (since w
 - **What stays:** the acceptable formats still come from a `ContentNegotiationStrategy`, Spring's own extension point.
 - **The price:** every description is in memory as a whole before it is sent.
 - **When to look at it again:** when descriptions have to be streamed (feature 002), or when HTML is added (feature 005). *Feature 005 looked at it, and kept it: the controller also writes pages to memory, so that an error while a page is made becomes a whole error page. Spring's view resolution writes directly to the response.* The choice is confined to `spiegel-adapter-in-rest`, and the tests per acceptance criterion do not depend on it.
+
+*Amended on 2027-01-02*, with [feature 011](../specs/011-access-levels/plan.md#who-the-caller-is): of Spring Security, SPieGeL uses the library that checks signed tokens, and not the filters. By default, these refuse published URIs with `%2F` or `%25`, and queries with `POST`. SPieGeL has no login, session or closed endpoint for them to guard. An interceptor checks the token once the endpoint is known.

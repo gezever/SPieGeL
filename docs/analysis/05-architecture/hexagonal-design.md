@@ -74,7 +74,7 @@ Solid arrows are calls into or from a use case. The ports, in both directions, s
 1. finds the tenant, by host name or by an internal path prefix, and then the endpoint among that tenant's endpoints. Endpoints are registered as Spring MVC routes at start-up, with one controller class per kind ([ADR 0031](../../adr/0031-configure-endpoints-by-kind.md));
 2. handles a redirect endpoint itself;
 3. creates a `Resource` for a document endpoint: it fills in the endpoint's template for the resource's URI and splits the result into `namespace`, `pad` and `localid`;
-4. creates a `UserContext` with Spring Security, from the caller's token (phase 2);
+4. creates a `UserContext` from the caller's token, which it checks with Spring Security, and asks the core for the caller's access level;
 5. negotiates the media type and the profile, from a query parameter and/or a header.
 
 It then calls the use case with the `Resource`, the `Profile` and the `UserContext`, and renders the RDF description that comes back in the negotiated media type, with Jena RIOT for RDF formats and a template engine for HTML. Authentication and rendering are not ports of the core and not adapters of their own: they are part of the web adapter. The core knows no URI templates, no HTTP and no formats.
@@ -94,7 +94,7 @@ The core has a domain model of its own: a set of Java classes used by the inboun
 | Concept | Responsibility |
 |---|---|
 | `Resource` | A structured identifier of the resource that a document endpoint describes (`SpResource`): `namespace`, `pad` and `localid`, which together are the resource's URI, whatever the URI policy. It also holds the URI of the document that describes the resource; whether the document's fragments are included; the values of the template's variables; and an opaque key of the endpoint, which the core passes on and an outbound adapter uses to find its configuration ([ADR 0031](../../adr/0031-configure-endpoints-by-kind.md), decision 11). |
-| `UserContext` | The username and the roles of an authenticated caller, created by the web adapter with Spring Security. Empty for an unauthenticated caller, who has the *public* level. |
+| `UserContext` | Who an authenticated caller is, as the issuer and the subject of their token, and their roles. Created by the web adapter, behind an interface of its own, so that another way to authenticate can be added. Empty for an unauthenticated caller, who has the *public* level. |
 | `Profile` | A named view of a resource (for example *summary* or *full*), negotiated per Content Negotiation by Profile. The endpoint's default profile when the client asks for none. |
 | RDF description | The merged RDF result, independent of format, as Jena's `org.apache.jena.graph.Graph` ([ADR 0010](../../adr/0010-jena-graph-types-in-the-core.md)). It holds what the configured queries return; the core leaves nothing out, and adds only the links between the document and the resource ([ADR 0032](../../adr/0032-configured-queries-define-a-description.md)). It says whether it is complete; if not, the core adds the mark of [ADR 0033](../../adr/0033-data-version-from-the-store-and-incomplete-mark.md). |
 | `AccessLevel` | An ordered type (*public* < *internal* < *confidential* < *secret* < *top secret*). The caller's level is the highest level among their roles. The core derives it from the `UserContext`, and the outbound ports get the level ([feature 011](../../specs/011-access-levels/spec.md#questions-and-answers)). |
@@ -105,16 +105,18 @@ Use cases (inbound ports):
 
 - **`GetResourceUseCase`**: given a `Resource`, a `Profile` and a `UserContext`, return the RDF description, a redirect for a moved resource (`301`), a tombstone (`410`), or "not found".
 - **`RunSparqlQueryUseCase`**: run a read-only query on behalf of a `UserContext`, on the one data source that the SPARQL endpoint names. This is a guarded pass-through rather than domain logic: the core does not interpret the query. The SPARQL adapter checks it and applies the bounded pool, the timeout and the result limit.
+- **`GetAccessLevelUseCase`**: given an endpoint and a `UserContext`, return the access level at which that caller reads it.
 - **`Search`**: keyword search for a tenant on behalf of a `UserContext`.
 
 Outbound ports:
 
 | Port | Adapters |
 |---|---|
-| `ResourceRepository` | Describes a `Resource` for a `Profile` and a caller: SPARQL over HTTP (Jena), for triple stores and for Ontop endpoints over relational sources ([ADR 0009](../../adr/0009-ontop-for-relational-sources.md)). The adapter chooses the queries from its configuration and runs them with the credentials for the caller's level |
+| `ResourceRepository` | Describes a `Resource` for a `Profile` and an access level: SPARQL over HTTP (Jena), for triple stores and for Ontop endpoints over relational sources ([ADR 0009](../../adr/0009-ontop-for-relational-sources.md)). The adapter chooses the queries from its configuration and runs them with the credentials for that level |
 | `QueryRepository` | Checks a caller's query and gives its form and a way to run it: SPARQL over HTTP, on the data source of the SPARQL endpoint, with places of its own |
 | `SearchPort` | The data source's own full-text index through SPARQL, such as `bif:contains` or `ql:contains-word` (FR-SRCH-01) |
-| `CachePort` | In-memory (Caffeine); later a shared cache. The key is built from the `Resource`, the URI of its document, the `Profile`, the caller's level (NFR-SEC-03) and the version. Until feature 011 is built, only an unauthenticated caller uses the cache. The adapter only stores: the core decides what is fetched, and fetches it once for simultaneous requests |
+| `CachePort` | In-memory (Caffeine); later a shared cache. The key is built from the `Resource`, the URI of its document, the `Profile`, the caller's level (NFR-SEC-03) and the version. The adapter only stores: the core decides what is fetched, and fetches it once for simultaneous requests |
+| `AccessPort` | Gives the rules of an endpoint: which role gives which level, and which levels its data source has ([feature 011](../../specs/011-access-levels/plan.md#what-they-may-see)) |
 | `VersionPort` | Gives the version under which the descriptions of an endpoint are valid now, and their lifetime ([ADR 0020](../../adr/0020-cache-key-and-entity-tag.md)) |
 | `RateLimitPort` | In memory per node, each counting up to its share of the limit; later a shared store, falling back to the count per node when it fails ([ADR 0022](../../adr/0022-edge-concerns.md)) |
 
@@ -129,7 +131,7 @@ Outbound ports:
 | RDF serialisation | Web adapter (`spiegel-adapter-in-rest`, Jena RIOT) | — |
 | XSLT HTML rendering | Web adapter (`spiegel-adapter-in-rest`) | Template engine to be decided |
 | File-based second-level cache | `CachePort` | The key includes the access level and profile (NFR-SEC-03) |
-| OIDC flow scripts | Spring Security OAuth2 resource server / client in the web adapter, producing a `UserContext` | Large simplification |
+| OIDC flow scripts | A check of signed tokens in the web adapter, with the library of Spring Security for JWT but not its filters, producing a `UserContext` | Logging in on the pages is a later feature ([feature 011](../../specs/011-access-levels/plan.md#who-the-caller-is)) |
 | Environment variables → configuration | `@ConfigurationProperties` in `spiegel-bootstrap`, for the application and for the tenant configuration in YAML | [ADR 0028](../../adr/0028-tenant-configuration-in-yaml.md) |
 | Concurrency throttle | Bounded executor or bulkhead per data source | NFR-OPS-02 |
 

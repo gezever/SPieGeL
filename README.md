@@ -6,7 +6,7 @@
 
 ## Status
 
-Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in RDF ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). People get a page in HTML, in Dutch or English, for every resource, list and error ([feature 005](docs/specs/005-html-pages/spec.md)). A domain can have a SPARQL endpoint ([feature 008](docs/specs/008-sparql-endpoint/spec.md)), and can send people to another application for the page of a resource ([feature 009](docs/specs/009-html-elsewhere/spec.md)). The terms of a vocabulary can be looked up at their `ns` URI ([feature 010](docs/specs/010-vocabularies/spec.md)). There is no house style or access control yet.
+Early development, not ready for production. SPieGeL answers the URIs of a configured domain with a description in RDF ([feature 001](docs/specs/001-dereference-resource-as-rdf/spec.md)). It keeps descriptions until the data changes, and bounds the load on itself and on the data sources ([feature 002](docs/specs/002-cache-and-limits/spec.md)). Its JSON-LD, also available as plain JSON, has a fixed shape with short names ([feature 003](docs/specs/003-json-ld-with-a-context/spec.md)). A property with thousands of values has a list in pages ([feature 004](docs/specs/004-paged-lists/spec.md)). People get a page in HTML, in Dutch or English, for every resource, list and error ([feature 005](docs/specs/005-html-pages/spec.md)). A domain can have a SPARQL endpoint ([feature 008](docs/specs/008-sparql-endpoint/spec.md)), and can send people to another application for the page of a resource ([feature 009](docs/specs/009-html-elsewhere/spec.md)). The terms of a vocabulary can be looked up at their `ns` URI ([feature 010](docs/specs/010-vocabularies/spec.md)). A domain can show more to callers with a token ([feature 011](docs/specs/011-access-levels/spec.md)). There is no house style and no login page yet.
 
 SPieGeL is being built by the Flemish Government's Department of Environment and Spatial Development (Departement Omgeving). It will succeed a NetKernel-based Linked Open Data platform that serves several environmental data domains.
 
@@ -109,8 +109,9 @@ spiegel:
 - **A SPARQL endpoint** takes three lines, `sparql: { kind: sparql, path: /sparql }` among the endpoints. [Check a few things first](docs/sparql-endpoint.md): it opens everything that the account of the data source can read.
 - **Pages in another application** take one setting: [see below](#pages-in-another-application).
 - **Vocabularies** take one setting too: [see below](#vocabularies).
+- **Data that is not for everybody** needs an identity provider, and an account per access level in the store. [Access levels](docs/access-levels.md) says how, with an example to run on your own machine.
 - SPieGeL checks the configuration when it starts. If something is wrong, it names every problem and does not start.
-- **Accounts** for data sources come from the platform's secret store, as the properties `spiegel.credentials.<key>.username` and `.password`. Keep them out of this file. SPieGeL sends them with every query, as HTTP Basic authentication.
+- **Accounts** for data sources come from the platform's secret store, as the properties `spiegel.credentials.<key>.username` and `.password`, for example with [a file for each](docs/access-levels.md#passwords). Keep them out of this file. SPieGeL sends them with every query, as HTTP Basic authentication.
 - **Behind a reverse proxy**, set `server.tomcat.remoteip.internal-proxies` to a regular expression for the addresses of the proxy. SPieGeL ignores `X-Forwarded-*` headers from any other address, and trusts none by default. Without it, all visitors count as one client for the limits, and SPieGeL logs a warning.
 - The log is JSON, one object per line. Set `logging.structured.format.console` to an empty value for plain text.
 - `/admin/health` reports the health of the application.
@@ -243,12 +244,12 @@ spiegel:
 
 - **The data version** tells SPieGeL that the data has changed: a release number or the time of the last load, for example. SPieGeL then fetches every description again. Only set a query if whoever loads the data writes a new version *after* the data, each time that it changes. Otherwise clients keep getting old data ([ADR 0033](docs/adr/0033-data-version-from-the-store-and-incomplete-mark.md)).
 - **A description above `max-triples`** is incomplete, and [says so](docs/vocabulary.md).
-- **A client over its limit** gets `429`, and `503` means that a data source or SPieGeL itself is too busy. Both say in `Retry-After` when to try again. An application with one address is one client, however many users it has.
+- **A client over its limit** gets `429`, and `503` means that a data source or SPieGeL itself is too busy. Both say in `Retry-After` when to try again. An application with one address is one client, however many users it has, unless it sends a token.
 - **Deploy the same jar on every node.** The entity tags depend on the build, so clients would otherwise download again what they have.
 
 ## Data sources
 
-SPieGeL only reads. Connect every data source with a **read-only account**, one per access level, that can only read what that level may see. SPieGeL's own checks on queries are defence in depth, not the security boundary. A store that cannot restrict graphs per account, such as QLever, may serve only one access level. See [ADR 0011](docs/adr/0011-query-policy.md).
+SPieGeL only reads. Connect every data source with a **read-only account**, one per [access level](docs/access-levels.md), that can only read what that level may see. SPieGeL's own checks on queries are defence in depth, not the security boundary. A store that cannot restrict graphs per account, such as QLever, may serve only one access level at each address. See [ADR 0011](docs/adr/0011-query-policy.md).
 
 ## Related work
 

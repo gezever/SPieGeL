@@ -6,9 +6,9 @@ What clients can send and expect is in the [API contract](specs/008-sparql-endpo
 
 ## Before you switch it on
 
-**A caller can query every graph that the account of the data source can read**, also one that no page of SPieGeL shows. SPieGeL checks that a query is a query, and bounds its use. What may be read is for the data source to decide:
+**A caller can query every graph that the account of the data source can read**, also one that no page of SPieGeL shows. SPieGeL checks that a query is a query, and bounds its use. What may be read is for the data source to decide. In a domain with [access levels](access-levels.md), this holds for the account of each level:
 
-- [ ] **The account can only read, and only what is public.** SPieGeL refuses updates, but that is a second lock and not the first.
+- [ ] **The account can only read, and only what is public,** or what its access level may see. SPieGeL refuses updates, but that is a second lock and not the first.
 - [ ] **The store has a time-out of its own**, a little above that of SPieGeL. Otherwise some stores go on with a query that nobody waits for any more. A lower one also works, but then a caller gets a `502` instead of a `504`.
 - [ ] **A limit of the store on the number of results is above `max-results`.** Otherwise it can leave out results without SPieGeL knowing. SPieGeL does recognise `ResultSetMaxRows` of Virtuoso in a table, and marks it as incomplete. For a `CONSTRUCT` above that limit, Virtuoso gives an error.
 - [ ] **`SERVICE` and functions that reach outside are switched off**, where the store allows that.
@@ -68,7 +68,7 @@ spiegel:
 - **Callers and descriptions have places of their own**, so costly queries do not keep the pages of the domain waiting. The data source can thus get as many queries at once as `pool` and `query-pool` have together, from each node.
 - **For another time-out for callers**, configure the same store twice, under two names.
 - **A higher `max-results` costs memory:** up to 75 MB for each place in `query-pool`.
-- **People behind one address are one client.** For an office or a notebook service, raise `concurrent`.
+- **People behind one address are one client,** unless they send a token. For an office or a notebook service, raise `concurrent`.
 
 ## The log
 

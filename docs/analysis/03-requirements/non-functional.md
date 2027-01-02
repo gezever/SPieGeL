@@ -11,7 +11,7 @@ SPieGeL publishes open data, but may also serve data at higher access levels. Th
 | NFR-SEC-03 | **Authorise before cache.** Authorisation is evaluated before any cache lookup. Every cache key includes everything that determines the response, at least: tenant, resource, access level, profile and, where relevant, media type. | M |
 | NFR-SEC-04 | **No string-built queries from user input.** Values from requests (IRIs, search terms, filters) enter queries only as bound parameters, or as properly escaped and validated terms (for example through Jena's `ParameterizedSparqlString`). | M |
 | NFR-SEC-05 | **Encode output, do not whitelist input.** HTML output is context-encoded by the template engine. Input character whitelists are not a substitute. | M |
-| NFR-SEC-06 | **No server-side fetching of caller-supplied URLs.** SPieGeL only contacts data sources defined in its configuration. | M |
+| NFR-SEC-06 | **No server-side fetching of caller-supplied URLs.** SPieGeL only contacts the data sources and identity providers of its configuration. An address in a token is never fetched. | M |
 | NFR-SEC-07 | **No existence disclosure.** A resource the caller may not see is indistinguishable from one that does not exist. | S |
 | NFR-SEC-08 | **Diagnostic and administration endpoints** are absent from production builds, or not exposed publicly. | M |
 
@@ -19,7 +19,7 @@ SPieGeL publishes open data, but may also serve data at higher access levels. Th
 
 | ID | Requirement | Priority |
 |---|---|---|
-| NFR-OPEN-01 | Public resources and the public SPARQL endpoint send `Access-Control-Allow-Origin: *`. This is a deliberate open-data policy, not a weakness. Credentialed requests follow normal CORS rules. | M |
+| NFR-OPEN-01 | Public resources and the public SPARQL endpoint send `Access-Control-Allow-Origin: *`. This is a deliberate open-data policy, not a weakness. Responses above the public level send it too: a site can only get them with a token that it already has. SPieGeL uses no cookies, and never allows credentials that a browser adds by itself. | M |
 | NFR-OPEN-02 | URIs that have been published stay stable. Changes in SPieGeL must not break existing URIs. **A published URI never disappears; only its answer changes:** a description (`200`), possibly with a withdrawn status, a permanent redirect to its new URI (`301`), or a tombstone (`410`). See FR-URI-08 to 11. | M |
 
 ## Operations

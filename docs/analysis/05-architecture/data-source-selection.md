@@ -8,6 +8,9 @@
 
 ## Question
 
+!!! note
+    This page is the analysis that came before the choice. Since [feature 011](../../specs/011-access-levels/plan.md#what-they-may-see), the outbound ports get an `AccessLevel` instead of the `UserContext`.
+
 Several outbound adapters can be configured at start-up, each implementing the same outbound port:
 
 ```java

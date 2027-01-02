@@ -1,0 +1,14 @@
+# What the example with access levels adds for the internal level. All of it is invented.
+PREFIX ex: <http://localhost:8080/ns/example#>
+PREFIX inst: <http://localhost:8080/id/installatie/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+# Installation 1 is also in dataset.ttl, which everybody may read
+inst:1 ex:inspectie <http://localhost:8080/id/inspectie/1> .
+
+# Nobody else sees that this resource exists
+<http://localhost:8080/id/inspectie/1> a ex:Inspectie ;
+  rdfs:label "Inspectie van de stookinstallatie"@nl , "Inspection of the combustion plant"@en ;
+  ex:datum "2026-11-03"^^xsd:date ;
+  ex:vaststelling "De filter is aan vervanging toe."@nl , "The filter has to be replaced."@en .

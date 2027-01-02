@@ -1,0 +1,52 @@
+{
+  "realm": "example",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "client": {
+      "example": [{ "name": "example-reader" }]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "example",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience in every token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "example",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "reader",
+      "firstName": "Example",
+      "lastName": "Reader",
+      "email": "reader@example.org",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "local-reader" }],
+      "clientRoles": { "example": ["example-reader"] }
+    },
+    {
+      "username": "visitor",
+      "firstName": "Example",
+      "lastName": "Visitor",
+      "email": "visitor@example.org",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "local-visitor" }]
+    }
+  ]
+}
