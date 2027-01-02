@@ -1,6 +1,6 @@
 # Feature 013: Links that stay in the environment
 
-**Status:** Approved on 2027-01-02, with both proposed answers. See the [plan](plan.md)
+**Status:** Approved on 2027-01-02, with both proposed answers, and carried out. See the [plan](plan.md)
 **Created:** 2027-01-02
 **Branch:** `013-links-in-the-environment`
 
@@ -56,10 +56,10 @@ spiegel:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-1.1** Given a `data-base` When a page links to a URI that starts with it Then the link leads to the same path, query and fragment below `base`
-- [ ] **AC-1.2** Given any link to a resource When it is a value, a property, a class, the heading of a section or a member of a list Then AC-1.1 applies to it
-- [ ] **AC-1.3** Given a URI that only looks like it, with a longer host name, another port or another scheme When a page links to it Then the link is the URI itself
-- [ ] **AC-1.4** Given no `data-base` When a page is made Then it is the same as before
+- [x] **AC-1.1** Given a `data-base` When a page links to a URI that starts with it Then the link leads to the same path, query and fragment below `base`
+- [x] **AC-1.2** Given any link to a resource When it is a value, a property, a class, the heading of a section or a member of a list Then AC-1.1 applies to it
+- [x] **AC-1.3** Given a URI that only looks like it, with a longer host name, another port or another scheme When a page links to it Then the link is the URI itself
+- [x] **AC-1.4** Given no `data-base` When a page is made Then it is the same as before
 
 ### Story 2: See the URI as it is
 
@@ -67,8 +67,8 @@ spiegel:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-2.1** Given a link that leads elsewhere than its URI When the page shows it Then its text is the same as without `data-base`, and its `title` is the URI, which a browser shows when the pointer rests on it
-- [ ] **AC-2.2** Given a description in any format for data, or the results of a SPARQL query When a client asks for it with and without `data-base` Then the body is the same
+- [x] **AC-2.1** Given a link that leads elsewhere than its URI When the page shows it Then its text is the same as without `data-base`, and its `title` is the URI, which a browser shows when the pointer rests on it
+- [x] **AC-2.2** Given a description in any format for data, or the results of a SPARQL query When a client asks for it with and without `data-base` Then the body is the same
 
 ### Story 3: Configure it
 
@@ -76,9 +76,9 @@ spiegel:
 
 **Acceptance Criteria:**
 
-- [ ] **AC-3.1** Given a `data-base` that is not an `http` or `https` URL, or has a query or a fragment When SPieGeL starts Then it refuses the configuration, and says which tenant is wrong
-- [ ] **AC-3.2** Given a `data-base` that ends in a slash When SPieGeL starts Then it works as without the slash, like `base`
-- [ ] **AC-3.3** Given a page in a cache When `data-base` changes Then the page has another entity tag, and the RDF has the same one
+- [x] **AC-3.1** Given a `data-base` that is not an `http` or `https` URL, or has a query or a fragment When SPieGeL starts Then it refuses the configuration, and says which tenant is wrong
+- [x] **AC-3.2** Given a `data-base` that ends in a slash When SPieGeL starts Then it works as without the slash, like `base`
+- [x] **AC-3.3** Given a page in a cache When `data-base` changes Then the page has another entity tag, and the RDF has the same one
 
 ## Questions and answers
 

@@ -106,6 +106,7 @@ spiegel:
 - The description of a resource is the combined result of the `CONSTRUCT` queries of its endpoint, in which SPieGeL fills in `?resource` ([ADR 0032](docs/adr/0032-configured-queries-define-a-description.md)). Endpoints are described in [ADR 0031](docs/adr/0031-configure-endpoints-by-kind.md).
 - **JSON-LD contexts** give the properties of a domain short names. [How to write and extend one](docs/json-ld-contexts.md) has its own page: a published context never changes.
 - **Pages in HTML** need no settings. [Names and labels](docs/names-and-labels.md) says how to give a domain, its properties and its classes good names, in the languages of its visitors.
+- **A test environment with the data of production** takes one line, `data-base`, to [keep visitors there](docs/names-and-labels.md#links-in-a-test-environment).
 - **A SPARQL endpoint** takes three lines, `sparql: { kind: sparql, path: /sparql }` among the endpoints. [Check a few things first](docs/sparql-endpoint.md): it opens everything that the account of the data source can read.
 - **Pages in another application** take one setting: [see below](#pages-in-another-application).
 - **Vocabularies** take one setting too: [see below](#vocabularies).

@@ -1,6 +1,6 @@
 # Plan: links that stay in the environment
 
-**Status:** Approved on 2027-01-02
+**Status:** Approved and carried out on 2027-01-02
 **Specification:** [spec.md](spec.md)
 
 ## What there is
@@ -28,3 +28,9 @@
 - Tests for every criterion, among them a page with and without the setting, and the same RDF byte for byte.
 - The tests in real browsers, because a page changes: follow a link and stay on the same host.
 - By hand, with the image and a copy of real data.
+
+## Carried out
+
+- Steps 1 and 2 are one commit: a setting that does nothing yet cannot be tested well.
+- **A URI that starts with `base` already stays as it is.** This is for a `base` below `data-base`, such as `https://example.org/test`, where a path would otherwise get `/test` twice.
+- RDF/JSON and N-Triples give blank nodes another label in every answer, so the tests compare these formats for a resource without them.

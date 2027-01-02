@@ -71,3 +71,27 @@ dct:description rdfs:label "beschrijving"@nl , "description"@en .
 - The files are read when SPieGeL starts. If one cannot be read, SPieGeL names it and does not start.
 - **Labels from files are only on pages**, never in Turtle, JSON or another RDF format.
 - After a change, browsers get new pages. The RDF formats keep their entity tags, so nobody has to download those again.
+
+## Links in a test environment
+
+Every link on a page leads to the URI of the resource. A test environment often holds the data of production, so there the first click would leave it. Say how the URIs in the data start, and links to them stay in the environment:
+
+```yaml
+spiegel:
+  tenants:
+    example:
+      base: https://test.example.org         # where SPieGeL runs
+      data-base: https://data.example.org    # how the URIs in the data start
+      endpoints:
+        thing: { kind: redirect, path: "/id/{concept}/{id}", location: "/doc/{concept}/{id}" }
+        description:
+          kind: document
+          path: /doc/{concept}/{id}
+          resource: "https://data.example.org/id/{concept}/{id}"
+```
+
+- A link to `https://data.example.org/id/product/5` then leads to `https://test.example.org/id/product/5`. The page still shows the URI of the data: at the top for the resource itself, and for a link when the pointer rests on it.
+- **Only links on pages change.** Every format for data and the results of SPARQL queries have the URIs as they are.
+- Links to other hosts do not change, and neither do those to another port or scheme.
+- **A link stays in the environment even if nothing answers there**, and then gives `404`. For terms of a vocabulary, such as `https://data.example.org/ns/product#Product`, [configure an endpoint](https://github.com/milieuinfo/SPieGeL#vocabularies).
+- In production, leave `data-base` out.
