@@ -251,8 +251,12 @@ final class DocumentController implements EndpointController {
 
   private byte[] write(Description description, Answer answer, Format format) {
     // Whoever looks for a term does so by its URI, and not inside another that refers to it
-    String apart = endpoint.fragments() ? answer.resource().documentInData() + "#" : null;
-    return graphs.write(description.graph(), answer.subjects(), apart, format);
+    return graphs.write(description.graph(), answer.subjects(), terms(answer), format);
+  }
+
+  /** How the URIs of the terms of a vocabulary begin, or {@code null} for another endpoint. */
+  private String terms(Answer answer) {
+    return endpoint.fragments() ? answer.resource().documentInData() + "#" : null;
   }
 
   private RenderedPage writePage(Description description, Answer answer) {
@@ -272,7 +276,12 @@ final class DocumentController implements EndpointController {
             jsonLd == null ? null : new String(jsonLd, StandardCharsets.UTF_8));
     return answer.page() == null
         ? pages.describe(
-            answer.caller().user(), route.tenant(), answer.resource(), description, links)
+            answer.caller().user(),
+            route.tenant(),
+            answer.resource(),
+            terms(answer),
+            description,
+            links)
         : pages.list(
             answer.caller().user(),
             route.tenant(),

@@ -228,11 +228,11 @@ Recorded there on 2026-12-31. What is built follows in the requirements when the
 - **[ADR 0031](../../adr/0031-configure-endpoints-by-kind.md), decision 4:** how the terms are found, and `?document`. "Every resource whose URI is that URL followed by `#`" becomes narrower.
 - **[ADR 0032](../../adr/0032-configured-queries-define-a-description.md), decision 5:** the default queries for these endpoints, next to the one that exists.
 - **[ADR 0017](../../adr/0017-framed-json-ld-with-a-frozen-context.md):** the exception of question 7.
-- **[Functional requirements](../../analysis/03-requirements/functional.md):** the second form of FR-URI-12 comes with this feature, and so does FR-URI-03 for RDF. For HTML, FR-URI-03 stays open.
+- **[Functional requirements](../../analysis/03-requirements/functional.md):** the second form of FR-URI-12 comes with this feature, and so does FR-URI-03 for RDF. For HTML, FR-URI-03 stayed open until [feature 014](../014-anchors-for-terms/spec.md).
 
 ## Out of Scope (Future Considerations)
 
-- An anchor for each term and readable class expressions in HTML (FR-URI-03, FR-RA-05).
+- An anchor for each term in HTML (FR-URI-03), which came with [feature 014](../014-anchors-for-terms/spec.md), and readable class expressions (FR-RA-05).
 - Terms that moved or were removed: a single term cannot have a `301` or `410`.
 - A list of the vocabularies of a domain.
 - Several versions of one vocabulary next to each other.

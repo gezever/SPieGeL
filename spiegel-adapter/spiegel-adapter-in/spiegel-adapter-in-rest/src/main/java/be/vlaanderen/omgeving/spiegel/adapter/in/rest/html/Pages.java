@@ -55,26 +55,35 @@ public class Pages {
    * Makes the page of a description.
    *
    * @param user the caller, who only gets the labels that they may see
+   * @param terms how the IRIs of terms begin that each get an anchor, up to and with the hash, or
+   *     {@code null} if the page describes none
    */
   public RenderedPage describe(
       UserContext user,
       TenantConfiguration tenant,
       SpResource resource,
+      String terms,
       Description description,
       Links links) {
     Graph graph = description.graph();
     OwnStatements own = new OwnStatements(graph, resource);
     Node thing = NodeFactory.createURI(resource.uri());
-    SequencedSet<String> terms = DescriptionLayout.unnamedTerms(graph, own);
+    SequencedSet<String> unnamed = DescriptionLayout.unnamedTerms(graph, own);
     if (!description.complete() && Labels.isMissing(graph, thing)) {
       // Its name can be among what was left out
-      terms.addFirst(resource.uri());
+      unnamed.addFirst(resource.uri());
     }
-    FoundLabels labels = find(user, resource, terms);
+    FoundLabels labels = find(user, resource, unnamed);
     Names names = new Names(graph, labels.labels(), tenant.pages());
     DescriptionLayout layout =
         new DescriptionLayout(
-            graph, resource, own, description.continued(), names, tenant.pages().languages());
+            graph,
+            resource,
+            terms,
+            own,
+            description.continued(),
+            names,
+            tenant.pages().languages());
     DescriptionPage page =
         new DescriptionPage(
             names.ofTerm(thing),
@@ -82,7 +91,8 @@ public class Pages {
             layout.properties(),
             layout.sections(),
             links);
-    return render("description", tenant, page, labels);
+    Frame frame = Frame.of(tenant).withContent(layout.freeAnchor(Frame.CONTENT));
+    return render("description", frame, page, labels);
   }
 
   /**
@@ -106,7 +116,7 @@ public class Pages {
     ValueOrder order = new ValueOrder(tenant.pages().languages());
     return render(
         "list",
-        tenant,
+        Frame.of(tenant),
         layout.content(names, order, resourceUrl, links, !description.complete()),
         labels);
   }
@@ -124,8 +134,7 @@ public class Pages {
     return getLabels.getLabels(user, resource.endpoint(), terms);
   }
 
-  private RenderedPage render(
-      String template, TenantConfiguration tenant, Record page, FoundLabels labels) {
-    return new RenderedPage(renderer.render(template, Frame.of(tenant), page), labels.complete());
+  private RenderedPage render(String template, Frame frame, Record page, FoundLabels labels) {
+    return new RenderedPage(renderer.render(template, frame, page), labels.complete());
   }
 }

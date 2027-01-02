@@ -11,7 +11,7 @@ Texts of the data are put together with |…|, because Spring's expressions refu
 <link rel="icon" th:if="${frame.icon != null}" type="image/svg+xml" th:href="${frame.icon}">
 </th:block>
 <th:block th:fragment="top">
-<a class="skip" href="#content" th:text="#{page.skip}"></a>
+<a class="skip" th:href="|#${frame.content}|" th:text="#{page.skip}"></a>
 <header th:if="${frame.tenant != null}"><p th:lang="${frame.tenant.language}" th:text="${frame.tenant.text}"></p></header>
 </th:block>
 <!--/* The same data elsewhere, in the head and at the end of the page. */-->

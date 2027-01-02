@@ -37,6 +37,7 @@ final class DescriptionLayout {
   private static final Node TYPE = RDF.type.asNode();
 
   private final SpResource resource;
+  private final String terms;
   private final Set<String> continued;
   private final Names names;
   private final ValueOrder order;
@@ -47,6 +48,11 @@ final class DescriptionLayout {
   private final Set<Node> objects = new HashSet<>();
   private final Set<Node> predicates = new HashSet<>();
   private final Map<Node, Integer> anchors = new HashMap<>();
+  private int lastAnchor;
+
+  /** The anchors that terms have. Those of SPieGeL itself give way. */
+  private final Set<String> fragments = new HashSet<>();
+
   private final Set<Node> written = new HashSet<>();
   private final Queue<Node> tooDeep = new ArrayDeque<>();
 
@@ -54,16 +60,20 @@ final class DescriptionLayout {
   private final List<Section> sections = new ArrayList<>();
 
   /**
+   * @param terms how the IRIs of terms begin that the page describes with the resource, up to and
+   *     with the hash, or {@code null} if it describes none
    * @param continued the IRIs of the properties of which a list has more values
    */
   DescriptionLayout(
       Graph graph,
       SpResource resource,
+      String terms,
       OwnStatements own,
       Set<String> continued,
       Names names,
       Languages languages) {
     this.resource = resource;
+    this.terms = terms;
     this.continued = continued;
     this.names = names;
     order = new ValueOrder(languages);
@@ -80,6 +90,10 @@ final class DescriptionLayout {
       }
     }
     Node thing = NodeFactory.createURI(resource.uri());
+    // Before any blank node gets an anchor. The resource has none, but a link to it must not end up
+    // elsewhere on the page
+    addFragment(thing);
+    statements.keySet().forEach(this::addFragment);
     properties = propertiesOf(thing, 0);
     addSections(thing);
   }
@@ -92,6 +106,32 @@ final class DescriptionLayout {
   /** The other subjects. */
   List<Section> sections() {
     return sections;
+  }
+
+  /** A name for an anchor of SPieGeL itself: the given one, or another if a term is called that. */
+  String freeAnchor(String name) {
+    String free = name;
+    for (int i = 1; fragments.contains(free); i++) {
+      free = name + "-" + i;
+    }
+    return free;
+  }
+
+  private void addFragment(Node subject) {
+    String fragment = fragment(subject);
+    if (fragment != null) {
+      fragments.add(fragment);
+    }
+  }
+
+  /** What follows the hash in the IRI of a term, or {@code null} if it is none. */
+  private String fragment(Node node) {
+    return terms != null
+            && node.isURI()
+            && node.getURI().startsWith(terms)
+            && node.getURI().length() > terms.length()
+        ? node.getURI().substring(terms.length())
+        : null;
   }
 
   /**
@@ -127,7 +167,8 @@ final class DescriptionLayout {
     }
     others.sort(Comparator.comparing(Node::getURI));
     for (Node other : others) {
-      sections.add(new Section(names.ofResource(other), null, null, propertiesOf(other, 0)));
+      sections.add(
+          new Section(names.ofResource(other), null, fragment(other), propertiesOf(other, 0)));
     }
     addTooDeep();
     // First those to which nothing refers, because the others are probably nested in them
@@ -159,10 +200,11 @@ final class DescriptionLayout {
 
   /**
    * Whether a description only says what a linked resource or a property is called and what kind it
-   * is.
+   * is. A term of the page is never left out, because a link can lead to it.
    */
   private boolean isOnlyNamed(Node subject) {
-    return (objects.contains(subject) || predicates.contains(subject))
+    return fragment(subject) == null
+        && (objects.contains(subject) || predicates.contains(subject))
         && statements.get(subject).entrySet().stream()
             .allMatch(
                 entry ->
@@ -277,7 +319,14 @@ final class DescriptionLayout {
   }
 
   private String anchor(Node blank) {
-    return "b" + anchors.computeIfAbsent(blank, any -> anchors.size() + 1);
+    return "b" + anchors.computeIfAbsent(blank, any -> nextAnchor());
+  }
+
+  private int nextAnchor() {
+    do {
+      lastAnchor++;
+    } while (fragments.contains("b" + lastAnchor));
+    return lastAnchor;
   }
 
   private Value.Literal literalOf(Node literal) {
