@@ -5,7 +5,7 @@
 </head>
 <body>
 <th:block th:replace="~{spiegel/frame :: top}"></th:block>
-<main id="content" tabindex="-1">
+<main th:id="${frame.content}" tabindex="-1">
 <h1 th:text="#{${'error.' + page.kind + '.title'}}"></h1>
 <p th:text="#{${'error.' + page.kind + '.text'}}"></p>
 <p th:if="${page.seconds == null}" th:text="#{${'error.' + page.kind + '.again'}}"></p>

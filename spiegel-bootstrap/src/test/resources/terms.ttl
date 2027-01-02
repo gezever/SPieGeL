@@ -1,0 +1,20 @@
+# An invented vocabulary with names that are hard for a page, and a resource that uses it
+PREFIX ex: <https://example.org/ns/>
+PREFIX n: <https://data.example.org/ns/names#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+<https://data.example.org/id/ontology/names> a owl:Ontology ; rdfs:label "Namen"@nl .
+
+n:A a owl:Class ; rdfs:label "Eerste"@nl ; rdfs:subClassOf n:Bare ; rdfs:comment "a" , "b" , "c" , "d" , "e" , "f" , "g" , "h" , "i" , "j" , "k" , "l" , "m" , "n" , "o" ; ex:note _:shared .
+_:shared ex:text "twice on the page" .
+# Only a label and a class, and another term refers to it
+n:Bare a owl:Class ; rdfs:label "Kaal"@nl .
+# As SPieGeL calls anchors of its own
+n:b1 a owl:Class ; rdfs:label "Term b1"@nl ; rdfs:comment "b1" .
+n:content a owl:Class ; rdfs:label "Term content"@nl ; rdfs:comment "content" .
+<https://data.example.org/ns/names#oppervlakté> a owl:Class ; rdfs:label "Met accent"@nl ; rdfs:comment "é" .
+<https://data.example.org/ns/names#a%2Fb%20c> a owl:Class ; rdfs:label "Gecodeerd"@nl ; rdfs:comment "%" .
+n:Last a owl:Class ; rdfs:label "Laatste"@nl ; ex:note _:shared ; rdfs:comment "a" , "b" , "c" , "d" , "e" , "f" , "g" , "h" , "i" , "j" , "k" , "l" , "m" , "n" , "o" .
+
+<https://data.example.org/id/product/9> a n:Bare ; rdfs:label "Product negen"@nl ; ex:note "x" .

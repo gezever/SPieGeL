@@ -267,6 +267,43 @@ class DescriptionLayoutTest {
         .isEqualTo("type label p A B");
   }
 
+  @Test
+  @DisplayName("014 AC-2.2, AC-3.1 every term has its name as an anchor, and others give way")
+  void givesTermsAnchors() {
+    Graph graph =
+        NamesTest.graph(
+            "ex:x ex:p ex:b1 , ex:content , ex:b3 , [ ex:q 1 ] , [ ex:q 2 ] ."
+                + " ex:b1 rdfs:label 'only named' . ex:content ex:q 1 . ex:content-1 ex:q 1 ."
+                + " ex:b3 ex:q 1 . <https://example.org/other#a> ex:q 1 .");
+
+    DescriptionLayout layout = layout(graph, Set.of(), "https://example.org/ns/");
+
+    assertThat(layout.sections())
+        .extracting(Section::anchor)
+        .containsExactly("b1", "b3", "content", "content-1", null);
+    assertThat(property(layout.properties(), "ex:p").values())
+        .filteredOn(value -> value.nested() != null)
+        .extracting(value -> value.nested().anchor())
+        .containsExactly("b2", "b4");
+    assertThat(layout.freeAnchor("content")).isEqualTo("content-2");
+    assertThat(layout.freeAnchor("other")).isEqualTo("other");
+    // Without terms nothing is different
+    assertThat(layout(graph, Set.of()).sections())
+        .extracting(Section::anchor)
+        .containsOnlyNulls()
+        .hasSize(4);
+  }
+
+  @Test
+  @DisplayName("014 AC-1.4 the resource and a vocabulary with an empty fragment have no anchor")
+  void givesResourceNoAnchor() {
+    Graph graph = NamesTest.graph("ex:x ex:p [ ex:q 1 ] . <https://example.org/ns/> ex:q 1 .");
+
+    assertThat(layout(graph, Set.of(), "https://example.org/ns/").sections())
+        .extracting(Section::anchor)
+        .containsExactly((String) null);
+  }
+
   private static Property property(List<Property> properties, String name) {
     return properties.stream()
         .filter(property -> property.name().text().text().equals(name))
@@ -283,10 +320,14 @@ class DescriptionLayoutTest {
   }
 
   static DescriptionLayout layout(Graph graph, Set<String> continued) {
+    return layout(graph, continued, null);
+  }
+
+  static DescriptionLayout layout(Graph graph, Set<String> continued, String terms) {
     Names names =
         new Names(graph, LabelFiles.NONE, NamesTest.pages(Map.of("ex", "https://example.org/ns/")));
     return new DescriptionLayout(
-        graph, RESOURCE, new OwnStatements(graph, RESOURCE), continued, names, LANGUAGES);
+        graph, RESOURCE, terms, new OwnStatements(graph, RESOURCE), continued, names, LANGUAGES);
   }
 
   static Node uri(String name) {

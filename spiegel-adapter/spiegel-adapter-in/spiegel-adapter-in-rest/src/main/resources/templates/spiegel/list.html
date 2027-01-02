@@ -7,7 +7,7 @@
 </head>
 <body>
 <th:block th:replace="~{spiegel/frame :: top}"></th:block>
-<main id="content" tabindex="-1">
+<main th:id="${frame.content}" tabindex="-1">
 <h1><a th:href="${page.document}" th:lang="${page.name.text.language}" th:text="${page.name.text.text}"></a></h1>
 <h2><th:block th:text="#{property.all}"></th:block> <q th:lang="${page.property.text.language}" th:text="${page.property.text.text}"></q>, <th:block th:text="#{list.page(${page.number})}"></th:block></h2>
 <p class="notice" th:if="${page.incomplete}" th:text="#{page.incomplete}"></p>

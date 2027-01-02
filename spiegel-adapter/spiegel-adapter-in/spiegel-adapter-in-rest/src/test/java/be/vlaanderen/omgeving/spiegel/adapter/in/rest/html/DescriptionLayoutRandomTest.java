@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -58,6 +59,35 @@ class DescriptionLayoutRandomTest {
       assertThat(shown.statements).as("seed " + seed).containsExactlyInAnyOrderElementsOf(expected);
       assertThat(shown.anchors).as("seed " + seed).doesNotHaveDuplicates();
       assertThat(shown.anchors).as("seed " + seed).containsAll(shown.references);
+    }
+  }
+
+  @Test
+  @DisplayName("014 AC-2.2, AC-3.2 every term has one anchor, and no two anchors are the same")
+  void hasEveryTerm() {
+    String terms = "https://example.org/ns/";
+    for (int seed = 0; seed < GRAPHS; seed++) {
+      Graph graph = graph(random(new Random(seed)));
+      DescriptionLayout layout = DescriptionLayoutTest.layout(graph, Set.of(), terms);
+
+      Shown shown = new Shown();
+      shown.add(layout.properties());
+      for (Section section : layout.sections()) {
+        if (section.anchor() != null) {
+          shown.anchors.add(section.anchor());
+        }
+        shown.add(section.properties());
+      }
+      Set<String> expected = new HashSet<>();
+      for (Triple triple : graph.find().toList()) {
+        Node subject = triple.getSubject();
+        if (subject.isURI()
+            && subject.getURI().startsWith(terms)
+            && !subject.equals(DescriptionLayoutTest.uri("x"))) {
+          expected.add(subject.getURI().substring(terms.length()));
+        }
+      }
+      assertThat(shown.anchors).as("seed " + seed).doesNotHaveDuplicates().containsAll(expected);
     }
   }
 

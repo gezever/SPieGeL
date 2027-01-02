@@ -6,16 +6,16 @@
 </head>
 <body>
 <th:block th:replace="~{spiegel/frame :: top}"></th:block>
-<main id="content" tabindex="-1">
+<main th:id="${frame.content}" tabindex="-1">
 <h1 th:lang="${page.name.text.language}" th:text="${page.name.text.text}"></h1>
 <p class="uri" th:text="${page.name.iri}"></p>
 <p class="notice" th:if="${page.incomplete}" th:text="#{page.incomplete}"></p>
 <th:block th:replace="~{spiegel/properties :: properties(${page.properties}, null)}"></th:block>
-<section th:each="section : ${page.sections}">
+<section th:each="section : ${page.sections}" th:id="${section.name != null ? section.anchor : null}">
 <h2 th:if="${section.name != null}"><th:block th:replace="~{spiegel/properties :: name(${section.name})}"></th:block></h2>
 <h2 th:if="${section.name == null and section.label != null}" th:lang="${section.label.language}" th:text="${section.label.text}"></h2>
 <h2 th:if="${section.name == null and section.label == null}" th:text="#{section.nameless}"></h2>
-<th:block th:replace="~{spiegel/properties :: properties(${section.properties}, ${section.anchor})}"></th:block>
+<th:block th:replace="~{spiegel/properties :: properties(${section.properties}, ${section.name == null ? section.anchor : null})}"></th:block>
 </section>
 <section th:replace="~{spiegel/frame :: formats(${page.links})}"></section>
 </main>
