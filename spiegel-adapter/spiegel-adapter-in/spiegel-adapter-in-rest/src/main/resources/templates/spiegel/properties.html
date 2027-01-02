@@ -3,7 +3,7 @@
 <body>
 <!--/* Each name, link and order has been decided before (plan of feature 005, choice 2). Where a
      fragment has a condition, that is on an element around it: th:replace comes before th:if. */-->
-<th:block th:fragment="name(name)"><a th:if="${name.href != null}" th:href="${name.href}" th:lang="${name.text.language}" th:text="${name.text.text}"></a><th:block th:if="${name.href == null}"><span th:lang="${name.text.language}" th:text="${name.text.text}"></span><th:block th:if="${name.showsIri()}"> <small th:text="${name.iri}"></small></th:block></th:block></th:block>
+<th:block th:fragment="name(name)"><a th:if="${name.href != null}" th:href="${name.href}" th:title="${name.title()}" th:lang="${name.text.language}" th:text="${name.text.text}"></a><th:block th:if="${name.href == null}"><span th:lang="${name.text.language}" th:text="${name.text.text}"></span><th:block th:if="${name.showsIri()}"> <small th:text="${name.iri}"></small></th:block></th:block></th:block>
 <dl th:fragment="properties(properties, anchor)" th:id="${anchor}">
 <div th:each="property : ${properties}">
 <dt><th:block th:replace="~{spiegel/properties :: name(${property.name})}"></th:block></dt>

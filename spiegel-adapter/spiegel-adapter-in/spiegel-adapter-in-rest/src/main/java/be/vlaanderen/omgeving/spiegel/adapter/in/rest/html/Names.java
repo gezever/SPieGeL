@@ -20,6 +20,7 @@ final class Names {
   private final List<Graph> termSources;
   private final List<Map<String, String>> prefixes;
   private final Languages languages;
+  private final LinkTarget links;
   private final Map<Node, Optional<Text>> resources = new HashMap<>();
   private final Map<Node, Optional<Text>> terms = new HashMap<>();
 
@@ -33,11 +34,13 @@ final class Names {
     termSources.addAll(pages.labels());
     prefixes = List.of(pages.prefixes(), description.getPrefixMapping().getNsPrefixMap());
     languages = pages.languages();
+    links = pages.links();
   }
 
   /** The label of a resource in the description, or else its IRI. */
   Name ofResource(Node resource) {
-    return Name.of(resource, labelOf(resource).orElseGet(() -> Text.plain(resource.getURI())));
+    return Name.of(
+        resource, labelOf(resource).orElseGet(() -> Text.plain(resource.getURI())), links);
   }
 
   /** The label of a resource or a blank node in the description. */
@@ -48,13 +51,15 @@ final class Names {
 
   /** The label of a class or other term, also from the other sources, or else its IRI. */
   Name ofTerm(Node term) {
-    return Name.of(term, findInAll(term).orElseGet(() -> Text.plain(term.getURI())));
+    return Name.of(term, findInAll(term).orElseGet(() -> Text.plain(term.getURI())), links);
   }
 
   /** The label of a property, or else its prefixed name, or else its IRI. */
   Name ofProperty(Node property) {
     return Name.of(
-        property, findInAll(property).orElseGet(() -> Text.plain(shorten(property.getURI()))));
+        property,
+        findInAll(property).orElseGet(() -> Text.plain(shorten(property.getURI()))),
+        links);
   }
 
   /** The label from the first source that has one. */

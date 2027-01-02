@@ -28,6 +28,7 @@ import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.UriTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Assets;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.LabelFiles;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Languages;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.LinkTarget;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Text;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.CallerQueries;
@@ -489,7 +490,7 @@ final class ConfigurationMapper {
         });
     checkEndpointsDoNotConflict(where, endpoints);
     checkTermsForLists(where, contexts, endpoints.values());
-    URI base = base(where, tenant.base());
+    URI base = address(where, "base", tenant.base());
     if (base != null && isHttp(base)) {
       checkHtmlIsElsewhere(where, base, endpoints);
     }
@@ -532,12 +533,18 @@ final class ConfigurationMapper {
     }
     prefixes.putAll(settings.prefixes(tenant));
     List<Graph> labels = List.of(labels(where, tenant), sharedLabels);
+    URI dataBase = address(where, "data-base", tenant.dataBase());
+    LinkTarget links =
+        dataBase == null || base == null
+            ? LinkTarget.UNCHANGED
+            : new LinkTarget(dataBase.toString(), base.toString());
     return new PageConfiguration(
         names,
         languages,
         prefixes,
         labels,
-        ConfigurationVersion.ofPages(names, languages, prefixes, labels));
+        links,
+        ConfigurationVersion.ofPages(names, languages, prefixes, labels, links));
   }
 
   /** Reads the label files of a tenant or the shared ones. Without a setting, there are none. */
@@ -559,17 +566,23 @@ final class ConfigurationMapper {
     }
   }
 
-  private URI base(String where, URI base) {
-    if (base == null) {
+  /** The start of public URLs or of IRIs in the data, without a slash at the end. */
+  private URI address(String where, String setting, URI address) {
+    if (address == null) {
       return null;
     }
-    if (!isHttp(base) || base.getRawQuery() != null || base.getRawFragment() != null) {
+    if (!isHttp(address) || address.getRawQuery() != null || address.getRawFragment() != null) {
       violations.add(
-          where + ": the base '" + base + "' is not an http(s) URL without query and fragment");
-      return base;
+          where
+              + ": the "
+              + setting
+              + " '"
+              + address
+              + "' is not an http(s) URL without query and fragment");
+      return address;
     }
-    String text = base.toString();
-    return text.endsWith("/") ? URI.create(text.substring(0, text.length() - 1)) : base;
+    String text = address.toString();
+    return text.endsWith("/") ? URI.create(text.substring(0, text.length() - 1)) : address;
   }
 
   private TenantMatch match(String where, Match match) {

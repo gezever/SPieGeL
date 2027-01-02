@@ -1,0 +1,15 @@
+# Invented data for the tests of links, with a link of every kind
+PREFIX ns: <https://data.example.org/ns/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX id: <https://data.example.org/id/product/>
+
+id:5 a ns:Product ;
+  rdfs:label "Product vijf"@nl ;
+  ns:maker id:6 , id:naamloos , <https://data.example.org.other.example/id/7> ;
+  ns:lijst ( id:6 <https://elsewhere.example/a> ) ;
+  ns:adres [ ns:plaats id:6 ] ;
+  ns:deel id:6 , id:7 , id:8 .
+id:6 rdfs:label "Product zes"@nl ; ns:hoortBij id:5 .
+id:7 rdfs:label "Product zeven"@nl .
+id:8 rdfs:label "Product acht"@nl .
+ns:Product rdfs:label "Product"@nl .

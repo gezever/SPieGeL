@@ -121,11 +121,14 @@ class NamesTest {
       })
   @DisplayName("AC-2.5 only an http(s) IRI becomes a link, and what is no link shows its IRI")
   void linksOnlyToWeb(String iri, boolean linked) {
-    Name named = Name.of(NodeFactory.createURI(iri), Text.plain("label"));
+    Name named = Name.of(NodeFactory.createURI(iri), Text.plain("label"), LinkTarget.UNCHANGED);
 
     assertThat(named.href()).isEqualTo(linked ? iri : null);
     assertThat(named.showsIri()).isEqualTo(!linked);
-    assertThat(Name.of(NodeFactory.createURI(iri), Text.plain(iri)).showsIri()).isFalse();
+    assertThat(named.title()).isNull();
+    assertThat(
+            Name.of(NodeFactory.createURI(iri), Text.plain(iri), LinkTarget.UNCHANGED).showsIri())
+        .isFalse();
   }
 
   static PageConfiguration pages(Map<String, String> prefixes, Graph... labels) {
@@ -134,6 +137,7 @@ class NamesTest {
         new Languages(List.of("nl", "en")),
         prefixes,
         List.of(labels),
+        LinkTarget.UNCHANGED,
         "1");
   }
 

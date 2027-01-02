@@ -8,7 +8,8 @@ import org.apache.jena.graph.Node;
  *
  * @param text its label, or a short or full form of the IRI itself
  * @param iri the IRI
- * @param href the IRI if a visitor can follow it, or {@code null}
+ * @param href where a link leads if a visitor can follow the IRI, or {@code null}. It is the IRI,
+ *     or the same path in this environment
  */
 public record Name(Text text, String iri, String href) {
 
@@ -16,9 +17,14 @@ public record Name(Text text, String iri, String href) {
   private static final Pattern LINK =
       Pattern.compile("(?i:https?)://[^\\x00-\\x20\\x7f<>\"{}|^`\\\\]+");
 
-  static Name of(Node node, Text text) {
+  static Name of(Node node, Text text, LinkTarget target) {
     String iri = node.getURI();
-    return new Name(text, iri, LINK.matcher(iri).matches() ? iri : null);
+    return new Name(text, iri, LINK.matcher(iri).matches() ? target.of(iri) : null);
+  }
+
+  /** The IRI, if there is a link that leads elsewhere; or else {@code null}. */
+  public String title() {
+    return href == null || href.equals(iri) ? null : iri;
   }
 
   /** Whether the page also shows the IRI, because there is no link that has it. */
