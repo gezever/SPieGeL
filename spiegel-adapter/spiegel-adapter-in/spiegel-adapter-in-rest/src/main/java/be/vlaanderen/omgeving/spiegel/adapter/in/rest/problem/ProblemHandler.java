@@ -53,6 +53,9 @@ class ProblemHandler {
     if (!exception.isCacheable()) {
       headers.setCacheControl(CacheControl.noStore());
     }
+    if (exception.challenge() != null) {
+      headers.set(HttpHeaders.WWW_AUTHENTICATE, exception.challenge());
+    }
     if (exception.variesOnAccept()) {
       headers.set(HttpHeaders.VARY, HttpHeaders.ACCEPT);
     }
@@ -156,7 +159,9 @@ class ProblemHandler {
   }
 
   private CacheControl cacheControl(ProblemType type, HttpServletRequest request) {
-    if (type.status().is5xxServerError() || type == ProblemType.RATE_LIMITED) {
+    if (type.status().is5xxServerError()
+        || type == ProblemType.RATE_LIMITED
+        || type == ProblemType.INVALID_TOKEN) {
       return CacheControl.noStore();
     }
     if (type == ProblemType.NOT_FOUND) {

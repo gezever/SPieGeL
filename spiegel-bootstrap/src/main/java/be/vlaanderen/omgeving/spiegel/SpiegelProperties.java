@@ -27,6 +27,7 @@ import org.springframework.validation.annotation.Validated;
  *     one
  * @param defaults the settings that hold for every tenant that does not set them itself
  * @param dataSources the data sources by name, shared by all tenants
+ * @param identityProviders what issues the tokens of callers, by name, shared by all tenants
  * @param credentials the accounts for the data sources, by the key that a data source names. They
  *     come from the platform's secret store, never from the file with the tenants
  * @param tenants the tenants by name
@@ -39,6 +40,7 @@ public record SpiegelProperties(
     String queryLogSecret,
     @DefaultValue @Valid Defaults defaults,
     Map<String, @Valid DataSource> dataSources,
+    Map<String, @Valid IdentityProvider> identityProviders,
     Map<String, @Valid Account> credentials,
     @NotEmpty(message = "no tenant is configured") Map<String, @Valid Tenant> tenants) {
 
@@ -49,6 +51,7 @@ public record SpiegelProperties(
 
   public SpiegelProperties {
     dataSources = copy(dataSources);
+    identityProviders = copy(identityProviders);
     credentials = copy(credentials);
     tenants = copy(tenants);
   }
@@ -233,6 +236,18 @@ public record SpiegelProperties(
 
     Duration maxWait();
   }
+
+  /**
+   * @param issuer what tokens have as their issuer
+   * @param audience what tokens have as their audience, if they are meant for SPieGeL
+   * @param keys the address of the public keys; that of the metadata of the issuer if there is none
+   * @param roleClaims the claims with the roles. A dot leads to a claim within a claim
+   */
+  public record IdentityProvider(
+      @NotBlank(message = REQUIRED) String issuer,
+      @NotBlank(message = REQUIRED) String audience,
+      URI keys,
+      @DefaultValue("roles") List<String> roleClaims) {}
 
   /** The name and password of an account, which may only read (NFR-SEC-01). */
   public record Account(

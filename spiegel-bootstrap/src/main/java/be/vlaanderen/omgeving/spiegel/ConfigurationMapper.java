@@ -13,6 +13,7 @@ import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Match;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Profile;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Settings;
 import be.vlaanderen.omgeving.spiegel.SpiegelProperties.Tenant;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.authentication.token.IdentityProvider;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.LocationTemplate;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PageConfiguration;
@@ -40,6 +41,7 @@ import be.vlaanderen.omgeving.spiegel.model.AccessLevel;
 import be.vlaanderen.omgeving.spiegel.model.Hydra;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -109,6 +111,7 @@ final class ConfigurationMapper {
   /**
    * The configuration of the adapters.
    *
+   * @param identityProviders the identity providers by their name
    * @param settings the settings of each tenant for the cache and the limits, by its name
    * @param nodes the number of nodes that share the limits per client
    * @param cacheSize the number of triples that the cache may hold, per node
@@ -119,6 +122,7 @@ final class ConfigurationMapper {
   record Result(
       RestAdapterConfiguration rest,
       List<SparqlEndpointConfiguration> dataSources,
+      Map<String, IdentityProvider> identityProviders,
       Map<String, TenantSettings> settings,
       int nodes,
       long cacheSize,
@@ -173,11 +177,47 @@ final class ConfigurationMapper {
         new RestAdapterConfiguration(
             tenants, settings.sharedMaxAge(), QueryHash.of(properties.queryLogSecret())),
         List.copyOf(dataSources),
+        identityProviders(),
         Map.copyOf(tenantSettings),
         properties.nodes(),
         properties.cacheSize(),
         List.copyOf(violations),
         List.copyOf(warnings));
+  }
+
+  private Map<String, IdentityProvider> identityProviders() {
+    Map<String, IdentityProvider> providers = new HashMap<>();
+    properties
+        .identityProviders()
+        .forEach(
+            (name, provider) -> {
+              String where = "identity provider '" + name + "': ";
+              if (provider.keys() != null && !isHttp(provider.keys())) {
+                violations.add(where + "'" + provider.keys() + "' is not an http(s) URL");
+              }
+              if (provider.issuer() == null || provider.audience() == null) {
+                return;
+              }
+              if (provider.keys() == null && !isHttpUrl(provider.issuer())) {
+                violations.add(
+                    "%sthe issuer '%s' is not an http(s) URL, so the address of its keys is needed"
+                        .formatted(where, provider.issuer()));
+              }
+              if (provider.roleClaims().isEmpty()
+                  || provider.roleClaims().stream().anyMatch(String::isBlank)) {
+                violations.add(
+                    where + "the role-claims must name at least one claim, and no blank");
+              }
+              providers.put(
+                  name,
+                  new IdentityProvider(
+                      name,
+                      provider.issuer(),
+                      provider.audience(),
+                      provider.keys(),
+                      provider.roleClaims()));
+            });
+    return Map.copyOf(providers);
   }
 
   private void checkSettings(String where, Settings own) {
@@ -919,6 +959,14 @@ final class ConfigurationMapper {
     } catch (IllegalArgumentException e) {
       violations.add(where + ": " + e.getMessage());
       return null;
+    }
+  }
+
+  private static boolean isHttpUrl(String text) {
+    try {
+      return isHttp(new URI(text));
+    } catch (URISyntaxException e) {
+      return false;
     }
   }
 
