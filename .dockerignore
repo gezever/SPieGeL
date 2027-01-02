@@ -1,0 +1,5 @@
+# Only the executable jar goes to the builder of the image: nothing private can end up in it
+*
+!spiegel-bootstrap/target/spiegel-bootstrap-*.jar
+# Where the Maven release plug-in builds a release
+!target/checkout/spiegel-bootstrap/target/spiegel-bootstrap-*.jar

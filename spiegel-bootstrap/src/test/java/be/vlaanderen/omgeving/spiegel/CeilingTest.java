@@ -130,7 +130,13 @@ class CeilingTest {
 
     // The entry follows after the response
     await().until(() -> output.toString().contains("GET /nt/101 200"));
-    assertThat(output.toString().lines().filter(line -> line.contains("ceiling_reached")))
+    // An entry of the test before this one can still come in
+    assertThat(
+            output
+                .toString()
+                .lines()
+                .filter(line -> line.contains("GET /nt/100 ") || line.contains("GET /nt/101 "))
+                .filter(line -> line.contains("ceiling_reached")))
         .singleElement()
         .asString()
         .contains("GET /nt/101 200", "\"endpoint\":\"example.nt\"", "\"ceiling_reached\":true");
