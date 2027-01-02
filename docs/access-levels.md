@@ -66,7 +66,7 @@ SPieGeL checks all of this when it starts, and names every mistake.
 
 ### What can a level read?
 
-Ask the store, with the account of each level. The public account must not show any graph that is not public:
+Ask the store, with the account of each level. The public account must not show any graph that is not public. Put the address of your own store in place of `store.example.org`, or try it on the [local example](#try-it-on-your-own-machine):
 
 ```shell
 curl -u example-internal https://store.example.org/sparql-auth -H 'Accept: text/csv' \
@@ -200,6 +200,13 @@ curl http://localhost:8080/doc/installatie/1.ttl                                
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/doc/installatie/1.ttl   # with an inspection
 curl -i http://localhost:8080/doc/inspectie/1.ttl                                    # 404: you cannot see that it exists
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/doc/inspectie/1.ttl     # the inspection itself
+```
+
+To see [what an account can read](#what-can-a-level-read), ask the store itself. This one shows two graphs, and `example-public:local-public` only one:
+
+```shell
+curl -u example-internal:local-internal http://localhost:3031/example/sparql -H 'Accept: text/csv' \
+  --data-urlencode 'query=SELECT ?graph (COUNT(*) AS ?triples) { GRAPH ?graph { ?s ?p ?o } } GROUP BY ?graph'
 ```
 
 The other user, `visitor` with password `local-visitor`, has no role, and sees what everybody sees. All other [examples](https://github.com/milieuinfo/SPieGeL#running-spiegel-locally) work here too.
