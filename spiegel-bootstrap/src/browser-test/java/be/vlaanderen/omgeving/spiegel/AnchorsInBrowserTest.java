@@ -77,6 +77,8 @@ class AnchorsInBrowserTest {
     "firefox, oppervlakté, Met accent",
     "chromium, a%2Fb%20c, Gecodeerd",
     "firefox, a%2Fb%20c, Gecodeerd",
+    "chromium, oppervlakté%2Fbodem, Allebei",
+    "firefox, oppervlakté%2Fbodem, Allebei",
     "chromium, content, Term content",
     "firefox, content, Term content",
     "chromium, b1, Term b1",
@@ -105,10 +107,19 @@ class AnchorsInBrowserTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"chromium", "firefox"})
+  @CsvSource({
+    "chromium, names#Nothing",
+    "firefox, names#Nothing",
+    "chromium, few#b1",
+    "firefox, few#b1",
+    "chromium, few#b2",
+    "firefox, few#b2",
+    "chromium, few#content",
+    "firefox, few#content"
+  })
   @DisplayName("AC-1.5 a fragment that is no term opens the top of the page")
-  void opensTop(String browser) {
-    open(browser, NAMES + "#Nothing");
+  void opensTop(String browser, String path) {
+    open(browser, HERE + "/ns/" + path);
 
     assertThat(page.evaluate("document.querySelector(':target')")).isNull();
     assertThat(page.evaluate("scrollY")).isEqualTo(0);
@@ -123,7 +134,7 @@ class AnchorsInBrowserTest {
     page.keyboard().press("Enter");
     assertThat(page.evaluate("document.activeElement.tagName")).isEqualTo("MAIN");
 
-    page.locator("main dd a[href^='#b']").click();
+    page.locator("main dd a[href='#%5Eb1']").click();
     assertThat(page.evaluate("document.querySelector(':target').textContent").toString())
         .contains("twice on the page");
   }

@@ -91,7 +91,7 @@ public class Pages {
             layout.properties(),
             layout.sections(),
             links);
-    Frame frame = Frame.of(tenant).withContent(layout.freeAnchor(Frame.CONTENT));
+    Frame frame = Frame.of(tenant).withContent(layout.ownAnchor(Frame.CONTENT));
     return render("description", frame, page, labels);
   }
 
