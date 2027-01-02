@@ -1,11 +1,21 @@
 @Library('Cumulus@1.3-stable') _
 
+// Builds the image from a jar that Maven has already built, and looks for known vulnerabilities in it.
+// It stays in a file: pushing it is a step of its own.
+def buildAndScanImage(String jar) {
+  buildkit.buildImage([
+    fileName : env.IMAGE_FILE,
+    buildArgs: [JAR: jar]
+  ])
+  trivy.scanImage([fileName: env.IMAGE_FILE])
+}
+
 pipeline {
 
   agent {
     kubernetes {
       inheritFrom 'jenkins-jenkins-agent'
-      yaml podBuilder.from([maven.podSpec(25), dind.podSpec(), sonar, trivy])
+      yaml podBuilder.from([maven.podSpec(25), dind.podSpec(), sonar, trivy, buildkit])
     }
   }
 
@@ -16,6 +26,8 @@ pipeline {
   environment {
     GH_PAGES_BRANCH   = 'gh-pages'
     GITHUB_REPO       = 'milieuinfo/SPieGeL'
+    IMAGE_FILE        = 'image.tar'
+    IMAGE_NAME        = 'lod/spiegel'
     SONAR_PROJECT_KEY = 'be.vlaanderen.omgeving.spiegel:spiegel-parent'
   }
 
@@ -123,6 +135,18 @@ pipeline {
           }
         }
 
+        // On the primary branch the image is built after the jar is deployed, and pushed
+        stage('Image') {
+          when {
+            expression { env.HAS_POM == 'true' && !env.BRANCH_IS_PRIMARY }
+          }
+          steps {
+            script {
+              buildAndScanImage('spiegel-bootstrap/target/spiegel-bootstrap-*.jar')
+            }
+          }
+        }
+
         stage('Deploy docs to GitHub Pages') {
           when {
             branch 'main'
@@ -218,6 +242,22 @@ pipeline {
                 version  : env.VERSION,
                 skipTests: true
               ])
+            }
+          }
+        }
+
+        stage('Image') {
+          steps {
+            script {
+              if (versions.isRelease()) {
+                // release:perform builds the release in target/checkout. The jar in
+                // spiegel-bootstrap/target is already that of the next snapshot.
+                buildAndScanImage("target/checkout/spiegel-bootstrap/target/spiegel-bootstrap-${env.VERSION}.jar")
+                buildkit.pushReleaseImage([fileName: env.IMAGE_FILE, imageName: env.IMAGE_NAME, tag: env.VERSION])
+              } else {
+                buildAndScanImage('spiegel-bootstrap/target/spiegel-bootstrap-*.jar')
+                buildkit.pushSnapshotImage([fileName: env.IMAGE_FILE, imageName: env.IMAGE_NAME, tag: 'latest'])
+              }
             }
           }
         }

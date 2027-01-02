@@ -116,6 +116,24 @@ spiegel:
 - The log is JSON, one object per line. Set `logging.structured.format.console` to an empty value for plain text.
 - `/admin/health` reports the health of the application.
 
+### Running SPieGeL in a container
+
+The `Dockerfile` puts the jar that Maven has built into an image:
+
+```shell
+mvn verify
+docker build -t spiegel .
+docker run --rm -p 8080:8080 --read-only --tmpfs /tmp \
+  -v /path/to/spiegel.yml:/config/spiegel.yml:ro \
+  -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/spiegel.yml \
+  spiegel
+```
+
+- The image holds no configuration. SPieGeL runs as user 10001, and writes only to `/tmp`.
+- **Passwords** come as [a file for each](docs/access-levels.md#passwords), which that user has to be able to read.
+- **Memory:** Java takes 70% of the memory of the container for its heap. Set `JDK_JAVA_OPTIONS` to change that, and give the container a limit.
+- **On Kubernetes**, use `/admin/health/liveness` and `/admin/health/readiness` for the probes.
+
 ### Large properties
 
 A resource can have thousands of values for one property, such as the members of a collection. Declare such a property, and its description holds only the first ones, with a link to a list of all values in pages:
