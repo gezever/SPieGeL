@@ -1,6 +1,7 @@
 package be.vlaanderen.omgeving.spiegel.adapter.in.rest.html;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import be.vlaanderen.omgeving.spiegel.model.Hydra;
 import be.vlaanderen.omgeving.spiegel.model.ResourceList;
@@ -268,46 +269,66 @@ class DescriptionLayoutTest {
   }
 
   @Test
-  @DisplayName("014 AC-2.2, AC-3.1 every term has its name as an anchor, and others give way")
+  @DisplayName("014 AC-2.2, AC-3.1 every term has its name as an anchor, which no other can have")
   void givesTermsAnchors() {
     Graph graph =
         NamesTest.graph(
-            "ex:x ex:p ex:b1 , ex:content , ex:b3 , [ ex:q 1 ] , [ ex:q 2 ] ."
-                + " ex:b1 rdfs:label 'only named' . ex:content ex:q 1 . ex:content-1 ex:q 1 ."
-                + " ex:b3 ex:q 1 . <https://example.org/other#a> ex:q 1 .");
+            "ex:x ex:p ex:b1 , [ ex:q 1 ] , [ ex:q 2 ] . ex:b1 rdfs:label 'only named' ."
+                + " ex:content ex:q 1 . <https://example.org/other#a> ex:q 1 .");
 
     DescriptionLayout layout = layout(graph, Set.of(), "https://example.org/ns/");
 
     assertThat(layout.sections())
         .extracting(Section::anchor)
-        .containsExactly("b1", "b3", "content", "content-1", null);
-    assertThat(property(layout.properties(), "ex:p").values())
-        .filteredOn(value -> value.nested() != null)
-        .extracting(value -> value.nested().anchor())
-        .containsExactly("b2", "b4");
-    assertThat(layout.freeAnchor("content")).isEqualTo("content-2");
-    assertThat(layout.freeAnchor("other")).isEqualTo("other");
-    // Without terms nothing is different
-    assertThat(layout(graph, Set.of()).sections())
-        .extracting(Section::anchor)
-        .containsOnlyNulls()
-        .hasSize(4);
+        .containsExactly("b1", "content", null);
+    assertThat(nestedAnchors(layout)).containsExactly("^b1", "^b2");
+    assertThat(layout.ownAnchor("content")).isEqualTo("^content");
   }
 
   @Test
-  @DisplayName("014 AC-1.4 the resource and a vocabulary with an empty fragment have no anchor")
-  void givesResourceNoAnchor() {
-    Graph graph = NamesTest.graph("ex:x ex:p [ ex:q 1 ] . <https://example.org/ns/> ex:q 1 .");
-
-    DescriptionLayout layout = layout(graph, Set.of(), "https://example.org/ns/");
+  @DisplayName("014 AC-3.3 without terms the anchors are as before")
+  void keepsAnchorsWithoutTerms() {
+    DescriptionLayout layout = layout("ex:x ex:p [ ex:q 1 ] , [ ex:q 2 ] . ex:y ex:q 1 .");
 
     assertThat(layout.sections()).extracting(Section::anchor).containsExactly((String) null);
-    // Nothing else gets its name, so that a link to it opens the top of the page
-    assertThat(layout.freeAnchor("x")).isEqualTo("x-1");
-    // Also when the data only has its terms
-    Graph termsOnly = NamesTest.graph("ex:a ex:q 1 .");
-    assertThat(layout(termsOnly, Set.of(), "https://example.org/ns/").freeAnchor("x"))
-        .isEqualTo("x-1");
+    assertThat(nestedAnchors(layout)).containsExactly("b1", "b2");
+    assertThat(layout.ownAnchor("content")).isEqualTo("content");
+  }
+
+  @Test
+  @DisplayName("014 AC-1.3, AC-3.2 an anchor has the form that a browser finds, and is there once")
+  void encodesAnchors() {
+    String terms = "https://example.org/ns/";
+    Graph graph = NamesTest.graph("ex:x ex:q 1 .");
+    for (String fragment : List.of("é", "%C3%A9", "a%2Fb", "é𝄞%2Fb", "%C3%A9%F0%9D%84%9E%2Fb")) {
+      graph.add(NodeFactory.createURI(terms + fragment), uri("q"), uri("x"));
+    }
+
+    assertThat(layout(graph, Set.of(), terms).sections())
+        .extracting(section -> section.name().iri().substring(terms.length()), Section::anchor)
+        .containsExactlyInAnyOrder(
+            tuple("é", "é"),
+            tuple("%C3%A9", "%C3%A9"),
+            tuple("a%2Fb", "a%2Fb"),
+            tuple("%C3%A9%F0%9D%84%9E%2Fb", "%C3%A9%F0%9D%84%9E%2Fb"),
+            tuple("é𝄞%2Fb", null));
+  }
+
+  @Test
+  @DisplayName("014 AC-1.4 a vocabulary with an empty fragment has no anchor")
+  void givesEmptyFragmentNoAnchor() {
+    Graph graph = NamesTest.graph("ex:x ex:q 1 . <https://example.org/ns/> ex:q 1 .");
+
+    assertThat(layout(graph, Set.of(), "https://example.org/ns/").sections())
+        .extracting(Section::anchor)
+        .containsExactly((String) null);
+  }
+
+  private static List<String> nestedAnchors(DescriptionLayout layout) {
+    return property(layout.properties(), "ex:p").values().stream()
+        .filter(value -> value.nested() != null)
+        .map(value -> value.nested().anchor())
+        .toList();
   }
 
   private static Property property(List<Property> properties, String name) {

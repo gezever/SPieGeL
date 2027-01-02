@@ -3,6 +3,8 @@ package be.vlaanderen.omgeving.spiegel.adapter.in.rest.html;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.RdfLists;
 import be.vlaanderen.omgeving.spiegel.model.ResourceList;
 import be.vlaanderen.omgeving.spiegel.model.SpResource;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,6 +18,7 @@ import java.util.Queue;
 import java.util.SequencedSet;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
@@ -35,6 +38,7 @@ final class DescriptionLayout {
   static final int MAX_DEPTH = 10;
 
   private static final Node TYPE = RDF.type.asNode();
+  private static final Pattern NOT_ASCII = Pattern.compile("[^\\x00-\\x7F]+");
 
   private final SpResource resource;
   private final String terms;
@@ -48,11 +52,7 @@ final class DescriptionLayout {
   private final Set<Node> objects = new HashSet<>();
   private final Set<Node> predicates = new HashSet<>();
   private final Map<Node, Integer> anchors = new HashMap<>();
-  private int lastAnchor;
-
-  /** The anchors that terms have. Those of SPieGeL itself give way. */
-  private final Set<String> fragments = new HashSet<>();
-
+  private final Set<String> termAnchors = new HashSet<>();
   private final Set<Node> written = new HashSet<>();
   private final Queue<Node> tooDeep = new ArrayDeque<>();
 
@@ -90,10 +90,6 @@ final class DescriptionLayout {
       }
     }
     Node thing = NodeFactory.createURI(resource.uri());
-    // Before any blank node gets an anchor. The resource has none, but a link to it must not end up
-    // elsewhere on the page
-    addFragment(thing);
-    statements.keySet().forEach(this::addFragment);
     properties = propertiesOf(thing, 0);
     addSections(thing);
   }
@@ -108,20 +104,32 @@ final class DescriptionLayout {
     return sections;
   }
 
-  /** A name for an anchor of SPieGeL itself: the given one, or another if a term is called that. */
-  String freeAnchor(String name) {
-    String free = name;
-    for (int i = 1; fragments.contains(free); i++) {
-      free = name + "-" + i;
-    }
-    return free;
+  /**
+   * The name of an anchor of SPieGeL itself. On a page with terms it has a character that no IRI
+   * can have. So a link to a term never ends up there, not even if the term is not on the page.
+   */
+  String ownAnchor(String name) {
+    return terms == null ? name : "^" + name;
   }
 
-  private void addFragment(Node subject) {
-    String fragment = fragment(subject);
-    if (fragment != null) {
-      fragments.add(fragment);
+  /**
+   * The anchor of a term, or {@code null} if it is none. A browser looks for the fragment with
+   * everything outside ASCII percent-encoded, and then for the fragment with everything decoded. So
+   * one that has both is only found in the first form.
+   */
+  private String termAnchor(Node node) {
+    String fragment = fragment(node);
+    if (fragment == null) {
+      return null;
     }
+    String anchor =
+        fragment.contains("%")
+            ? NOT_ASCII
+                .matcher(fragment)
+                .replaceAll(found -> URLEncoder.encode(found.group(), StandardCharsets.UTF_8))
+            : fragment;
+    // Two IRIs that only differ in their encoding are the same to a browser
+    return termAnchors.add(anchor) ? anchor : null;
   }
 
   /** What follows the hash in the IRI of a term, or {@code null} if it is none. */
@@ -168,7 +176,7 @@ final class DescriptionLayout {
     others.sort(Comparator.comparing(Node::getURI));
     for (Node other : others) {
       sections.add(
-          new Section(names.ofResource(other), null, fragment(other), propertiesOf(other, 0)));
+          new Section(names.ofResource(other), null, termAnchor(other), propertiesOf(other, 0)));
     }
     addTooDeep();
     // First those to which nothing refers, because the others are probably nested in them
@@ -319,14 +327,7 @@ final class DescriptionLayout {
   }
 
   private String anchor(Node blank) {
-    return "b" + anchors.computeIfAbsent(blank, any -> nextAnchor());
-  }
-
-  private int nextAnchor() {
-    do {
-      lastAnchor++;
-    } while (fragments.contains("b" + lastAnchor));
-    return lastAnchor;
+    return ownAnchor("b" + anchors.computeIfAbsent(blank, any -> anchors.size() + 1));
   }
 
   private Value.Literal literalOf(Node literal) {

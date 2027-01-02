@@ -17,4 +17,11 @@ n:content a owl:Class ; rdfs:label "Term content"@nl ; rdfs:comment "content" .
 <https://data.example.org/ns/names#a%2Fb%20c> a owl:Class ; rdfs:label "Gecodeerd"@nl ; rdfs:comment "%" .
 n:Last a owl:Class ; rdfs:label "Laatste"@nl ; ex:note _:shared ; rdfs:comment "a" , "b" , "c" , "d" , "e" , "f" , "g" , "h" , "i" , "j" , "k" , "l" , "m" , "n" , "o" .
 
+<https://data.example.org/ns/names#oppervlakté%2Fbodem> a owl:Class ; rdfs:label "Allebei"@nl ; rdfs:comment "é%" .
+
+# A vocabulary of which terms are missing: b1 is only referred to, and nothing says content or b2
+PREFIX few: <https://data.example.org/ns/few#>
+<https://data.example.org/id/ontology/few> a owl:Ontology ; rdfs:label "Weinig"@nl .
+few:A a owl:Class ; rdfs:label "Enige"@nl ; rdfs:subClassOf few:b1 ; rdfs:comment "a" , "b" , "c" , "d" , "e" , "f" , "g" , "h" , "i" , "j" , "k" , "l" , "m" , "n" , "o" ; ex:note [ ex:text "one" ] , [ ex:text "two" ] .
+
 <https://data.example.org/id/product/9> a n:Bare ; rdfs:label "Product negen"@nl ; ex:note "x" .

@@ -2,7 +2,9 @@ package be.vlaanderen.omgeving.spiegel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URLDecoder;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import org.apache.jena.riot.RDFDataMgr;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -51,6 +53,7 @@ class AnchorsForTermsTest {
     "Bare, Kaal",
     "b1, Term b1",
     "content, Term content",
+    "oppervlakt%C3%A9%2Fbodem, Allebei",
     "oppervlakté, Met accent",
     "a%2Fb%20c, Gecodeerd",
     "Last, Laatste"
@@ -68,14 +71,21 @@ class AnchorsForTermsTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/with/ns/names", "/with/ns/model", "/with/self/one", "/with/id-less"})
+  @ValueSource(
+      strings = {
+        "/with/ns/names",
+        "/with/ns/few",
+        "/with/ns/model",
+        "/with/self/one",
+        "/with/id-less"
+      })
   @DisplayName("AC-3.2 every anchor is there once, and every link within the page has one")
   void hasUniqueAnchors(String path) {
     Document page = Jsoup.parse(http.browse(path).body());
 
     assertThat(page.select("[id]").eachAttr("id")).doesNotHaveDuplicates();
     for (Element link : page.select("a[href^=#]")) {
-      assertThat(page.getElementById(link.attr("href").substring(1))).isNotNull();
+      assertThat(page.getElementById(decoded(link.attr("href").substring(1)))).isNotNull();
     }
   }
 
@@ -84,10 +94,17 @@ class AnchorsForTermsTest {
   void keepsLinkToContent() {
     Document page = page("/with/ns/names");
 
-    assertThat(page.select("a.skip").attr("href")).isEqualTo("#content-1");
-    assertThat(page.select("main").attr("id")).isEqualTo("content-1");
-    assertThat(page.select("dl[id], span[id]").eachAttr("id")).containsExactly("b2");
-    assertThat(page.select("a[href=#b2]")).hasSize(1);
+    assertThat(page.select("a.skip").attr("href")).isEqualTo("#%5Econtent");
+    assertThat(page.select("main").attr("id")).isEqualTo("^content");
+    assertThat(page.select("dl[id], span[id]").eachAttr("id")).containsExactly("^b1");
+    assertThat(page.select("a[href=#%5Eb1]")).hasSize(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"b1", "b2", "content"})
+  @DisplayName("AC-1.5 nothing else has the name of a term that is not described")
+  void leavesNamesOfMissingTerms(String fragment) {
+    assertThat(page("/with/ns/few").getElementById(fragment)).isNull();
   }
 
   @Test
@@ -99,6 +116,10 @@ class AnchorsForTermsTest {
     Document product = page("/with/doc/product/9");
     assertThat(product.select("[id]").eachAttr("id")).containsExactly("content");
     assertThat(product.select("a.skip").attr("href")).isEqualTo("#content");
+  }
+
+  private static String decoded(String fragment) {
+    return URLDecoder.decode(fragment, StandardCharsets.UTF_8);
   }
 
   private Document page(String path) {
