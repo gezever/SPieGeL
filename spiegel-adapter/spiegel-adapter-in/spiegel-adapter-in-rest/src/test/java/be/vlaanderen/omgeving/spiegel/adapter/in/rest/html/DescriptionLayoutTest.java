@@ -299,9 +299,15 @@ class DescriptionLayoutTest {
   void givesResourceNoAnchor() {
     Graph graph = NamesTest.graph("ex:x ex:p [ ex:q 1 ] . <https://example.org/ns/> ex:q 1 .");
 
-    assertThat(layout(graph, Set.of(), "https://example.org/ns/").sections())
-        .extracting(Section::anchor)
-        .containsExactly((String) null);
+    DescriptionLayout layout = layout(graph, Set.of(), "https://example.org/ns/");
+
+    assertThat(layout.sections()).extracting(Section::anchor).containsExactly((String) null);
+    // Nothing else gets its name, so that a link to it opens the top of the page
+    assertThat(layout.freeAnchor("x")).isEqualTo("x-1");
+    // Also when the data only has its terms
+    Graph termsOnly = NamesTest.graph("ex:a ex:q 1 .");
+    assertThat(layout(termsOnly, Set.of(), "https://example.org/ns/").freeAnchor("x"))
+        .isEqualTo("x-1");
   }
 
   private static Property property(List<Property> properties, String name) {
