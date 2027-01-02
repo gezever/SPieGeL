@@ -4,6 +4,8 @@ import com.nimbusds.jose.KeySourceException;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSelector;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.KeyType;
+import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
@@ -16,7 +18,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 
@@ -39,6 +45,10 @@ final class ProviderKeys implements JWKSource<SecurityContext> {
   static final Duration LIMITED_PER = Duration.ofSeconds(30);
 
   private static final int TIMEOUT_MS = 2000;
+
+  /** For a whole reading. The time-out above is for each wait, and there can be many of them. */
+  private static final Duration DEADLINE = Duration.ofSeconds(4);
+
   private static final int MAX_BYTES = 256 * 1024;
 
   private record Known(JWKSet keys, Instant readAt) {}
@@ -128,8 +138,13 @@ final class ProviderKeys implements JWKSource<SecurityContext> {
 
   private Known read() throws KeySourceException {
     try {
-      known = new Known(JWKSet.parse(get(address())), clock.instant());
-    } catch (IOException | ParseException | RuntimeException e) {
+      JWKSet keys = inTime(() -> JWKSet.parse(get(address())));
+      if (keys.getKeys().stream().noneMatch(ProviderKeys::canCheckSignature)) {
+        // It would put every caller with a token out, so it is a fault and not a new set
+        throw new IOException("Its answer has no key that can check a signature");
+      }
+      known = new Known(keys, clock.instant());
+    } catch (IOException | RuntimeException e) {
       if (!failing) {
         failing = true;
         log.atWarn()
@@ -151,6 +166,29 @@ final class ProviderKeys implements JWKSource<SecurityContext> {
           .log("The keys of identity provider '{}' can be read again", provider.name());
     }
     return known;
+  }
+
+  private static boolean canCheckSignature(JWK key) {
+    return (KeyType.RSA.equals(key.getKeyType()) || KeyType.EC.equals(key.getKeyType()))
+        && !KeyUse.ENCRYPTION.equals(key.getKeyUse());
+  }
+
+  private static JWKSet inTime(Callable<JWKSet> reading) throws IOException {
+    FutureTask<JWKSet> answer = new FutureTask<>(reading);
+    Thread.ofVirtual().name("identity-provider-keys").start(answer);
+    try {
+      return answer.get(DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (TimeoutException e) {
+      throw new IOException("It takes too long to answer", e);
+    } catch (ExecutionException e) {
+      throw new IOException(e.getCause().getMessage(), e.getCause());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("SPieGeL stopped waiting for it", e);
+    } finally {
+      // Interrupts a virtual thread that still waits for data, which closes the connection
+      answer.cancel(true);
+    }
   }
 
   private URI address() throws IOException, ParseException {

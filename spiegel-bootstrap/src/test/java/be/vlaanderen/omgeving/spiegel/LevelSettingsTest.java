@@ -19,7 +19,7 @@ class LevelSettingsTest {
   private static final URI STORE = URI.create("http://localhost:1/sparql");
 
   @Test
-  @DisplayName("AC-4.3 a level has its own address, its own account or both, and else the public")
+  @DisplayName("AC-4.3 a level has an address, an account or both, and no account goes elsewhere")
   void readsLevels() throws IOException {
     var result =
         map(
@@ -35,7 +35,7 @@ class LevelSettingsTest {
             Map.entry(AccessLevel.INTERNAL, new SourceAccess(STORE, account("internal"))),
             Map.entry(
                 AccessLevel.CONFIDENTIAL,
-                new SourceAccess(URI.create("http://localhost:2/sparql"), account("public"))),
+                new SourceAccess(URI.create("http://localhost:2/sparql"), null)),
             Map.entry(
                 AccessLevel.TOP_SECRET,
                 new SourceAccess(URI.create("http://localhost:3/sparql"), account("secret"))));
@@ -77,13 +77,13 @@ class LevelSettingsTest {
   }
 
   @Test
-  @DisplayName(
-      "The address of a level counts for the version of the configuration, not its account")
+  @DisplayName("AC-3.2 another address or account of a level gives other entity tags")
   void countsForVersion() throws IOException {
     String one = version("internal: { credential-key: i }");
 
     assertThat(one)
-        .isEqualTo(version("internal: { credential-key: s }"))
+        .isEqualTo(version("internal: { credential-key: again }"))
+        .isNotEqualTo(version("internal: { credential-key: s }"))
         .isNotEqualTo(version("secret: { credential-key: i }"))
         .isNotEqualTo(version("internal: { credential-key: i, url: \"http://localhost:2/\" }"));
   }
@@ -106,6 +106,7 @@ class LevelSettingsTest {
             i: { username: internal, password: pw-internal }
             s: { username: secret, password: pw-secret }
             same: { username: public, password: pw-public }
+            again: { username: internal, password: pw-changed }
           data-sources:
             store:
               kind: sparql

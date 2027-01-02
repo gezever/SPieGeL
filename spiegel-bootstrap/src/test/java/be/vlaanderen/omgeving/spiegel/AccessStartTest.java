@@ -15,8 +15,11 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -51,6 +54,11 @@ class AccessStartTest {
       assertProblem(refused, 503, "identity-provider-unavailable");
       assertThat(header(refused, "Retry-After")).isEqualTo("30");
       assertThat(header(refused, "Cache-Control")).isEqualTo("no-store");
+      // Anybody can cause these, so they are no errors in the log. The warning above is there once
+      assertThat(output.getAll().lines().filter(line -> line.contains(PATH + " 503 ")))
+          .hasSize(1)
+          .allMatch(line -> line.contains(" INFO "));
+      assertThat(output).doesNotContain("RetryLaterException");
 
       provider.setDown(false);
       assertThat(get(http, provider.token("jo")).statusCode()).isEqualTo(200);
@@ -58,14 +66,20 @@ class AccessStartTest {
     }
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  @Timeout(60)
   @DisplayName("AC-5.1 a provider that does not answer holds up the start for a few seconds only")
-  void startsWithSlowProvider() throws IOException {
+  void startsWithSlowProvider(boolean trickling) throws IOException {
     try (var spiegel = start("reader: internal")) {
       assertThat(spiegel.isRunning()).isTrue();
     }
     long usual = System.nanoTime();
-    provider.setDelay(Duration.ofSeconds(20));
+    if (trickling) {
+      provider.setTrickling(true);
+    } else {
+      provider.setDelay(Duration.ofSeconds(20));
+    }
     try (var spiegel = start("reader: internal")) {
       assertThat(http(spiegel).get(PATH).statusCode()).isEqualTo(200);
     }

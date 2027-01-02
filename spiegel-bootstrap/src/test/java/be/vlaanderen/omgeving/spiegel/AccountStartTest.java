@@ -87,7 +87,13 @@ class AccountStartTest {
     try (var spiegel = start("/sparql", "credential-key: p", levels)) {
       assertThat(spiegel.isRunning()).isTrue();
       assertThat(output).contains("Data source 'store' " + IGNORES);
-      assertThat(store.queries()).containsExactly("ASK {}", "ASK {}");
+      // The other address gets no account, so nothing is asked there
+      assertThat(store.queries()).containsExactly("ASK {}");
+    }
+    String withAccount = levels.replace("?i\"", "?i\", credential-key: i");
+    try (var spiegel = start("/sparql", "credential-key: p", withAccount)) {
+      assertThat(spiegel.isRunning()).isTrue();
+      assertThat(store.queries()).containsExactly("ASK {}", "ASK {}", "ASK {}");
     }
   }
 

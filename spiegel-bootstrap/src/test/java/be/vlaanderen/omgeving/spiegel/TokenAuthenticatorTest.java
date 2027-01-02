@@ -383,6 +383,69 @@ class TokenAuthenticatorTest {
     assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
   }
 
+  @Test
+  @DisplayName("AC-5.1, AC-5.3 a provider that answers one byte at a time does not hold up anybody")
+  void doesNotWaitForTricklingAnswer() {
+    String valid = lasting(provider.key);
+    provider.setTrickling(true);
+    clock.forward(Duration.ofMinutes(5));
+    long start = System.nanoTime();
+
+    authenticator.renewKeys();
+
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(6));
+    assertThat(authenticate(valid).username()).isNotEmpty();
+
+    provider.setTrickling(false);
+    authenticator.renewKeys();
+    assertThat(provider.readings()).as("it is not stuck").isEqualTo(3);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"keys\": []}",
+        "{\"keys\": [{\"kty\": \"oct\", \"kid\": \"first\", \"k\": \"AAAA\"}]}",
+        "{\"keys\": [{\"kty\": \"new\", \"kid\": \"first\"}]}",
+        "{\"keys\": [%s]}"
+      })
+  @DisplayName(
+      "AC-5.3 an answer without a key that can check a signature does not replace the keys")
+  void keepsKeysWhenProviderGivesNone(String keySet, CapturedOutput output) {
+    String valid = lasting(provider.key);
+    String forEncryption =
+        provider.key.toPublicJWK().toJSONString().replaceFirst("\\{", "{\"use\": \"enc\", ");
+    provider.setKeySet(keySet.formatted(forEncryption));
+    clock.forward(Duration.ofMinutes(5));
+
+    authenticator.renewKeys();
+
+    assertThat(authenticate(valid).username()).isNotEmpty();
+    assertThat(output).containsOnlyOnce("The keys of identity provider 'login' cannot be read");
+
+    // It is tried again at the next turn, and not after five minutes
+    provider.setKeySet(null);
+    authenticator.renewKeys();
+    assertThat(output).contains("can be read again");
+  }
+
+  @Test
+  @DisplayName("FR-1 only a scope is a list in one text; any other text is the name of one role")
+  void doesNotSplitNames() {
+    String token =
+        provider.token(
+            builder ->
+                builder
+                    .claim("role", " Guest Reader ")
+                    .claim("a", Map.of("scope", "read write", "role", "Guest Reader"))
+                    .claim("scp", "read write"));
+
+    assertThat(roles(token, "role")).containsExactly("Guest Reader");
+    assertThat(roles(token, "a.role")).containsExactly("Guest Reader");
+    assertThat(roles(token, "a.scope")).containsExactlyInAnyOrder("read", "write");
+    assertThat(roles(token, "scp")).containsExactlyInAnyOrder("read", "write");
+  }
+
   private static char sameAlphabet(char character) {
     return switch (character) {
       case '+' -> '-';

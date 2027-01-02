@@ -197,7 +197,7 @@ SPieGeL, as it is today, ran in a container with the restrictions that are usual
 
 - check, for every request with a token and without asking the identity provider: the signature, the issuer, the audience, and the time for which it is valid;
 - accept only signatures with a public key. A token without a signature, or with one that is made with a shared secret, is refused;
-- read the roles from the claims in `role-claims`. A claim is a list, or one text with spaces between the roles, such as `scope`. A dot leads to a claim within a claim;
+- read the roles from the claims in `role-claims`. A claim is a list, or a text that is one role. Only `scope` and `scp` are one text with spaces between the roles. A dot leads to a claim within a claim;
 - keep nothing about the caller between two requests (NFR-OPS-01).
 
 **Must not:**

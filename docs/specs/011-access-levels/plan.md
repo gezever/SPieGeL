@@ -44,7 +44,7 @@ Choices 1 to 4 rest on trials that were run on 2027-01-01. [What they showed](#w
 ### Configuration
 
 15. **`levels` and `roles` are read as text and checked by SPieGeL,** so that all mistakes are named at once. `public` may not be in `levels`, because it is what stands outside. A role for a level that no data source of the domain has gives a warning.
-16. **The address of each level is part of the configuration version, and only if there are levels.** Entity tags of other domains stay the same. Roles are not part of it: they change who gets a description, and not what it says.
+16. **The address and the name of the account of each level are part of the configuration version, and only if there are levels.** Entity tags of other domains stay the same. Roles are not part of it: they change who gets a description, and not what it says.
 17. **The check at start-up sends `ASK {}` with a made-up account** to every data source that has an account. `401` or `403` is right. An answer with success stops the start if two levels have the same address, and otherwise gives a warning. If nothing can be learned, there is a warning too.
 
 ### Local development
@@ -161,7 +161,20 @@ One check takes 0.03 ms, once the keys are there.
 | HTML, from the cache | median 0.4 to 0.5 ms, p95 1.0 ms | median 0.5 to 0.6 ms, p95 1.0 ms |
 | HTML, not in the cache | median 4.5 ms, p95 6.0 ms | median 5.5 ms, p95 10.5 ms |
 
-**Still to do:** the reviews, and the trial with the chosen domain and application.
+**Still to do:** the security review, and the trial with the chosen domain and application.
+
+### 7. After the code review
+
+On 2027-01-02. Each finding was reproduced with a failing test first.
+
+| Finding | Solution |
+|---|---|
+| An identity provider that sends its answer very slowly could hold up the start, and the renewal of keys after it. Only each wait for data had a time-out | four seconds for a whole reading |
+| An answer without keys replaced the keys that worked, without a word in the log | an answer without a key that can check a signature counts as a failure. The known keys stay, with a warning |
+| After another account was configured for a level, clients got `304` for what the old one could read | the name of the account is part of the configuration version, for data sources with levels (choice 16) |
+| A level with an address of its own, and no account, sent the public account there | no account is sent to another address, unless it is configured for that level |
+| Anybody could fill the log with errors, by sending tokens with made-up keys | such a request is no error in the log. The identity provider itself has one warning when it cannot be reached. The `503` stays (choice 5) |
+| A role with a space in its name, in a claim that is a text, became two roles, of which one could give a level | only `scope` and `scp` are split. This changes [FR-1](spec.md#fr-1-who-the-caller-is) |
 
 ## Which test proves what
 

@@ -37,6 +37,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RequestFilter extends OncePerRequestFilter {
 
   private static final String IDENTIFIER = RequestFilter.class.getName() + ".identifier";
+  private static final String REFUSED_BECAUSE = "spiegel.refused_because";
   private static final String FAILURE = RequestFilter.class.getName() + ".failure";
   private static final String FIELDS = RequestFilter.class.getName() + ".fields";
 
@@ -101,6 +102,16 @@ public class RequestFilter extends OncePerRequestFilter {
     fields(request).put(key, value);
   }
 
+  /**
+   * Says in the log entry of a request why its token was not accepted. The entry is then never an
+   * error, whatever the status, because anybody can send such a token.
+   *
+   * @param reason what is wrong, without anything that the token holds
+   */
+  public static void logRefusedToken(HttpServletRequest request, String reason) {
+    addToLog(request, REFUSED_BECAUSE, reason);
+  }
+
   /** Says in the log entry of a request whether its answer came from the cache. */
   public static void logCache(HttpServletRequest request, boolean hit) {
     addToLog(request, "spiegel.cache_hit", hit);
@@ -161,7 +172,8 @@ public class RequestFilter extends OncePerRequestFilter {
     // A refused request can hold anything, also characters that forge a log entry
     String url = loggedUrl(request).replaceAll("[^\\x21-\\x7e]", "?");
     String method = sent(request, RequestDispatcher.ERROR_METHOD, request.getMethod());
-    LoggingEventBuilder entry = log.atLevel(status >= 500 ? Level.ERROR : Level.INFO);
+    boolean refused = fields(request).containsKey(REFUSED_BECAUSE);
+    LoggingEventBuilder entry = log.atLevel(status >= 500 && !refused ? Level.ERROR : Level.INFO);
     fields(request).forEach(entry::addKeyValue);
     entry
         .addKeyValue("http.request.id", identifier(request))
@@ -169,7 +181,7 @@ public class RequestFilter extends OncePerRequestFilter {
         .addKeyValue("url.original", url)
         .addKeyValue("http.response.status_code", status)
         .addKeyValue("event.duration", nanoseconds)
-        .setCause((Throwable) request.getAttribute(FAILURE))
+        .setCause(refused ? null : (Throwable) request.getAttribute(FAILURE))
         .log(
             "{} {} {} {} ms {}",
             method,

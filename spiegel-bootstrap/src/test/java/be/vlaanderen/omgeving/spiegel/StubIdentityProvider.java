@@ -47,6 +47,8 @@ final class StubIdentityProvider implements AutoCloseable {
   private final HttpServer server;
   private volatile boolean down;
   private volatile Duration delay = Duration.ZERO;
+  private volatile boolean trickling;
+  private volatile String keySet;
   private volatile String metadata;
 
   StubIdentityProvider() {
@@ -63,7 +65,7 @@ final class StubIdentityProvider implements AutoCloseable {
         "/internal",
         http -> {
           readings.incrementAndGet();
-          answer(http, new JWKSet(published).toString(true));
+          answer(http, keySet == null ? new JWKSet(published).toString(true) : keySet);
         });
     server.start();
   }
@@ -81,7 +83,14 @@ final class StubIdentityProvider implements AutoCloseable {
       Thread.sleep(delay);
       byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
       http.sendResponseHeaders(down ? 503 : 200, bytes.length);
-      http.getResponseBody().write(bytes);
+      for (byte one : trickling ? bytes : new byte[0]) {
+        http.getResponseBody().write(one);
+        http.getResponseBody().flush();
+        Thread.sleep(200);
+      }
+      if (!trickling) {
+        http.getResponseBody().write(bytes);
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }
@@ -115,6 +124,16 @@ final class StubIdentityProvider implements AutoCloseable {
 
   void setDelay(Duration delay) {
     this.delay = delay;
+  }
+
+  /** Whether the answer comes one byte at a time, so that no wait for data is ever long. */
+  void setTrickling(boolean trickling) {
+    this.trickling = trickling;
+  }
+
+  /** Gives this text instead of the keys; {@code null} for the keys again. */
+  void setKeySet(String keySet) {
+    this.keySet = keySet;
   }
 
   void setMetadata(String metadata) {

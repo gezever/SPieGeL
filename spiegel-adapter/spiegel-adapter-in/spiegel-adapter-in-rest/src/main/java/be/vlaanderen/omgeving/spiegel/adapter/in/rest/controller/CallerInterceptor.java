@@ -87,9 +87,9 @@ class CallerInterceptor implements HandlerInterceptor, WebMvcConfigurer {
     UserContext user;
     try {
       user = authenticator.authenticate(request);
-    } catch (ProblemException e) {
+    } catch (ProblemException | RetryLaterException e) {
       // What is wrong with it, and nothing that it holds
-      RequestFilter.addToLog(request, "spiegel.refused_because", e.getMessage());
+      RequestFilter.logRefusedToken(request, e.getMessage());
       throw e;
     }
     AccessLevel level = levels.getAccessLevel(user, controller.key());

@@ -55,10 +55,12 @@ spiegel:
 - **A level that the data source does not have** gives the nearest lower one that it has.
 - **Roles count per domain.** Another domain of the same SPieGeL has its own `access`, or none. Without it, nothing changes there, and tokens are not read.
 - **A level can have a `url` of its own,** next to or instead of an account. A store that cannot restrict graphs per account, such as QLever, needs a store per level, each with an address of its own.
+- **The public account only goes to the address of the data source.** A level with another `url` needs a `credential-key` of its own, if the store there asks for an account. Without one, SPieGeL sends none.
 - **Role names with characters such as `:` or `/`** go between brackets and quotes: `"[urn:example:reader]": internal`. Spring would otherwise leave these characters out. SPieGeL does not start then, and says so.
-- **`role-claims`** names claims that are a list, or a text with spaces between the roles, such as `scope`. A dot leads to a claim within a claim.
+- **`role-claims`** names the claims with the roles. A claim is a list, or a text that is one role. Only `scope` and `scp` are split at their spaces. A dot leads to a claim within a claim.
 - **Without `keys`,** SPieGeL asks the issuer where its keys are. Set it if the issuer has another address inside your network.
 - **The data version is the same for all levels,** and is read with the public account. Whoever loads only internal data has to change the version too, and in a graph that is public. Otherwise callers keep getting the old data.
+- **The same holds if you change what an account may read in the store.** SPieGeL cannot see that, and clients keep what they have until the version changes. Another account for a level does count at once, after a restart.
 
 SPieGeL checks all of this when it starts, and names every mistake.
 
@@ -115,7 +117,7 @@ Fuseki gives an account its own graphs with an `access:AccessControlledDataset`.
 Every provider that signs its tokens (JWT) with a private key will do. SPieGeL checks a token by itself, and does not ask the provider about it:
 
 - It reads the public keys when it starts, and then every five minutes. A new key works without a restart.
-- **If the provider does not answer,** tokens go on working for a day, with the keys that SPieGeL has. Callers without a token never notice. If SPieGeL has no keys at all, a token gives `503`.
+- **If the provider does not answer,** tokens go on working for a day, with the keys that SPieGeL has. An answer without any usable key counts as no answer. Callers without a token never notice. If SPieGeL has no keys at all, a token gives `503`.
 - **A role that is taken away counts until the token expires.** Keep the life of tokens short, such as five minutes.
 - A token without a time at which it expires is refused.
 
@@ -173,7 +175,9 @@ The entry of a request has these fields, next to its status and duration:
 |---|---|
 | `spiegel.access_level` | the level of the caller, in a domain with `access` |
 | `user.hash` | a keyed hash of who the caller is, for a caller with a valid token |
-| `spiegel.refused_because` | why a token was refused; never the token itself |
+| `spiegel.refused_because` | why a token was refused, or could not be checked; never the token itself |
+
+A request with a token that is refused is not an error in the log, also if its status is `503`, because anybody can send one. If the identity provider cannot be reached, there is one warning, and a message when it is back. Use these for an alert.
 
 The log has no names and no tokens. The key of the hash is [`spiegel.query-log-secret`](sparql-endpoint.md#the-log), the same as for queries. Without it, the hash of a caller differs per node, and after every restart.
 

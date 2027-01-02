@@ -380,7 +380,10 @@ final class ConfigurationMapper {
     return new PoolConfiguration(pool.size(), pool.queue(), pool.maxWait());
   }
 
-  /** The address and the account of each level. What a level does not set is as for the public. */
+  /**
+   * The address and the account of each level. What a level does not set is as for the public. Only
+   * the public account never goes to another address, because that can be another store.
+   */
   private Map<AccessLevel, SourceAccess> levels(String name, DataSource source) {
     String where = "data source '" + name + "'";
     Map<AccessLevel, SourceAccess> levels = new EnumMap<>(AccessLevel.class);
@@ -396,9 +399,11 @@ final class ConfigurationMapper {
                     "%s: '%s' of level '%s' is not an http(s) URL".formatted(where, own.url(), id));
               }
               Credentials credentials =
-                  own.credentialKey() == null
-                      ? levels.get(AccessLevel.PUBLIC).credentials()
-                      : credentials(name, own.credentialKey());
+                  own.credentialKey() != null
+                      ? credentials(name, own.credentialKey())
+                      : own.url() == null || own.url().equals(source.url())
+                          ? levels.get(AccessLevel.PUBLIC).credentials()
+                          : null;
               AccessLevel level = levelAbovePublic(where + ": the levels", id);
               // An account that does not exist is named already, and says nothing about the others
               if (level != null && (own.credentialKey() == null || credentials != null)) {
