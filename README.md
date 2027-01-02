@@ -106,6 +106,7 @@ spiegel:
 - The description of a resource is the combined result of the `CONSTRUCT` queries of its endpoint, in which SPieGeL fills in `?resource` ([ADR 0032](docs/adr/0032-configured-queries-define-a-description.md)). Endpoints are described in [ADR 0031](docs/adr/0031-configure-endpoints-by-kind.md).
 - **JSON-LD contexts** give the properties of a domain short names. [How to write and extend one](docs/json-ld-contexts.md) has its own page: a published context never changes.
 - **Pages in HTML** need no settings. [Names and labels](docs/names-and-labels.md) says how to give a domain, its properties and its classes good names, in the languages of its visitors.
+- **A test environment with the data of production** takes one line, `data-base`, to [keep visitors there](docs/names-and-labels.md#links-in-a-test-environment).
 - **A SPARQL endpoint** takes three lines, `sparql: { kind: sparql, path: /sparql }` among the endpoints. [Check a few things first](docs/sparql-endpoint.md): it opens everything that the account of the data source can read.
 - **Pages in another application** take one setting: [see below](#pages-in-another-application).
 - **Vocabularies** take one setting too: [see below](#vocabularies).
@@ -231,7 +232,7 @@ The classes and properties of a domain often have URIs such as `https://data.exa
 
 - **Definitions come along** to three levels of blank nodes, and lists to their end.
 - **`max-triples` holds for the whole document.** The default leaves room for some 1,700 terms with labels in two languages. Above it, the description of the vocabulary is kept and terms are missing, and the answer says that it is incomplete.
-- **An endpoint with queries of its own** gets nothing else, so these have to fetch the terms. In them, `?document` stands for the URL of the document, next to `?resource`. A default query of the tenant is used for the vocabulary itself, and SPieGeL still adds the terms.
+- **An endpoint with queries of its own** gets nothing else, so these have to fetch the terms. In them, `?document` stands for the URL of the document, next to `?resource`; with `data-base`, for the URL that it has in the data. A default query of the tenant is used for the vocabulary itself, and SPieGeL still adds the terms.
 - The page in HTML shows all terms, but a link to one of them opens the top of the page.
 
 ### The cache and the limits

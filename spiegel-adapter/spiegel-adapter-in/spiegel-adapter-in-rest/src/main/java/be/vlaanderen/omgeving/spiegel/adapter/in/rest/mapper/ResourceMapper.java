@@ -15,6 +15,7 @@ public final class ResourceMapper {
    *
    * @param uri an absolute URI with a path, which the start-up check of the configuration ensures
    * @param documentUri the URI of the document that describes the resource
+   * @param documentInData the URI that this document has in the data
    * @param variables the values read from the request
    * @param endpoint the key of the endpoint
    * @param largeProperties the properties of the endpoint that have a list
@@ -22,6 +23,7 @@ public final class ResourceMapper {
   public static SpResource toResource(
       String uri,
       String documentUri,
+      String documentInData,
       Map<String, String> variables,
       String endpoint,
       List<PagedProperty> largeProperties) {
@@ -36,6 +38,7 @@ public final class ResourceMapper {
         uri.substring(pathStart, lastSlash),
         uri.substring(lastSlash + 1),
         documentUri,
+        documentInData,
         variables,
         endpoint,
         largeProperties.stream()

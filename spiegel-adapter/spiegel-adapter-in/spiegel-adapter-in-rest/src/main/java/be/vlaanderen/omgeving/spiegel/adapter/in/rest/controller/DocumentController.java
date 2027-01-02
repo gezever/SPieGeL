@@ -110,10 +110,13 @@ final class DocumentController implements EndpointController {
 
     Caller caller = Caller.of(request.getRequest());
     URI base = route.tenant().base();
+    String documentUri = base + requested.path();
     SpResource resource =
         ResourceMapper.toResource(
             endpoint.resource().expand(base, requested.variables()),
-            base + requested.path(),
+            documentUri,
+            // Only the terms of a vocabulary are found by the URI of their document
+            endpoint.fragments() ? route.tenant().pages().links().inData(documentUri) : documentUri,
             requested.variables(),
             endpoint.key(),
             endpoint.largeProperties());
@@ -248,7 +251,7 @@ final class DocumentController implements EndpointController {
 
   private byte[] write(Description description, Answer answer, Format format) {
     // Whoever looks for a term does so by its URI, and not inside another that refers to it
-    String apart = endpoint.fragments() ? answer.resource().documentUri() + "#" : null;
+    String apart = endpoint.fragments() ? answer.resource().documentInData() + "#" : null;
     return graphs.write(description.graph(), answer.subjects(), apart, format);
   }
 

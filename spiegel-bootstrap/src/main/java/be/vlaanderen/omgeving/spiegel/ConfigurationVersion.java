@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.EndpointConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.TenantConfiguration;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Languages;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.LinkTarget;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Text;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.jsonld.JsonLdContexts;
 import be.vlaanderen.omgeving.spiegel.adapter.out.sparqlendpoint.configuration.DescriptionQueries;
@@ -77,7 +78,11 @@ final class ConfigurationVersion {
    * that a new label changes no RDF.
    */
   static String ofPages(
-      List<Text> names, Languages languages, Map<String, String> prefixes, List<Graph> labels) {
+      List<Text> names,
+      Languages languages,
+      Map<String, String> prefixes,
+      List<Graph> labels,
+      LinkTarget links) {
     ConfigurationVersion version = new ConfigurationVersion();
     names.forEach(
         name -> {
@@ -89,6 +94,10 @@ final class ConfigurationVersion {
     for (Graph graph : labels) {
       version.add(graph.size());
       graph.stream().map(Triple::toString).sorted().forEach(version::add);
+    }
+    if (links.dataBase() != null) {
+      // The base is in the version of the tenant
+      version.add(links.dataBase());
     }
     return version.value();
   }

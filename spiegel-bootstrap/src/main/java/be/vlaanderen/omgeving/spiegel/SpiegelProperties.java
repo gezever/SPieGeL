@@ -270,6 +270,8 @@ public record SpiegelProperties(
    *
    * @param name the name of the tenant on its pages; the host name of {@code base} if there is none
    * @param base the public address of the tenant
+   * @param dataBase how the IRIs in the data start, if they are those of another environment. Links
+   *     on pages to these IRIs then lead to {@code base}; optional
    * @param match how to recognise a request for this tenant; optional for a tenant that is alone
    * @param defaultDataSource the data source of endpoints that name none
    * @param profiles the profile {@code default}, to replace the queries that SPieGeL ships
@@ -280,6 +282,7 @@ public record SpiegelProperties(
   public record Tenant(
       TextPerLanguage name,
       @NotNull(message = REQUIRED) URI base,
+      URI dataBase,
       Match match,
       String defaultDataSource,
       Map<String, @Valid Profile> profiles,

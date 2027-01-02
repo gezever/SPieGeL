@@ -3,6 +3,7 @@ package be.vlaanderen.omgeving.spiegel;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.configuration.PageConfiguration;
+import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.LinkTarget;
 import be.vlaanderen.omgeving.spiegel.adapter.in.rest.html.Text;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,6 +12,9 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Story 8 of feature 005: configure the pages of a domain. */
 class PageSettingsTest {
@@ -75,6 +79,64 @@ class PageSettingsTest {
 
     assertThat(versions).doesNotHaveDuplicates();
     assertThat(pages("", "").version()).isEqualTo(versions.getFirst());
+  }
+
+  @Test
+  @DisplayName("013 AC-3.2 the start of the IRIs in the data, with or without a slash at the end")
+  void readsDataBase() throws IOException {
+    var links = new LinkTarget("https://production.example.org", "https://data.example.org");
+
+    assertThat(pages("", "data-base: 'https://production.example.org'").links()).isEqualTo(links);
+    assertThat(pages("", "data-base: 'https://production.example.org/'").links()).isEqualTo(links);
+    assertThat(pages("", "").links()).isEqualTo(LinkTarget.UNCHANGED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "ftp://production.example.org",
+        "production.example.org",
+        "https://production.example.org/?a=b",
+        "https://production.example.org/#a"
+      })
+  @DisplayName("013 AC-3.1 another start than an http(s) URL is refused")
+  void refusesDataBase(String dataBase) throws IOException {
+    assertThat(map("", "data-base: '%s'".formatted(dataBase)).violations())
+        .containsExactly(
+            "tenant 'example': the data-base '%s' is not an http(s) URL without query and fragment"
+                .formatted(dataBase));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://Production.example.org, https://production.example.org",
+    "HTTPS://production.example.org/, https://production.example.org",
+    "https://production.example.org:443, https://production.example.org",
+    "http://production.example.org:80/A, http://production.example.org/A"
+  })
+  @DisplayName("013 AC-3.4 a start that no IRI in the data is likely to have is refused")
+  void refusesUnusualDataBase(String dataBase, String usual) throws IOException {
+    assertThat(map("", "data-base: '%s'".formatted(dataBase)).violations())
+        .containsExactly(
+            "tenant 'example': the data-base '%s' is compared with the data letter by letter: write '%s'"
+                .formatted(dataBase, usual));
+    assertThat(map("", "data-base: '%s'".formatted(usual)).violations()).isEmpty();
+    assertThat(map("", "data-base: 'https://production.example.org:8443'").violations()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("013 AC-3.3 the start of the IRIs changes the version of pages, and not that of RDF")
+  void changesOnlyVersionOfPages() throws IOException {
+    var without = map("", "");
+    var with = map("", "data-base: 'https://production.example.org'");
+
+    assertThat(with.rest().tenants().getFirst().pages().version())
+        .isNotEqualTo(without.rest().tenants().getFirst().pages().version());
+    assertThat(versionOfData(with)).isEqualTo(versionOfData(without));
+  }
+
+  private static String versionOfData(ConfigurationMapper.Result result) {
+    return ConfigurationVersion.of(result.rest().tenants().getFirst(), null, result.dataSources());
   }
 
   @Test

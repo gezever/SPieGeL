@@ -112,7 +112,7 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     BoundedGraph terms = new BoundedGraph(configured.maxTriples());
     if (configured.fragments() == Fragments.DEFAULT_QUERY) {
       String query =
-          fillIn(DescriptionQueries.SHIPPED_FOR_TERMS, resource.uri(), resource.documentUri());
+          fillIn(DescriptionQueries.SHIPPED_FOR_TERMS, resource.uri(), resource.documentInData());
       tasks.add(() -> read(client, query, resource, terms));
     }
     pool.run(tasks, graph::isOverflown);
@@ -267,7 +267,7 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     DescriptionQueries configured = configuration.queries().get(resource.endpoint());
     List<LargeProperty> large = configured.largeProperties();
     List<String> templates = configured.byProfile().get(profile.name());
-    String document = configured.fragments() == Fragments.NONE ? null : resource.documentUri();
+    String document = configured.fragments() == Fragments.NONE ? null : resource.documentInData();
     List<String> queries = new ArrayList<>();
     for (String template : templates) {
       boolean leavesOutMembers = configured.shipped() && !large.isEmpty();
@@ -277,10 +277,10 @@ public class SparqlEndpointRepository implements ResourceRepository, LabelReposi
     return queries;
   }
 
-  /** The same queries for the URL of the document, if the terms in it are described too. */
+  /** The same queries for the document, if the terms in it are described too. */
   private List<String> documentQueries(SpResource resource, Profile profile) {
     DescriptionQueries configured = configuration.queries().get(resource.endpoint());
-    String document = resource.documentUri();
+    String document = resource.documentInData();
     if (configured.fragments() != Fragments.DEFAULT_QUERY || document.equals(resource.uri())) {
       return List.of();
     }
