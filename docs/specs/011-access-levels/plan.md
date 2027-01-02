@@ -161,7 +161,7 @@ One check takes 0.03 ms, once the keys are there.
 | HTML, from the cache | median 0.4 to 0.5 ms, p95 1.0 ms | median 0.5 to 0.6 ms, p95 1.0 ms |
 | HTML, not in the cache | median 4.5 ms, p95 6.0 ms | median 5.5 ms, p95 10.5 ms |
 
-**Still to do:** the security review, and the trial with the chosen domain and application.
+**Still to do:** the trial with the chosen domain and application.
 
 ### 7. After the code review
 
@@ -175,6 +175,8 @@ On 2027-01-02. Each finding was reproduced with a failing test first.
 | A level with an address of its own, and no account, sent the public account there | no account is sent to another address, unless it is configured for that level |
 | Anybody could fill the log with errors, by sending tokens with made-up keys | such a request is no error in the log. The identity provider itself has one warning when it cannot be reached. The `503` stays (choice 5) |
 | A role with a space in its name, in a claim that is a text, became two roles, of which one could give a level | only `scope` and `scp` are split. This changes [FR-1](spec.md#fr-1-who-the-caller-is) |
+
+The security review after that, on 2027-01-02, found nothing that had to be solved. It read the code and the local example, and ran nothing.
 
 ## Which test proves what
 
